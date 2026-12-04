@@ -32,6 +32,7 @@ import { HoverUnitInfo } from './HexBoardCanvas';
 import { UnitShapeIcon } from './UnitShapeIcon';
 
 interface LeftBenchPanelProps {
+  layout?: 'sidebar' | 'dock';
   spaceLeft: number;
   armedBenchClass: UnitClassId | null;
   canUndo: boolean;
@@ -57,6 +58,7 @@ interface LeftBenchPanelProps {
 }
 
 export const LeftBenchPanel: React.FC<LeftBenchPanelProps> = ({
+  layout = 'sidebar',
   spaceLeft,
   armedBenchClass,
   canUndo,
@@ -112,7 +114,7 @@ export const LeftBenchPanel: React.FC<LeftBenchPanelProps> = ({
   return (
     <aside
       data-tutorial-target="left-bench"
-      className="w-full lg:w-[292px] war-panel p-3 flex flex-col gap-3 overflow-y-auto shrink-0 transition-colors"
+      className={`w-full ${layout === 'sidebar' ? 'lg:w-[292px]' : 'game-bench-dock'} war-panel p-3 flex flex-col gap-3 overflow-y-auto shrink-0 transition-colors`}
       style={
         boardDragOverBench
           ? { borderColor: 'var(--status-danger)', boxShadow: '0 0 0 1px rgba(251,113,133,0.45) inset' }
@@ -163,7 +165,7 @@ export const LeftBenchPanel: React.FC<LeftBenchPanelProps> = ({
       )}
 
       {/* 5 Symmetrical Unit Cards */}
-      <div className="space-y-1.5">
+      <div className={`bench-unit-list ${layout === 'dock' ? 'grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2' : 'space-y-1.5'}`}>
         {UNIT_CLASS_IDS.map((cls) => {
           const def = CLASS_DEFS[cls];
           const armed = armedBenchClass === cls;
@@ -209,7 +211,7 @@ export const LeftBenchPanel: React.FC<LeftBenchPanelProps> = ({
                 })
               }
               onMouseLeave={() => onHoverBench(null)}
-              className="group flex items-center justify-between gap-2.5 p-2 rounded-[var(--radius-md)] border transition-all cursor-pointer select-none"
+              className="bench-unit-card group flex items-center justify-between gap-2.5 p-2 rounded-[var(--radius-md)] border transition-all cursor-pointer select-none"
               style={{
                 backgroundColor: armed ? 'var(--player-soft)' : 'var(--bg-subpanel)',
                 borderColor: armed ? 'var(--player-bright)' : 'var(--border-subtle)',
@@ -452,6 +454,13 @@ export const RightInspectorPanel: React.FC<RightInspectorPanelProps> = ({
 
   const activeSliderClass = selectedUnit ? selectedUnit.classId : manualClassTab;
   const activeWeights = playerWeights[activeSliderClass];
+  const manualWeightSliders: Record<UnitClassId, { key: keyof PSOWeights; label: string }[]> = {
+    knight: [{key:'w_allyProtection',label:'Ally protection'},{key:'w_engagement',label:'Engagement'},{key:'p_shield',label:'Shield selectivity'}],
+    barbarian: [{key:'w_cluster',label:'Enemy clusters'},{key:'w_nearest',label:'Nearest target'},{key:'p_cleave',label:'Cleave selectivity'}],
+    assassin: [{key:'w_execute',label:'Execution priority'},{key:'w_backline',label:'Backline priority'},{key:'p_shadowSlash',label:'Shadow Slash selectivity'}],
+    archer: [{key:'w_effectiveDamage',label:'Effective damage'},{key:'d_kite',label:'Kiting distance'},{key:'p_volley',label:'Volley selectivity'}],
+    mage: [{key:'w_splash',label:'Splash value'},{key:'d_kite',label:'Kiting distance'},{key:'p_freeze',label:'Glacial Nova selectivity'}],
+  };
 
   if (collapsed) {
     return (
@@ -585,6 +594,13 @@ export const RightInspectorPanel: React.FC<RightInspectorPanelProps> = ({
                 </div>
                 <div className="text-xs text-[var(--text-secondary)]">
                   {selDef.role} · {selDef.space} Slot · {selDef.moveSpeed} Hex/s
+                </div>
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {selDef.tags.map((tag) => (
+                    <span key={tag} className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-[var(--text-secondary)]">
+                      {tag}
+                    </span>
+                  ))}
                 </div>
               </div>
             </div>
@@ -787,20 +803,12 @@ export const RightInspectorPanel: React.FC<RightInspectorPanelProps> = ({
               </div>
             )}
 
-            {(
-              [
-                { key: 'w_nearest', label: 'w_nearest' },
-                { key: 'w_lowestHP', label: 'w_lowestHP' },
-                { key: 'w_threat', label: 'w_threat' },
-                { key: 'd_kite', label: 'd_kite' },
-                { key: 'p_super', label: 'p_super' },
-              ] as const
-            ).map((item) => (
+            {manualWeightSliders[activeSliderClass].map((item) => (
               <label key={item.key} className="block space-y-0.5">
                 <div className="flex justify-between text-[11px] font-mono tabular-nums">
                   <span className="text-[var(--text-secondary)]">{item.label}</span>
                   <span className="text-[var(--player-bright)]">
-                    {activeWeights[item.key].toFixed(2)}
+                    {(activeWeights[item.key] ?? 0.5).toFixed(2)}
                   </span>
                 </div>
                 <input
@@ -808,7 +816,7 @@ export const RightInspectorPanel: React.FC<RightInspectorPanelProps> = ({
                   min={0}
                   max={1}
                   step={0.05}
-                  value={activeWeights[item.key]}
+                  value={activeWeights[item.key] ?? 0.5}
                   onChange={(e) =>
                     onChangeManualWeight(activeSliderClass, item.key, parseFloat(e.target.value))
                   }

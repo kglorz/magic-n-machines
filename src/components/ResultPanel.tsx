@@ -43,7 +43,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
   const playerWon = result.winner === 'player';
 
   return (
-    <aside className="w-full lg:w-[376px] war-panel p-4 flex flex-col gap-3 overflow-y-auto shrink-0">
+    <aside className="result-panel w-full lg:w-[376px] war-panel p-4 flex flex-col gap-3 overflow-y-auto shrink-0">
       {/* Victory / Defeat Banner */}
       <div
         className="rounded-[var(--radius-md)] p-3.5 border"
@@ -218,11 +218,15 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
                     PSO Battles Simulated: {psoStats.battlesSimulated} ({psoStats.elapsedMs}ms)
                   </div>
                   <div>
-                    AI PSO 30-Seed Validation:{' '}
+                    AI PSO matched-seed validation:{' '}
                     {psoStats.aiValidated
-                      ? `Passed (${psoStats.aiTunedFitness.toFixed(3)} > ${psoStats.aiDefaultFitness.toFixed(3)})`
-                      : 'Fell back to 0.50 defaults'}
+                      ? `retention rule passed (${psoStats.aiTunedFitness.toFixed(3)} challenger fitness)`
+                      : 'challenger did not meet retention rule'}
                   </div>
+                  <div>Default / incumbent / challenger fitness: {psoStats.aiDefaultFitness.toFixed(3)} / {psoStats.aiIncumbentFitness.toFixed(3)} / {psoStats.aiTunedFitness.toFixed(3)}</div>
+                  <div>GA unique formations: {gaStats?.uniqueFormationsEvaluated ?? 0} · cache hits: {gaStats?.cacheHits ?? 0}</div>
+                  <div>PSO validation seeds/profile: {psoStats.validationSeeds || 'incomplete'} · cache hits: {psoStats.cacheHits}</div>
+                  <div>Campaign PSO profile: retained incumbent until archive validation is available</div>
                 </>
               )}
             </div>

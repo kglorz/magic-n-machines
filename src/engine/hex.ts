@@ -251,8 +251,9 @@ export const ARCHER_SUPER_SPREAD_RAD = (14 * Math.PI) / 180;
 export function getArcherVolleyAngles(
   origin: AxialCoord,
   facingDir: number,
-  target?: AxialCoord
-): [number, number, number] {
+  target?: AxialCoord,
+  projectileCount = 3
+): number[] {
   let baseAngle = DIR_ANGLES_RAD[facingDir] ?? 0;
   if (target && (target.q !== origin.q || target.r !== origin.r)) {
     const a = axialToUnitXY(origin.q, origin.r);
@@ -263,11 +264,11 @@ export function getArcherVolleyAngles(
       baseAngle = Math.atan2(dy, dx);
     }
   }
-  return [
-    baseAngle - ARCHER_SUPER_SPREAD_RAD,
-    baseAngle,
-    baseAngle + ARCHER_SUPER_SPREAD_RAD,
-  ];
+  const count = Math.max(1, Math.floor(projectileCount));
+  if (count === 1) return [baseAngle];
+  return Array.from({ length: count }, (_, i) =>
+    baseAngle - ARCHER_SUPER_SPREAD_RAD + (2 * ARCHER_SUPER_SPREAD_RAD * i) / (count - 1)
+  );
 }
 
 const ARCHER_RAY_HIT_RADIUS = 0.68;
@@ -277,7 +278,16 @@ export function getThreeRayArrowHexes(
   facingDir: number,
   target?: AxialCoord
 ): [AxialCoord[], AxialCoord[], AxialCoord[]] {
-  const angles = getArcherVolleyAngles(origin, facingDir, target);
+  return getVolleyArrowHexes(origin, facingDir, target, 3) as [AxialCoord[], AxialCoord[], AxialCoord[]];
+}
+
+export function getVolleyArrowHexes(
+  origin: AxialCoord,
+  facingDir: number,
+  target: AxialCoord | undefined,
+  projectileCount: number
+): AxialCoord[][] {
+  const angles = getArcherVolleyAngles(origin, facingDir, target, projectileCount);
   const o = axialToUnitXY(origin.q, origin.r);
   const allHexes = getAllHexes();
 
@@ -300,7 +310,7 @@ export function getThreeRayArrowHexes(
     return hits;
   });
 
-  return perRay as [AxialCoord[], AxialCoord[], AxialCoord[]];
+  return perRay;
 }
 
 export function getThreeRayHexes(

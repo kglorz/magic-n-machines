@@ -15,11 +15,9 @@ import {
   getAllHexes,
   getFrontDirs,
   getRearDirs,
-  getTwoRearHexes,
   getZoneForHex,
   hexDistance,
   hexKey,
-  isAttackFromRear,
   isHexInTeamZone,
   offsetToAxial,
   pixelToAxial,
@@ -221,7 +219,7 @@ function drawUnitShape(
     atkSpeedStacks?: number;
     attackCount?: number;
     frenzied?: boolean;
-    backstabReady?: boolean;
+    ambushReady?: boolean;
     stealthed?: boolean;
     isBattle?: boolean;
     superPulse?: number;
@@ -247,7 +245,7 @@ function drawUnitShape(
     ctx.globalAlpha = 0.2;
   }
 
-  // Opening 1s Stealth shimmer ring for Assassin / Glitch
+  // Vanish shimmer ring for Assassin / .exe, including the initial battle state.
   if (opts.stealthed && alive && !opts.ghostOverlay && !opts.placementGhost) {
     ctx.save();
     ctx.beginPath();
@@ -341,24 +339,8 @@ function drawUnitShape(
   };
   const frontCenterAngle = getFrontCenterAngle(facingDir);
 
-  // Knight / Aegis Front Ward directional brace arc (4 front hexes = 240°)
-  if (classId === 'knight' && alive && !opts.ghostOverlay && !opts.placementGhost) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(
-      cx,
-      cy,
-      baseRadius + 5.5,
-      frontCenterAngle - (2 * Math.PI) / 3,
-      frontCenterAngle + (2 * Math.PI) / 3
-    );
-    ctx.strokeStyle = 'rgba(125, 211, 252, 0.78)';
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Shield aura (cyan, plus #F5C542 gold reflect nodes at Tier 3)
+  // Knight / E-403 Front Ward directional brace arc (4 front hexes = 240°)
+  // Shield aura
   if (opts.shield && opts.shield > 0 && alive) {
     ctx.save();
     ctx.beginPath();
@@ -368,21 +350,6 @@ function drawUnitShape(
     ctx.setLineDash([6, 3]);
     ctx.stroke();
     ctx.setLineDash([]);
-    if (tier === 3) {
-      for (let i = 0; i < 4; i++) {
-        const a = (i * Math.PI) / 2 + Math.PI / 4;
-        ctx.beginPath();
-        ctx.arc(
-          cx + (baseRadius + 7.5) * Math.cos(a),
-          cy + (baseRadius + 7.5) * Math.sin(a),
-          2.2,
-          0,
-          Math.PI * 2
-        );
-        ctx.fillStyle = '#F5C542';
-        ctx.fill();
-      }
-    }
     ctx.restore();
   }
 
@@ -563,7 +530,7 @@ function drawUnitShape(
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('+2', cx + baseRadius + 4.5, cy - baseRadius + 1.5);
-      } else if (classId === 'assassin' && opts.backstabReady) {
+      } else if (classId === 'assassin' && opts.ambushReady) {
         ctx.fillStyle = '#C084FC';
         ctx.beginPath();
         ctx.moveTo(cx + baseRadius + 4, cy - baseRadius - 5);
@@ -1406,10 +1373,10 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
 
       let fill =
         zone === 'ai'
-          ? 'rgba(234, 88, 12, 0.09)'
+          ? 'rgba(151, 106, 177, 0.11)'
           : zone === 'player'
-            ? 'rgba(37, 99, 235, 0.09)'
-            : 'rgba(148, 163, 184, 0.08)';
+            ? 'rgba(102, 150, 125, 0.13)'
+            : 'rgba(148, 127, 173, 0.07)';
       if (settings.colorBlindMode) {
         fill =
           zone === 'ai'
@@ -1433,7 +1400,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
       if (inspectUnit && settings.showRangeOverlay) {
         const dist = hexDistance(inspectUnit, h);
         if (dist > 0 && dist <= inspectUnit.range) {
-          ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+          ctx.fillStyle = 'rgba(169, 215, 226, 0.14)';
           ctx.fill();
         }
       }
@@ -1441,16 +1408,16 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
       // Front / Rear arc overlay
       const hk = hexKey(h.q, h.r);
       if (frontHexKeys.has(hk)) {
-        ctx.fillStyle = 'rgba(52, 211, 153, 0.18)';
+        ctx.fillStyle = 'rgba(130, 203, 176, 0.18)';
         ctx.fill();
       } else if (rearHexKeys.has(hk)) {
-        ctx.fillStyle = 'rgba(251, 146, 60, 0.18)';
+        ctx.fillStyle = 'rgba(201, 156, 218, 0.18)';
         ctx.fill();
       }
 
       // Valid drop highlight or blocked feedback
       if (isDropHighlight) {
-        ctx.fillStyle = isHovered ? 'rgba(56, 189, 248, 0.28)' : 'rgba(56, 189, 248, 0.08)';
+        ctx.fillStyle = isHovered ? 'rgba(244, 201, 143, 0.28)' : 'rgba(244, 201, 143, 0.08)';
         ctx.fill();
       } else if (isBlockedHover) {
         ctx.fillStyle = 'rgba(244, 63, 94, 0.18)';
@@ -1461,18 +1428,18 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
       ctx.strokeStyle = isBlockedHover
         ? '#F43F5E'
         : isHovered
-          ? '#38BDF8'
+          ? '#F4C98F'
           : isDropHighlight
-            ? 'rgba(56, 189, 248, 0.45)'
+            ? 'rgba(244, 201, 143, 0.45)'
             : zone === 'ai'
               ? settings.colorBlindMode
                 ? 'rgba(230, 159, 0, 0.28)'
-                : 'rgba(251, 146, 60, 0.26)'
+                : 'rgba(201, 156, 218, 0.34)'
               : zone === 'player'
                 ? settings.colorBlindMode
                   ? 'rgba(86, 180, 233, 0.28)'
-                  : 'rgba(96, 165, 250, 0.26)'
-                : 'rgba(148, 163, 184, 0.24)';
+                  : 'rgba(169, 215, 226, 0.32)'
+                : 'rgba(174, 147, 204, 0.2)';
       ctx.stroke();
 
       // Blocked placement cross on hovered neutral/AI hex
@@ -1509,7 +1476,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
     ctx.font = '700 11px Rajdhani, sans-serif';
     ctx.fillStyle = settings.colorBlindMode
       ? 'rgba(230, 159, 0, 0.78)'
-      : 'rgba(251, 146, 60, 0.75)';
+      : 'rgba(201, 156, 218, 0.82)';
     ctx.textAlign = 'left';
     const showingPrevAi = phase === 'PLAN' && showLastAiOverlay && lastKnownAiFormation.length > 0;
     ctx.fillText(
@@ -1536,7 +1503,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = settings.colorBlindMode
       ? 'rgba(86, 180, 233, 0.78)'
-      : 'rgba(56, 189, 248, 0.75)';
+      : 'rgba(169, 215, 226, 0.82)';
     ctx.fillText('PLAYER ZONE', 14, size.height - 12);
 
     if (isBattleView && battleSnapshot?.isSuddenDeath) {
@@ -1648,28 +1615,6 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
         needsMoreFrames = true;
       }
 
-      // Knight Tier 2 Rear Guard protective link lines
-      for (const u of battleSnapshot.units) {
-        if (!u.alive || u.classId !== 'knight' || u.tier < 2) continue;
-        const rearHexes = getTwoRearHexes(u.q, u.r, u.facingDir);
-        const p1 = unitPixelPos.get(u.id) ?? axialToPixel(u.q, u.r, layout.radius, layout.originX, layout.originY);
-        for (const ally of battleSnapshot.units) {
-          if (!ally.alive || ally.team !== u.team || ally.id === u.id) continue;
-          if (rearHexes.some((h) => h.q === ally.q && h.r === ally.r)) {
-            const p2 = unitPixelPos.get(ally.id) ?? axialToPixel(ally.q, ally.r, layout.radius, layout.originX, layout.originY);
-            ctx.save();
-            ctx.strokeStyle = 'rgba(56, 189, 248, 0.48)';
-            ctx.lineWidth = 2;
-            ctx.setLineDash([3, 3]);
-            ctx.beginPath();
-            ctx.moveTo(p1.x, p1.y);
-            ctx.lineTo(p2.x, p2.y);
-            ctx.stroke();
-            ctx.restore();
-          }
-        }
-      }
-
       // Draw only living units so hexes vacated by dead units appear unoccupied
       for (const u of battleSnapshot.units) {
         if (!u.alive) continue;
@@ -1677,14 +1622,9 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
           ...axialToPixel(u.q, u.r, layout.radius, layout.originX, layout.originY),
           hpGhost: undefined,
         };
-        const tgt = u.targetId
-          ? battleSnapshot.units.find((e) => e.alive && e.id === u.targetId)
-          : undefined;
-        const backstabReady =
-          u.classId === 'assassin' && tgt ? isAttackFromRear(tgt, tgt.facingDir, u) : false;
-        const stealthed =
-          u.classId === 'assassin' && battleSnapshot.tick >= 1 && battleSnapshot.tick <= 20;
-        const frenzied = u.classId === 'barbarian' && u.hp < u.maxHp * 0.5;
+        const ambushReady = u.classId === 'assassin' && u.vanishBonusReady;
+        const stealthed = u.classId === 'assassin' && u.vanishTicks > 0;
+        const frenzied = u.classId === 'barbarian' && u.frenzyTicks > 0;
 
         drawUnitShape(ctx, vis.x, vis.y, layout.radius, u.classId, u.team, u.tier, u.facingDir, {
           colorBlind: settings.colorBlindMode,
@@ -1693,7 +1633,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
           frozen: u.freezeTicks > 0,
           stunned: u.stunTicks > 0,
           taunted: u.tauntTicks > 0,
-          slowed: u.slowTicks > 0,
+          slowed: u.slowTicks > 0 || u.atkSlowTicks > 0 || u.moveSlowTicks > 0,
           shield: u.shield,
           selected: u.id === selectedUnitId,
           hp: u.hp,
@@ -1704,7 +1644,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
           atkSpeedStacks: u.atkSpeedStacks,
           attackCount: u.attackCount,
           frenzied,
-          backstabReady,
+          ambushReady,
           stealthed,
           isBattle: true,
           superPulse,

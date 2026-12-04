@@ -1,5 +1,4 @@
 import { CLASS_BALANCE, CLASS_DEFS } from './classes';
-import { getTwoRearHexes, isAttackFromRear } from './hex';
 import { BattleUnitState } from './types';
 
 export interface UnitLiveSkillStatus {
@@ -15,19 +14,18 @@ export interface UnitLiveSkillStatus {
   superTier3Text: string;
   activeTags: Array<{ label: string; tone: 'cyan' | 'amber' | 'rose' | 'violet' | 'emerald' }>;
   isFrenzied: boolean;
-  backstabReady: boolean;
   healReadyOnNextHit: boolean;
 }
 
 export function getUnitLiveSkillStatus(
   unit: BattleUnitState,
-  allUnits: readonly BattleUnitState[] = []
+  _allUnits: readonly BattleUnitState[] = []
 ): UnitLiveSkillStatus {
   const def = CLASS_DEFS[unit.classId];
   const isPlayer = unit.team === 'player';
   const passiveName = isPlayer ? def.passiveName.player : def.passiveName.ai;
   const superName = isPlayer ? def.superName.player : def.superName.ai;
-  const superReady = unit.energy >= unit.maxEnergy;
+  const superReady = unit.energy >= unit.maxEnergy && !(unit.classId === 'archer' && unit.overdriveTicks > 0);
 
   const activeTags: UnitLiveSkillStatus['activeTags'] = [];
   if (unit.shield > 0) {
@@ -55,61 +53,55 @@ export function getUnitLiveSkillStatus(
     });
   }
   if (unit.slowTicks > 0) {
+    activeTags.push({ label: `Slowed -25% (${(unit.slowTicks / 20).toFixed(1)}s)`, tone: 'violet' });
+  }
+  if (unit.atkSlowTicks > 0 || unit.moveSlowTicks > 0) {
     activeTags.push({
-      label: `Slowed -25% (${(unit.slowTicks / 20).toFixed(1)}s)`,
+      label: `Frost field (${(Math.max(unit.atkSlowTicks, unit.moveSlowTicks) / 20).toFixed(1)}s)`,
       tone: 'violet',
     });
   }
+  const initialVanishTicks = unit.initialVanishTicks ?? 0;
+  const killVanishTicks = unit.killVanishTicks ?? (initialVanishTicks === 0 ? unit.vanishTicks ?? 0 : 0);
+  if (initialVanishTicks > 0) activeTags.push({ label: `Opening Vanish (${(initialVanishTicks / 20).toFixed(1)}s)`, tone: 'violet' });
+  if (killVanishTicks > 0) activeTags.push({ label: `Kill Vanish (${(killVanishTicks / 20).toFixed(1)}s)`, tone: 'violet' });
+  if (unit.overdriveTicks > 0) activeTags.push({ label: `Overdrive +40% SPD (${(unit.overdriveTicks / 20).toFixed(1)}s)`, tone: 'emerald' });
 
   let passiveStatus = '';
   let passiveActiveHighlight = false;
   let isFrenzied = false;
-  let backstabReady = false;
   let healReadyOnNextHit = false;
 
   switch (unit.classId) {
     case 'knight': {
-      const rearHexes = unit.tier >= 2 ? getTwoRearHexes(unit.q, unit.r, unit.facingDir) : [];
-      const guardedAllies =
-        unit.tier >= 2
-          ? allUnits.filter(
-              (a) =>
-                a.alive &&
-                a.team === unit.team &&
-                a.id !== unit.id &&
-                rearHexes.some((h) => h.q === a.q && h.r === a.r)
-            ).length
-          : 0;
-      passiveStatus =
-        unit.tier >= 2
-          ? `Front -1 DMG · Guarding ${guardedAllies} rear ally`
-          : 'Front Ward: -1 DMG from 4 front hexes';
-      passiveActiveHighlight = guardedAllies > 0;
+      const hitsUntilTaunt = CLASS_BALANCE.knightProvocationEveryAttacks - (unit.incomingAttackCount % CLASS_BALANCE.knightProvocationEveryAttacks);
+      passiveStatus = `Provocation: ${hitsUntilTaunt} hit${hitsUntilTaunt === 1 ? '' : 's'} until taunt`;
+      passiveActiveHighlight = unit.tauntTicks > 0;
       break;
     }
     case 'barbarian': {
-      isFrenzied = unit.hp < unit.maxHp * CLASS_BALANCE.barbarianFrenzyHpThreshold;
+      isFrenzied = unit.frenzyTicks > 0;
       const hitsUntilHeal =
         CLASS_BALANCE.barbarianHealEveryAttacks -
         (unit.attackCount % CLASS_BALANCE.barbarianHealEveryAttacks);
       healReadyOnNextHit = hitsUntilHeal === 1;
       passiveActiveHighlight = isFrenzied || healReadyOnNextHit;
-      passiveStatus = `${isFrenzied ? 'Frenzy ACTIVE (+2 ATK)' : 'Frenzy (<50% HP)'} · Heal in ${hitsUntilHeal} hit${hitsUntilHeal === 1 ? '' : 's'}`;
+      passiveStatus = `${isFrenzied ? `Frenzy ACTIVE (${(unit.frenzyTicks / 20).toFixed(1)}s)` : unit.frenzyUsed ? 'Frenzy spent' : 'Frenzy below 50% HP'} · Heal in ${hitsUntilHeal} hit${hitsUntilHeal === 1 ? '' : 's'}`;
       if (isFrenzied) {
-        activeTags.push({ label: 'Frenzy +2 ATK', tone: 'rose' });
+        activeTags.push({ label: 'Frenzy', tone: 'rose' });
       }
       break;
     }
     case 'assassin': {
-      const target = unit.targetId ? allUnits.find((u) => u.alive && u.id === unit.targetId) : undefined;
-      backstabReady = target ? isAttackFromRear(target, target.facingDir, unit) : false;
-      passiveActiveHighlight = backstabReady;
-      const critPct = unit.tier >= 2 ? '100%' : '65%';
-      passiveStatus = backstabReady
-        ? `Backstab READY (${critPct} Crit${unit.tier >= 2 ? ', -1 DEF' : ''})`
-        : `Rear Crit ${critPct}${unit.tier >= 2 ? ' · -1 DEF' : ''}`;
-      if (backstabReady) {
-        activeTags.push({ label: 'Backstab Angle', tone: 'violet' });
+      const ambushReady = unit.vanishBonusReady;
+      passiveActiveHighlight = initialVanishTicks > 0 || killVanishTicks > 0 || ambushReady;
+      const vanishParts = [
+        initialVanishTicks > 0 ? `opening ${(initialVanishTicks / 20).toFixed(1)}s` : '',
+        killVanishTicks > 0 ? `kill ${(killVanishTicks / 20).toFixed(1)}s` : '',
+      ].filter(Boolean);
+      passiveStatus = `${vanishParts.length ? `Vanish · ${vanishParts.join(' + ')}` : 'Vanish ready on a kill'}${ambushReady ? ' · next basic +30%' : ''}`;
+      if (ambushReady) {
+        activeTags.push({ label: 'Ambush ready', tone: 'violet' });
       }
       break;
     }
@@ -131,9 +123,9 @@ export function getUnitLiveSkillStatus(
       break;
     }
     case 'mage': {
-      const pct = unit.tier >= 2 ? '75%' : '50%';
-      passiveStatus = `Splash ${pct} ATK to 6 adj hexes${unit.tier >= 2 ? ' (+1 Mana on 2+)' : ''}`;
-      passiveActiveHighlight = unit.tier >= 2;
+      const pct = unit.tier >= 2 ? '50%' : '30%';
+      passiveStatus = `Directional splash ${pct} ATK to ${unit.tier >= 2 ? 4 : 2} far-side hexes`;
+      passiveActiveHighlight = false;
       break;
     }
   }
@@ -155,7 +147,6 @@ export function getUnitLiveSkillStatus(
     superTier3Text: def.superTier3,
     activeTags,
     isFrenzied,
-    backstabReady,
     healReadyOnNextHit,
   };
 }

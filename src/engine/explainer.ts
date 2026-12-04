@@ -82,7 +82,7 @@ export function buildBattleExplanation(params: {
         'Starting Year 2, the Genetic Algorithm evolves counter-formations directly from your recorded matches.',
       ],
       tacticalReasons: params.aiValidated
-        ? ['Dual-PSO tuned targeting and positioning weights and passed 30-seed validation.']
+        ? ['Class-specific PSO preferences passed matched-seed battle validation.']
         : ['Tactical PSO weights stayed balanced near 0.50 for the opening match.'],
       ablations,
     };
@@ -125,34 +125,35 @@ export function buildBattleExplanation(params: {
     }
   }
 
-  // Tactical PSO deltas vs 0.5 default
+  // Summarize class-specific PSO preferences without implying unmeasured effects.
   const tacticalReasons: string[] = [];
   if (!params.aiValidated) {
     tacticalReasons.push(
-      'Held-out 30-seed validation found no reliable edge over 0.50 defaults, so AI kept balanced 0.50 tactical weights.'
+      'No challenger cleared matched-seed validation, so it did not replace the saved campaign incumbent.'
     );
   } else {
     for (const cls of Array.from(aiCounts.keys())) {
       const w = aiWeights[cls];
       const name = CLASS_DEFS[cls].aiName;
       if (cls === 'archer' || cls === 'mage') {
-        if (w.d_kite >= 0.65) {
-          tacticalReasons.push(`${name}s kite more aggressively (d_kite ${w.d_kite.toFixed(2)} vs 0.50) to keep distance.`);
-        } else if (w.d_kite <= 0.35) {
-          tacticalReasons.push(`${name}s hold ground instead of kiting (d_kite ${w.d_kite.toFixed(2)} vs 0.50) to maximize DPS.`);
+        const kite = w.d_kite ?? 0.5;
+        if (kite >= 0.65) {
+          tacticalReasons.push(`${name} uses a longer preferred ranged distance (d_kite ${kite.toFixed(2)}).`);
+        } else if (kite <= 0.35) {
+          tacticalReasons.push(`${name} uses a shorter preferred ranged distance (d_kite ${kite.toFixed(2)}).`);
         }
       }
-      if (w.w_lowestHP >= 0.68) {
-        tacticalReasons.push(`${name}s prioritize finishing wounded targets (w_lowestHP ${w.w_lowestHP.toFixed(2)}).`);
-      } else if (w.w_threat >= 0.68) {
-        tacticalReasons.push(`${name}s focus high-ATK carries (w_threat ${w.w_threat.toFixed(2)}).`);
+      const targeting = w.w_execute ?? w.w_effectiveDamage ?? w.w_splash ?? w.w_cluster ?? w.w_allyProtection ?? 0.5;
+      if (targeting >= 0.68) {
+        tacticalReasons.push(`${name} gives its class-specific tactical priority a stronger influence (${targeting.toFixed(2)}).`);
       }
-      if (w.p_super >= 0.68 && (cls === 'mage' || cls === 'archer' || cls === 'barbarian')) {
-        tacticalReasons.push(`${name}s hold Mana longer (p_super ${w.p_super.toFixed(2)}) for multi-target Super hits.`);
+      const cast = w.p_shield ?? w.p_cleave ?? w.p_shadowSlash ?? w.p_volley ?? w.p_freeze ?? 0.5;
+      if (cast >= 0.68) {
+        tacticalReasons.push(`${name} is more selective about casting its Super (${cast.toFixed(2)} threshold).`);
       }
     }
     if (tacticalReasons.length === 0) {
-      tacticalReasons.push('PSO fine-tuned target priority slightly around the 0.50 baseline and passed 30-seed validation.');
+      tacticalReasons.push('The validated class-specific preferences remain close to their 0.50 role defaults.');
     }
   }
 

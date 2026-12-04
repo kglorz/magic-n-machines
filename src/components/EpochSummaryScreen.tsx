@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Database, Eye, RotateCcw, Shield, Trophy } from 'lucide-react';
+import { ArrowRight, Eye, RotateCcw, Trophy } from 'lucide-react';
 import { CLASS_DEFS } from '../engine/classes';
 import { YearLog } from '../engine/types';
 
@@ -27,138 +27,94 @@ export const EpochSummaryScreen: React.FC<EpochSummaryScreenProps> = ({
   const playerWonEpoch = playerWins > aiWins;
 
   return (
-    <div className="min-h-screen war-room-bg text-[var(--text-primary)] flex items-center justify-center p-6">
-      <div className="max-w-4xl w-full war-panel p-6 space-y-6 animate-modal">
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
+    <div className="epoch-screen min-h-screen flex flex-col text-[var(--text-primary)]">
+      <header className="epoch-topbar flex items-center justify-between px-6 py-2">
+        <div className="flex items-center gap-3"><span className="title-mark">M&amp;M</span><span className="font-display text-xs tracking-widest text-[var(--gold)]">EPOCH SUMMARY</span></div>
+        <div className="font-mono text-[10px] tracking-widest text-[var(--text-secondary)]">EPOCH {String(epoch).padStart(2, '0')} <span className="mx-3 text-[var(--border-strong)]">·</span> CAMPAIGN COMPLETE</div>
+        <span className="font-mono text-[10px] text-[var(--text-muted)]">07</span>
+      </header>
+
+      <main className="epoch-content flex-1 w-full max-w-[1500px] mx-auto p-5 lg:p-8 flex flex-col gap-5">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="text-[11px] font-mono uppercase tracking-widest text-[var(--player-bright)]">
-              Epoch {epoch} Complete · Persistent Training Pipeline
-            </div>
-            <h1 className="font-display text-3xl font-bold tracking-wide uppercase mt-1 flex items-center gap-2.5">
-              {playerWonEpoch ? (
-                <Trophy className="w-6 h-6 text-[var(--player-bright)]" />
-              ) : (
-                <Shield className="w-6 h-6 text-[var(--ai-bright)]" />
-              )}
-              <span
-                style={{
-                  color: playerWonEpoch ? 'var(--player-bright)' : 'var(--ai-bright)',
-                }}
-              >
-                {playerWonEpoch ? `You Claimed Epoch ${epoch}` : `AI Claimed Epoch ${epoch}`}
-              </span>
-            </h1>
+            <div className="font-mono text-[10px] uppercase tracking-widest text-[var(--player-bright)]">Training log · Epoch {String(epoch).padStart(2, '0')}</div>
+            <h1 className="pixel-title text-2xl sm:text-3xl mt-2">The Ashen Epoch</h1>
+            <p className="text-xs text-[var(--text-secondary)] mt-1">Final score: Heroes {playerWins} – Machines {aiWins}. Review the formations and what H.I.M. learned.</p>
           </div>
-
-          <div className="war-subpanel px-4 py-2 text-right font-mono tabular-nums">
-            <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-              Final Epoch Score
-            </div>
-            <div className="font-display text-2xl font-bold text-[var(--text-primary)]">
-              <span className="text-[var(--player-bright)]">{playerWins}</span>
-              <span className="text-[var(--text-muted)] mx-1.5">-</span>
-              <span className="text-[var(--ai-bright)]">{aiWins}</span>
-            </div>
+          <div className="epoch-score font-mono flex items-center gap-3 px-4 py-2">
+            <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Standings</span>
+            <strong className="text-xl text-[var(--player-bright)]">{playerWins}</strong><span className="text-[var(--text-muted)]">—</span><strong className="text-xl text-[var(--ai-bright)]">{aiWins}</strong>
           </div>
         </div>
 
-        {/* Year-by-Year Results Table */}
-        <div className="space-y-2">
-          <h2 className="font-display text-sm font-bold tracking-wider uppercase text-[var(--text-secondary)]">
-            Year-by-Year Breakdown &amp; Replays
-          </h2>
-          <div className="war-subpanel overflow-x-auto">
-            <table className="w-full text-xs text-left tabular-nums">
-              <thead>
-                <tr className="border-b border-[var(--border-subtle)] text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-                  <th className="py-2.5 px-3">Year</th>
-                  <th className="py-2.5 px-3">Outcome</th>
-                  <th className="py-2.5 px-3">Time</th>
-                  <th className="py-2.5 px-3">Your Squad</th>
-                  <th className="py-2.5 px-3">AI Squad</th>
-                  <th className="py-2.5 px-3 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)]">
-                {yearLogs.map((log) => {
-                  const pSummary = log.playerFormation
-                    .map((u) => `${CLASS_DEFS[u.classId].initial}·T${u.tier}`)
-                    .join(' ');
-                  const aSummary = log.aiFormation
-                    .map((u) => `${CLASS_DEFS[u.classId].aiName[0]}·T${u.tier}`)
-                    .join(' ');
-                  const won = log.winner === 'player';
-
-                  return (
-                    <tr key={log.year} className="hover:bg-[var(--bg-hover)] transition-colors">
-                      <td className="py-2.5 px-3 font-mono font-bold text-[var(--text-primary)]">
-                        Year {log.year}
-                      </td>
-                      <td className="py-2.5 px-3 font-semibold">
-                        <span
-                          style={{
-                            color: won ? 'var(--player-bright)' : 'var(--ai-bright)',
-                          }}
-                        >
-                          {won ? 'Player Win' : 'AI Win'}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 font-mono text-[var(--text-secondary)]">
-                        {(log.durationMs / 1000).toFixed(1)}s
-                      </td>
-                      <td className="py-2.5 px-3 font-mono text-[11px] text-[var(--player-bright)]">
-                        {pSummary}
-                      </td>
-                      <td className="py-2.5 px-3 font-mono text-[11px] text-[var(--ai-bright)]">
-                        {aSummary}
-                      </td>
-                      <td className="py-2.5 px-3 text-right">
-                        <button
-                          onClick={() => onReplayYearLog(log)}
-                          className="btn-secondary px-2.5 py-1 text-[11px]"
-                        >
-                          <Eye className="w-3 h-3" />
-                          Replay
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+        <section className="epoch-track-panel war-panel p-4 lg:p-5">
+          <div className="flex justify-between items-center mb-3">
+            <h2 className="font-mono text-[10px] uppercase tracking-widest text-[var(--player-bright)]">Epoch track <span className="text-[var(--text-muted)]">·</span> Years 01–05</h2>
+            <span className="font-mono text-[9px] uppercase tracking-wider text-[var(--text-muted)]">First to three claims the Epoch</span>
           </div>
-        </div>
+          <div className="epoch-year-grid">
+            {[1, 2, 3, 4, 5].map((year) => {
+              const log = yearLogs.find((item) => item.year === year);
+              const won = log?.winner === 'player';
+              return (
+                <article key={year} className={`epoch-year-card ${log ? (won ? 'is-win' : 'is-loss') : 'is-locked'}`}>
+                  <div className="flex items-center justify-between text-[9px] font-mono uppercase tracking-wider">
+                    <span>{log ? (won ? 'Hero win' : 'Machine win') : 'Locked'}</span><span>0{year}</span>
+                  </div>
+                  <div className="font-display text-lg mt-3">Year {String(year).padStart(2, '0')}</div>
+                  {log ? (
+                    <>
+                      <div className="text-[9px] font-mono uppercase text-[var(--text-muted)] mt-2">Formation</div>
+                      <div className="flex justify-between gap-2 mt-1">
+                        <span className="font-mono text-[10px] text-[var(--player-bright)] truncate">{log.playerFormation.map((u) => CLASS_DEFS[u.classId].initial).join(' · ')}</span>
+                        <span className="font-mono text-[10px] text-[var(--ai-bright)] truncate">{log.aiFormation.map((u) => CLASS_DEFS[u.classId].aiName[0]).join(' · ')}</span>
+                      </div>
+                      <div className="text-[9px] font-mono text-[var(--text-muted)] mt-2">{(log.durationMs / 1000).toFixed(1)}s · {log.playerFormation.length} vs {log.aiFormation.length} units</div>
+                      <button className="epoch-replay mt-3" onClick={() => onReplayYearLog(log)}><Eye className="w-3 h-3" /> Replay year</button>
+                    </>
+                  ) : (
+                    <div className="text-[10px] text-[var(--text-muted)] mt-2">Awaiting year {year}</div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </section>
 
-        {/* Commit & Advance */}
-        <div className="war-subpanel p-4 flex flex-wrap items-center justify-between gap-4 border border-[var(--border-luminous)]">
-          <div className="space-y-1 max-w-lg">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-              <Database className="w-4 h-4 text-[var(--player-bright)]" />
-              Commit Battle Logs to AI Training History
+        <div className="grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-4 flex-1 min-h-[190px]">
+          <section className="war-panel p-4 lg:p-5 flex flex-col justify-between">
+            <div>
+              <div className="font-mono text-[10px] uppercase tracking-widest text-[var(--player-bright)]">Campaign result</div>
+              <div className="flex flex-wrap items-center justify-between gap-4 mt-4">
+                <div className="flex items-center gap-3">
+                  <Trophy className={`w-7 h-7 ${playerWonEpoch ? 'text-[var(--gold)]' : 'text-[var(--ai-bright)]'}`} />
+                  <div><h2 className="font-display text-xl">{playerWonEpoch ? 'Heroes claim the Ashen Clearing.' : 'Machines hold the Ashen Clearing.'}</h2><p className="text-xs text-[var(--text-secondary)] mt-1">{playerWonEpoch ? `The Machines carry their trained counter-strategies into Epoch ${epoch + 1}.` : 'Retry with a different deployment to break their counter-strategy.'}</p></div>
+                </div>
+                <div className="text-right"><div className="font-mono text-[9px] uppercase tracking-wider text-[var(--text-muted)]">Saved battle records</div><div className="font-display text-2xl text-[var(--gold)]">{yearLogs.length}</div></div>
+              </div>
             </div>
-            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-              Committing adds {yearLogs.length} battle records to the AI’s persistent dataset
-              (currently {trainingHistoryCount} prior records). In Epoch {epoch + 1} Year 1, the AI
-              will evolve a custom 3-unit GA counter-squad informed by your recorded formations.
-            </p>
-          </div>
+            <div className="flex justify-end gap-2 mt-5 pt-4 border-t border-[var(--border-subtle)]">
+              <button onClick={onRetryEpoch} className="btn-secondary px-4 py-2 text-xs"><RotateCcw className="w-3.5 h-3.5" /> Replay Epoch {epoch}</button>
+              <button onClick={onCommitAndAdvance} className="btn-primary px-5 py-2.5 text-xs font-display uppercase">Start Epoch {epoch + 1}<ArrowRight className="w-4 h-4" /></button>
+            </div>
+          </section>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button onClick={onRetryEpoch} className="btn-secondary px-4 py-2 text-xs">
-              <RotateCcw className="w-3.5 h-3.5" />
-              Replay Epoch {epoch}
-            </button>
-            <button
-              onClick={onCommitAndAdvance}
-              className="btn-primary px-5 py-2.5 text-sm font-display tracking-wide uppercase"
-            >
-              Commit &amp; Start Epoch {epoch + 1}
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
+          <aside className="war-panel p-4 lg:p-5 border-l-2 border-l-[var(--ai-bright)]">
+            <div className="font-mono text-[10px] uppercase tracking-widest text-[var(--ai-bright)]">H.I.M.’s memory</div>
+            <h2 className="font-display text-lg mt-2">Training log</h2>
+            <p className="text-xs text-[var(--text-secondary)] mt-1">The Machine Overlord keeps your past formations to plan its next counter.</p>
+            <div className="mt-4 space-y-3">
+              <div className="flex justify-between border-b border-[var(--border-subtle)] pb-2 text-xs"><span className="text-[var(--text-secondary)]">Records before this Epoch</span><strong className="font-mono text-[var(--text-primary)]">{trainingHistoryCount}</strong></div>
+              <div className="flex justify-between border-b border-[var(--border-subtle)] pb-2 text-xs"><span className="text-[var(--text-secondary)]">New records to commit</span><strong className="font-mono text-[var(--gold)]">+{yearLogs.length}</strong></div>
+              <div className="text-[10px] text-[var(--text-muted)] leading-relaxed">Your deployed formations and battle outcomes are added to H.I.M.’s training history when you continue.</div>
+            </div>
+          </aside>
         </div>
-      </div>
+      </main>
+
+      <footer className="title-footer flex items-center justify-between px-6 py-2 text-[9px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+        <span>Epoch {String(epoch).padStart(2, '0')} · Finished</span><span>Campaign archive · {yearLogs.length} years recorded</span>
+      </footer>
     </div>
   );
 };

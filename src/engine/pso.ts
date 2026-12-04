@@ -1,5 +1,6 @@
-import { clonePSOProfile, getDefaultPSOProfile } from './classes';
-import { getDifficultyParams } from './ga';
+import { clonePSOProfile, COMBAT_RULES_VERSION, getDefaultPSOProfile } from './classes';
+import { getDifficultyParams, hashFormation } from './ga';
+import { scoreBattleForTeam } from './fitness';
 import { SeededRNG, makeSeedList } from './rng';
 import { runBattleSimulation } from './simulator';
 import {
@@ -8,6 +9,7 @@ import {
   PSOProgress,
   PSOResultPayload,
   PlacedUnit,
+  PSOWeights,
   Team,
   UnitClassId,
 } from './types';
@@ -17,6 +19,10 @@ export interface DualPSOOptions {
   aiFormation: readonly PlacedUnit[];
   previousAiWeights: ClassPSOProfile;
   previousPlayerWeights: ClassPSOProfile;
+  previousAiFormation?: readonly PlacedUnit[];
+  previousPlayerFormation?: readonly PlacedUnit[];
+  epoch?: number;
+  year?: number;
   autoTunePlayer: boolean;
   difficulty: Difficulty;
   isOverclock: boolean;
@@ -24,47 +30,44 @@ export interface DualPSOOptions {
   onProgress?: (progress: PSOProgress) => void;
 }
 
-const WEIGHT_KEYS = ['w_nearest', 'w_lowestHP', 'w_threat', 'd_kite', 'p_super'] as const;
+const PARAM_KEYS: Record<UnitClassId, readonly (keyof PSOWeights)[]> = {
+  knight: ['w_allyProtection', 'w_engagement', 'p_shield'],
+  barbarian: ['w_cluster', 'w_nearest', 'p_cleave'],
+  assassin: ['w_execute', 'w_backline', 'p_shadowSlash'],
+  archer: ['w_effectiveDamage', 'd_kite', 'p_volley'],
+  mage: ['w_splash', 'd_kite', 'p_freeze'],
+};
 
 function getDeployedClasses(formation: readonly PlacedUnit[]): UnitClassId[] {
-  const set = new Set<UnitClassId>();
-  for (const u of formation) set.add(u.classId);
-  return Array.from(set).sort();
+  return Array.from(new Set(formation.map((u) => u.classId))).sort();
+}
+
+function clamp01(x: number | undefined): number {
+  return Math.max(0, Math.min(1, Number.isFinite(x) ? x! : 0.5));
+}
+
+function clampVel(v: number): number {
+  return Math.max(-0.2, Math.min(0.2, v));
 }
 
 function vectorToProfile(vec: number[], classes: UnitClassId[], base: ClassPSOProfile): ClassPSOProfile {
   const profile = clonePSOProfile(base);
   for (let i = 0; i < classes.length; i++) {
     const cls = classes[i];
-    const offset = i * 5;
-    profile[cls] = {
-      w_nearest: clamp01(vec[offset]),
-      w_lowestHP: clamp01(vec[offset + 1]),
-      w_threat: clamp01(vec[offset + 2]),
-      d_kite: clamp01(vec[offset + 3]),
-      p_super: clamp01(vec[offset + 4]),
-    };
+    const offset = i * 3;
+    const values: Partial<PSOWeights> = {};
+    for (let k = 0; k < 3; k++) values[PARAM_KEYS[cls][k]] = clamp01(vec[offset + k]);
+    profile[cls] = values;
   }
   return profile;
 }
 
 function profileToVector(profile: ClassPSOProfile, classes: UnitClassId[]): number[] {
-  const vec: number[] = [];
-  for (const cls of classes) {
-    const w = profile[cls];
-    for (const k of WEIGHT_KEYS) {
-      vec.push(clamp01(w[k]));
-    }
-  }
-  return vec;
+  return classes.flatMap((cls) => PARAM_KEYS[cls].map((key) => clamp01(profile[cls][key])));
 }
 
-function clamp01(x: number): number {
-  return Math.max(0, Math.min(1, x));
-}
-
-function clampVel(v: number): number {
-  return Math.max(-0.2, Math.min(0.2, v));
+function profileKey(profile: ClassPSOProfile, classes: UnitClassId[]): string {
+  return classes.map((cls) => PARAM_KEYS[cls].map((key) => clamp01(profile[cls][key]).toFixed(3)).join(',')).join('|');
 }
 
 interface Particle {
@@ -72,6 +75,56 @@ interface Particle {
   vel: number[];
   pBestPos: number[];
   pBestFit: number;
+  pBestWins: number;
+}
+
+interface Evaluation {
+  fitness: number;
+  winRate: number;
+  wins: number;
+}
+
+interface SideResult {
+  battleWeights: ClassPSOProfile;
+  campaignWeights: ClassPSOProfile;
+  challengerValidated: boolean;
+  defaultFitness: number;
+  incumbentFitness: number;
+  tunedFitness: number;
+  battlesSimulated: number;
+  cacheHits: number;
+  cacheMisses: number;
+  validationSeeds: number;
+  cutoff: boolean;
+}
+
+function addToProfile(base: ClassPSOProfile, classes: UnitClassId[], delta: number[]): ClassPSOProfile {
+  const vec = profileToVector(base, classes).map((value, i) => clamp01(value + delta[i]));
+  return vectorToProfile(vec, classes, base);
+}
+
+function alternativeProfile(base: ClassPSOProfile, classes: UnitClassId[], variant: number): ClassPSOProfile {
+  const values = profileToVector(base, classes).map((value, i) => {
+    const phase = (i + variant) % 3;
+    return clamp01(phase === 0 ? Math.max(value, 0.8) : phase === 1 ? Math.min(value, 0.25) : 0.5);
+  });
+  return vectorToProfile(values, classes, base);
+}
+
+function formationsSimilar(a: readonly PlacedUnit[] | undefined, b: readonly PlacedUnit[]): boolean {
+  if (!a?.length || a.length !== b.length) return false;
+  const counts = (formation: readonly PlacedUnit[]) => {
+    const result: Partial<Record<UnitClassId, number>> = {};
+    for (const u of formation) result[u.classId] = (result[u.classId] ?? 0) + 1;
+    return result;
+  };
+  const left = counts(a);
+  const right = counts(b);
+  return (Object.keys(left) as UnitClassId[]).every((cls) => left[cls] === right[cls]);
+}
+
+function compareEvaluation(a: Evaluation, b: Evaluation): number {
+  return b.winRate - a.winRate || b.fitness - a.fitness;
 }
 
 function runSingleSidePSO(params: {
@@ -80,110 +133,147 @@ function runSingleSidePSO(params: {
   playerFormation: readonly PlacedUnit[];
   aiFormation: readonly PlacedUnit[];
   opponentWeights: ClassPSOProfile;
-  warmStartProfile: ClassPSOProfile;
+  incumbentProfile: ClassPSOProfile;
+  difficulty: Difficulty;
   iterations: number;
+  swarmSize: number;
+  trainingSeeds: number;
+  validationSeeds: number;
+  timeBudgetMs: number;
+  explorationScale: number;
   isOverclock: boolean;
   seed: number;
   onProgress?: (progress: PSOProgress) => void;
-}): {
-  weights: ClassPSOProfile;
-  validated: boolean;
-  defaultFitness: number;
-  tunedFitness: number;
-  battlesSimulated: number;
-} {
+}): SideResult {
   const startTime = performance.now();
+  const fullDeadline = startTime + params.timeBudgetMs;
+  const trainDeadline = startTime + params.timeBudgetMs * 0.7;
   const rng = new SeededRNG(params.seed);
-  const swarmSize = 12;
   const deployedClasses = getDeployedClasses(params.team === 'ai' ? params.aiFormation : params.playerFormation);
-  const dim = deployedClasses.length * 5;
+  const dimensions = deployedClasses.length * 3;
   const defaultProfile = getDefaultPSOProfile();
-
-  if (dim === 0 || params.iterations <= 0) {
+  const incumbent = clonePSOProfile(params.incumbentProfile);
+  if (dimensions === 0 || params.iterations <= 0) {
     return {
-      weights: defaultProfile,
-      validated: false,
+      battleWeights: defaultProfile,
+      campaignWeights: incumbent,
+      challengerValidated: false,
       defaultFitness: 0,
+      incumbentFitness: 0,
       tunedFitness: 0,
       battlesSimulated: 0,
+      cacheHits: 0,
+      cacheMisses: 0,
+      validationSeeds: 0,
+      cutoff: false,
     };
   }
 
+  const trainingSeedList = makeSeedList(params.seed + 4099, params.trainingSeeds);
+  const cache = new Map<string, Evaluation>();
   let battlesSimulated = 0;
-
-  const evaluateVector = (vec: number[], seeds: number[]): number => {
-    const candProfile = vectorToProfile(vec, deployedClasses, defaultProfile);
-    let scoreSum = 0;
-    for (const s of seeds) {
-      const res = runBattleSimulation({
+  let cacheHits = 0;
+  let cacheMisses = 0;
+  const evalVector = (vec: number[], seeds: number[], deadline: number): Evaluation | null => {
+    const profile = vectorToProfile(vec, deployedClasses, incumbent);
+    const key = `${params.team}/${hashFormation(params.playerFormation)}/${hashFormation(params.aiFormation)}/${JSON.stringify(params.opponentWeights)}/${profileKey(profile, deployedClasses)}/${params.isOverclock}/${COMBAT_RULES_VERSION}/${seeds.join(',')}`;
+    const cached = cache.get(key);
+    if (cached) {
+      cacheHits += 1;
+      return cached;
+    }
+    cacheMisses += 1;
+    let fitness = 0;
+    let wins = 0;
+    for (const seed of seeds) {
+      if (performance.now() >= deadline) return null;
+      const result = runBattleSimulation({
         playerFormation: params.playerFormation,
         aiFormation: params.aiFormation,
-        playerWeights: params.team === 'player' ? candProfile : params.opponentWeights,
-        aiWeights: params.team === 'ai' ? candProfile : params.opponentWeights,
-        seed: s,
+        playerWeights: params.team === 'player' ? profile : params.opponentWeights,
+        aiWeights: params.team === 'ai' ? profile : params.opponentWeights,
+        seed,
         isOverclock: params.isOverclock,
         recordSnapshots: false,
         recordLogs: false,
       });
-      battlesSimulated++;
-      const won = res.winner === params.team ? 1 : 0;
-      const myHp = params.team === 'ai' ? res.aiRemainingHpPct : res.playerRemainingHpPct;
-      const oppHp = params.team === 'ai' ? res.playerRemainingHpPct : res.aiRemainingHpPct;
-      const speedBonus = won ? Math.max(0, 1 - res.durationMs / 60000) * 0.1 : 0;
-      scoreSum += won + myHp * 0.25 - oppHp * 0.1 + speedBonus;
+      battlesSimulated += 1;
+      const score = scoreBattleForTeam(result, params.team);
+      fitness += score.fitness;
+      if (score.won) wins += 1;
     }
-    return +(scoreSum / seeds.length).toFixed(5);
+    const evaluation = { fitness: fitness / seeds.length, winRate: wins / seeds.length, wins };
+    cache.set(key, evaluation);
+    if (cache.size > 2048) cache.delete(cache.keys().next().value as string);
+    return evaluation;
   };
 
-  // Initialize 12 particles
+  const warmProfile = clonePSOProfile(params.incumbentProfile);
+  const defaultVec = profileToVector(defaultProfile, deployedClasses);
+  const matchDefaultProfile = vectorToProfile(defaultVec, deployedClasses, incumbent);
+  const warmVec = profileToVector(warmProfile, deployedClasses);
+  const perturbationScale = params.explorationScale;
   const particles: Particle[] = [];
-  const warmVec = profileToVector(params.warmStartProfile, deployedClasses);
-  const defaultVec = new Array(dim).fill(0.5);
-
-  for (let i = 0; i < swarmSize; i++) {
-    const pos: number[] = [];
-    const vel: number[] = [];
-    for (let d = 0; d < dim; d++) {
-      if (i === 0) pos.push(warmVec[d]);
-      else if (i === 1) pos.push(defaultVec[d]);
-      else pos.push(rng.next());
-      vel.push((rng.next() - 0.5) * 0.2);
-    }
+  const sourcePositions: number[][] = [warmVec, defaultVec];
+  const perturbationCount = params.difficulty === 'hard' ? 4 : 3;
+  const alternativeCount = params.difficulty === 'hard' ? 3 : 1;
+  for (let i = 0; i < perturbationCount; i++) {
+    sourcePositions.push(warmVec.map(() => (rng.next() * 2 - 1) * perturbationScale));
+  }
+  const perturbations = sourcePositions.slice(2).map((delta) => addToProfile(warmProfile, deployedClasses, delta));
+  sourcePositions.splice(2, perturbations.length, ...perturbations.map((profile) => profileToVector(profile, deployedClasses)));
+  for (let i = 0; i < alternativeCount; i++) {
+    sourcePositions.push(profileToVector(alternativeProfile(defaultProfile, deployedClasses, i), deployedClasses));
+  }
+  while (sourcePositions.length < params.swarmSize) {
+    sourcePositions.push(Array.from({ length: dimensions }, () => rng.next()));
+  }
+  for (let i = 0; i < params.swarmSize; i++) {
+    const pos = sourcePositions[i] ?? Array.from({ length: dimensions }, () => rng.next());
     particles.push({
-      pos,
-      vel,
+      pos: [...pos],
+      vel: Array.from({ length: dimensions }, () => (rng.next() - 0.5) * 0.2),
       pBestPos: [...pos],
       pBestFit: -Infinity,
+      pBestWins: 0,
     });
   }
 
-  let gBestPos = [...defaultVec];
+  let gBestPos = [...warmVec];
   let gBestFit = -Infinity;
+  let gBestWins = -1;
   const fitnessHistory: number[] = [];
+  let completedIterations = 0;
+  let cutoff = false;
 
-  for (let iter = 1; iter <= params.iterations; iter++) {
-    const iterSeeds = makeSeedList(params.seed + iter * 4099, 4);
-    const wInertia = 0.9 - ((iter - 1) / Math.max(1, params.iterations - 1)) * 0.5; // 0.9 -> 0.4
-    const c1 = 1.5;
-    const c2 = 1.5;
-
-    for (const p of particles) {
-      const fit = evaluateVector(p.pos, iterSeeds);
-      if (fit > p.pBestFit) {
-        p.pBestFit = fit;
-        p.pBestPos = [...p.pos];
+  for (let iteration = 1; iteration <= params.iterations; iteration++) {
+    const evaluated: Array<{ particle: Particle; result: Evaluation }> = [];
+    for (const particle of particles) {
+      const result = evalVector(particle.pos, trainingSeedList, trainDeadline);
+      if (!result) {
+        cutoff = true;
+        break;
       }
-      if (fit > gBestFit) {
-        gBestFit = fit;
-        gBestPos = [...p.pos];
+      evaluated.push({ particle, result });
+      if (result.winRate > particle.pBestWins / Math.max(1, params.trainingSeeds) ||
+          (result.winRate === particle.pBestWins / Math.max(1, params.trainingSeeds) && result.fitness > particle.pBestFit)) {
+        particle.pBestFit = result.fitness;
+        particle.pBestWins = result.wins;
+        particle.pBestPos = [...particle.pos];
+      }
+      if (result.winRate > gBestWins / Math.max(1, params.trainingSeeds) ||
+          (result.winRate === gBestWins / Math.max(1, params.trainingSeeds) && result.fitness > gBestFit)) {
+        gBestWins = result.wins;
+        gBestFit = result.fitness;
+        gBestPos = [...particle.pos];
       }
     }
-
+    if (cutoff || evaluated.length !== particles.length) break;
+    completedIterations = iteration;
     fitnessHistory.push(gBestFit);
-
     params.onProgress?.({
       stage: params.stageLabel,
-      iteration: iter,
+      iteration,
       totalIterations: params.iterations,
       bestFitness: gBestFit,
       fitnessHistory: [...fitnessHistory],
@@ -192,45 +282,66 @@ function runSingleSidePSO(params: {
       done: false,
     });
 
-    if (iter < params.iterations) {
-      // Ring topology update (neighbors i-1, i, i+1)
-      for (let i = 0; i < swarmSize; i++) {
-        const left = particles[(i - 1 + swarmSize) % swarmSize];
+    if (iteration < params.iterations) {
+      const inertia = 0.9 - ((iteration - 1) / Math.max(1, params.iterations - 1)) * 0.5;
+      for (let i = 0; i < params.swarmSize; i++) {
+        const left = particles[(i - 1 + params.swarmSize) % params.swarmSize];
         const self = particles[i];
-        const right = particles[(i + 1) % swarmSize];
-        let lBest = self;
-        if (left.pBestFit > lBest.pBestFit) lBest = left;
-        if (right.pBestFit > lBest.pBestFit) lBest = right;
-
-        for (let d = 0; d < dim; d++) {
-          const r1 = rng.next();
-          const r2 = rng.next();
-          const nextV =
-            wInertia * self.vel[d] +
-            c1 * r1 * (self.pBestPos[d] - self.pos[d]) +
-            c2 * r2 * (lBest.pBestPos[d] - self.pos[d]);
-          self.vel[d] = clampVel(nextV);
+        const right = particles[(i + 1) % params.swarmSize];
+        let localBest = self;
+        if (left.pBestWins > localBest.pBestWins || (left.pBestWins === localBest.pBestWins && left.pBestFit > localBest.pBestFit)) localBest = left;
+        if (right.pBestWins > localBest.pBestWins || (right.pBestWins === localBest.pBestWins && right.pBestFit > localBest.pBestFit)) localBest = right;
+        for (let d = 0; d < dimensions; d++) {
+          self.vel[d] = clampVel(
+            inertia * self.vel[d] + 1.5 * rng.next() * (self.pBestPos[d] - self.pos[d]) +
+            1.5 * rng.next() * (localBest.pBestPos[d] - self.pos[d])
+          );
           self.pos[d] = clamp01(self.pos[d] + self.vel[d]);
         }
       }
     }
   }
 
-  // Held-out validation on 30 fresh seeds against 0.5-default vector
-  const validationSeeds = makeSeedList(params.seed + 99991, 30);
-  const tunedFitness = evaluateVector(gBestPos, validationSeeds);
-  const defaultFitness = evaluateVector(defaultVec, validationSeeds);
+  const challenger = vectorToProfile(gBestPos, deployedClasses, incumbent);
+  const validationSeedList = makeSeedList(params.seed + 99991, params.validationSeeds);
+  const candidates = [matchDefaultProfile, incumbent, challenger];
+  const validationByKey = new Map<string, Evaluation>();
+  let validationComplete = true;
+  for (const profile of candidates) {
+    const key = profileKey(profile, deployedClasses);
+    if (validationByKey.has(key)) continue;
+    const validation = evalVector(profileToVector(profile, deployedClasses), validationSeedList, fullDeadline);
+    if (!validation) {
+      validationComplete = false;
+      cutoff = true;
+      break;
+    }
+    validationByKey.set(key, validation);
+  }
 
-  const validated = tunedFitness > defaultFitness + 1e-4;
-  const finalProfile = validated
-    ? vectorToProfile(gBestPos, deployedClasses, defaultProfile)
-    : defaultProfile;
-
+  const defaultScore = validationByKey.get(profileKey(defaultProfile, deployedClasses));
+  const incumbentScore = validationByKey.get(profileKey(incumbent, deployedClasses));
+  const challengerScore = validationByKey.get(profileKey(challenger, deployedClasses));
+  const incumbentBetterThanDefault = Boolean(incumbentScore && defaultScore && compareEvaluation(incumbentScore, defaultScore) <= 0);
+  const challengerValidated = Boolean(
+    validationComplete && challengerScore && incumbentScore &&
+    challengerScore.wins >= incumbentScore.wins && challengerScore.fitness > incumbentScore.fitness + 0.01
+  );
+  let battleWeights = incumbent;
+  if (validationComplete) {
+    const evaluatedCandidates = candidates
+      .map((profile) => ({ profile, evaluation: validationByKey.get(profileKey(profile, deployedClasses)) }))
+      .filter((entry): entry is { profile: ClassPSOProfile; evaluation: Evaluation } => Boolean(entry.evaluation));
+    evaluatedCandidates.sort((a, b) => compareEvaluation(a.evaluation, b.evaluation));
+    battleWeights = evaluatedCandidates[0]?.profile ?? (incumbentBetterThanDefault ? incumbent : defaultProfile);
+  }
+  const bestFitness = Number.isFinite(gBestFit) ? gBestFit : 0;
+  if (performance.now() >= fullDeadline) cutoff = true;
   params.onProgress?.({
     stage: params.stageLabel,
-    iteration: params.iterations,
+    iteration: completedIterations,
     totalIterations: params.iterations,
-    bestFitness: gBestFit,
+    bestFitness,
     fitnessHistory: [...fitnessHistory],
     battlesSimulated,
     elapsedMs: Math.round(performance.now() - startTime),
@@ -238,78 +349,127 @@ function runSingleSidePSO(params: {
   });
 
   return {
-    weights: finalProfile,
-    validated,
-    defaultFitness,
-    tunedFitness,
+    battleWeights,
+    campaignWeights: incumbent,
+    challengerValidated,
+    defaultFitness: defaultScore?.fitness ?? 0,
+    incumbentFitness: incumbentScore?.fitness ?? 0,
+    tunedFitness: challengerScore?.fitness ?? 0,
     battlesSimulated,
+    cacheHits,
+    cacheMisses,
+    validationSeeds: validationComplete ? params.validationSeeds : 0,
+    cutoff,
   };
 }
 
 export function runDualPSO(options: DualPSOOptions): PSOResultPayload {
   const start = performance.now();
-  const diffParams = getDifficultyParams(options.difficulty);
-
-  if (!diffParams.runPso) {
+  const difficulty = getDifficultyParams(options.difficulty);
+  const previousAi = clonePSOProfile(options.previousAiWeights);
+  const previousPlayer = clonePSOProfile(options.previousPlayerWeights);
+  if (!difficulty.runPso) {
     return {
       aiWeights: getDefaultPSOProfile(),
-      playerWeights: options.autoTunePlayer ? getDefaultPSOProfile() : clonePSOProfile(options.previousPlayerWeights),
+      playerWeights: options.autoTunePlayer ? getDefaultPSOProfile() : previousPlayer,
+      aiCampaignWeights: previousAi,
+      playerCampaignWeights: previousPlayer,
       aiValidated: false,
       playerValidated: false,
+      aiCampaignValidated: false,
+      playerCampaignValidated: false,
       aiDefaultFitness: 0,
+      aiIncumbentFitness: 0,
       aiTunedFitness: 0,
       playerDefaultFitness: 0,
+      playerIncumbentFitness: 0,
       playerTunedFitness: 0,
+      validationSeeds: 0,
+      cacheHits: 0,
+      cacheMisses: 0,
+      cutoffReason: 'none',
       battlesSimulated: 0,
       elapsedMs: 0,
     };
   }
 
+  const isHard = options.difficulty === 'hard';
+  const swarmSize = isHard ? 12 : 8;
+  const validationSeeds = isHard ? 20 : 12;
+  const sideBudget = isHard ? 2000 : 1000;
+  const aiExploration = options.year === 1 ? 0.3 : formationsSimilar(options.previousAiFormation, options.aiFormation) ? 0.12 : 0.25;
   const aiResult = runSingleSidePSO({
     team: 'ai',
     stageLabel: 'AI',
     playerFormation: options.playerFormation,
     aiFormation: options.aiFormation,
-    opponentWeights: options.previousPlayerWeights,
-    warmStartProfile: options.previousAiWeights,
-    iterations: diffParams.psoIterations,
+    opponentWeights: previousPlayer,
+    incumbentProfile: previousAi,
+    difficulty: options.difficulty,
+    iterations: difficulty.psoIterations,
+    swarmSize,
+    trainingSeeds: isHard ? 4 : 3,
+    validationSeeds,
+    timeBudgetMs: sideBudget,
+    explorationScale: aiExploration,
     isOverclock: options.isOverclock,
     seed: options.seed + 11,
     onProgress: options.onProgress,
   });
 
-  let playerResult = {
-    weights: clonePSOProfile(options.previousPlayerWeights),
-    validated: false,
-    defaultFitness: 0,
-    tunedFitness: 0,
-    battlesSimulated: 0,
-  };
-
-  if (options.autoTunePlayer) {
-    playerResult = runSingleSidePSO({
+  const playerResult = options.autoTunePlayer
+    ? runSingleSidePSO({
       team: 'player',
       stageLabel: 'PLAYER',
       playerFormation: options.playerFormation,
       aiFormation: options.aiFormation,
-      opponentWeights: aiResult.weights,
-      warmStartProfile: options.previousPlayerWeights,
-      iterations: diffParams.psoIterations,
+      opponentWeights: aiResult.battleWeights,
+      incumbentProfile: previousPlayer,
+      difficulty: options.difficulty,
+      iterations: difficulty.psoIterations,
+      swarmSize,
+      trainingSeeds: isHard ? 4 : 3,
+      validationSeeds,
+      timeBudgetMs: sideBudget,
+      explorationScale: options.year === 1 ? 0.3 : formationsSimilar(options.previousPlayerFormation, options.playerFormation) ? 0.12 : 0.25,
       isOverclock: options.isOverclock,
       seed: options.seed + 503,
       onProgress: options.onProgress,
-    });
-  }
+    })
+    : {
+      battleWeights: previousPlayer,
+      campaignWeights: previousPlayer,
+      challengerValidated: false,
+      defaultFitness: 0,
+      incumbentFitness: 0,
+      tunedFitness: 0,
+      battlesSimulated: 0,
+      cacheHits: 0,
+      cacheMisses: 0,
+      validationSeeds: 0,
+      cutoff: false,
+    };
 
+  const cutoff = aiResult.cutoff || playerResult.cutoff;
   return {
-    aiWeights: aiResult.weights,
-    playerWeights: playerResult.weights,
-    aiValidated: aiResult.validated,
-    playerValidated: playerResult.validated,
+    aiWeights: aiResult.battleWeights,
+    playerWeights: playerResult.battleWeights,
+    aiCampaignWeights: aiResult.campaignWeights,
+    playerCampaignWeights: playerResult.campaignWeights,
+    aiValidated: aiResult.challengerValidated,
+    playerValidated: playerResult.challengerValidated,
+    aiCampaignValidated: false,
+    playerCampaignValidated: false,
     aiDefaultFitness: aiResult.defaultFitness,
+    aiIncumbentFitness: aiResult.incumbentFitness,
     aiTunedFitness: aiResult.tunedFitness,
     playerDefaultFitness: playerResult.defaultFitness,
+    playerIncumbentFitness: playerResult.incumbentFitness,
     playerTunedFitness: playerResult.tunedFitness,
+    validationSeeds: Math.max(aiResult.validationSeeds, playerResult.validationSeeds),
+    cacheHits: aiResult.cacheHits + playerResult.cacheHits,
+    cacheMisses: aiResult.cacheMisses + playerResult.cacheMisses,
+    cutoffReason: cutoff ? 'deadline' : 'completed',
     battlesSimulated: aiResult.battlesSimulated + playerResult.battlesSimulated,
     elapsedMs: Math.round(performance.now() - start),
   };

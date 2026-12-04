@@ -103,7 +103,7 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
   }, [visibleLogs.length, logOpen]);
 
   return (
-    <aside className="w-full lg:w-[344px] war-panel p-3 flex flex-col gap-3 overflow-y-auto shrink-0">
+    <aside className="battle-panel w-full lg:w-[344px] war-panel p-3 flex flex-col gap-3 overflow-y-auto shrink-0">
       {/* Year 5 Overclock Banner */}
       {isOverclock &&
         snapshot?.overclockCountdownMs !== null &&

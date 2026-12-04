@@ -18,14 +18,28 @@ export interface AxialCoord {
 }
 
 export interface PSOWeights {
-  w_nearest: number;
-  w_lowestHP: number;
-  w_threat: number;
-  d_kite: number;
-  p_super: number;
+  // Version 2 class-specific tactical preferences. Values are bounded [0, 1].
+  w_allyProtection?: number;
+  w_engagement?: number;
+  p_shield?: number;
+  w_cluster?: number;
+  w_nearest?: number;
+  p_cleave?: number;
+  w_execute?: number;
+  w_backline?: number;
+  p_shadowSlash?: number;
+  w_effectiveDamage?: number;
+  d_kite?: number;
+  p_volley?: number;
+  w_splash?: number;
+  p_freeze?: number;
+  // Legacy v1 values are read only during save migration.
+  w_lowestHP?: number;
+  w_threat?: number;
+  p_super?: number;
 }
 
-export type ClassPSOProfile = Record<UnitClassId, PSOWeights>;
+export type ClassPSOProfile = Record<UnitClassId, PSOWeights> & { schemaVersion?: 2 };
 
 export interface PlacedUnit {
   id: string;
@@ -107,9 +121,20 @@ export interface BattleUnitState {
   freezeTicks: number;
   stunTicks: number;
   slowTicks: number;
+  atkSlowTicks: number;
+  moveSlowTicks: number;
   attackCount: number;
+  incomingAttackCount: number;
   atkSpeedStacks: number;
   hpLostRemainder: number;
+  frenzyTicks: number;
+  frenzyUsed: boolean;
+  initialVanishTicks: number;
+  killVanishTicks: number;
+  // Combined visibility timer kept for existing rendering and UI consumers.
+  vanishTicks: number;
+  vanishBonusReady: boolean;
+  overdriveTicks: number;
   actionCooldownTicks: number;
   moveCooldownTicks: number;
   superWaitTicks: number;
@@ -145,6 +170,21 @@ export interface BattleResult {
   finalUnits: BattleUnitState[];
   logs: CombatLogEntry[];
   snapshots?: BattleSnapshot[];
+  fitnessSnapshot: BattleFitnessSnapshot;
+}
+
+export interface BattleFitnessSideSnapshot {
+  initialHp: number;
+  remainingHp: number;
+  maxInitialUnitHp: number;
+  maxRemainingUnitHp: number;
+  initialCount: number;
+  aliveCount: number;
+}
+
+export interface BattleFitnessSnapshot {
+  player: BattleFitnessSideSnapshot;
+  ai: BattleFitnessSideSnapshot;
 }
 
 export interface YearLog {
@@ -161,6 +201,7 @@ export interface YearLog {
   aiRemainingHpPct: number;
   playerSurvivors: number;
   aiSurvivors: number;
+  rulesVersion?: number;
 }
 
 export interface GAProgress {
@@ -195,17 +236,33 @@ export interface GAResultPayload {
   classAppearances: Record<UnitClassId, number>;
   tierSum: Record<UnitClassId, number>;
   candidateCount: number;
+  uniqueFormationsEvaluated: number;
+  evaluationRequests: number;
+  cacheHits: number;
+  cacheMisses: number;
+  winRate: number;
+  cutoffReason: 'completed' | 'deadline' | 'none';
 }
 
 export interface PSOResultPayload {
   aiWeights: ClassPSOProfile;
   playerWeights: ClassPSOProfile;
+  aiCampaignWeights: ClassPSOProfile;
+  playerCampaignWeights: ClassPSOProfile;
   aiValidated: boolean;
   playerValidated: boolean;
+  aiCampaignValidated: boolean;
+  playerCampaignValidated: boolean;
   aiDefaultFitness: number;
+  aiIncumbentFitness: number;
   aiTunedFitness: number;
   playerDefaultFitness: number;
+  playerIncumbentFitness: number;
   playerTunedFitness: number;
+  validationSeeds: number;
+  cacheHits: number;
+  cacheMisses: number;
+  cutoffReason: 'completed' | 'deadline' | 'none';
   battlesSimulated: number;
   elapsedMs: number;
 }

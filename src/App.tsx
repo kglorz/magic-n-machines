@@ -18,6 +18,7 @@ import { formatUnitShortName, predictFirstTarget } from './components/targetingP
 import { runGAInWorker, runPSOInWorker } from './engine/aiWorkerClient';
 import {
   CLASS_DEFS,
+  COMBAT_RULES_VERSION,
   TIER_BONUSES,
   clonePSOProfile,
   getDefaultPSOProfile,
@@ -458,6 +459,7 @@ export default function App() {
         aiRemainingHpPct: res.aiRemainingHpPct,
         playerSurvivors: res.playerSurvivors,
         aiSurvivors: res.aiSurvivors,
+        rulesVersion: COMBAT_RULES_VERSION,
       };
 
       setCampaign((prev) => {
@@ -597,6 +599,12 @@ export default function App() {
           aiFormation: chosenAiFormation,
           previousAiWeights: campaign.lastBestAiWeights,
           previousPlayerWeights: campaign.lastBestPlayerWeights,
+          previousAiFormation: campaign.lastKnownAiFormation,
+          previousPlayerFormation:
+            campaign.currentEpochLogs[campaign.currentEpochLogs.length - 1]?.playerFormation ??
+            campaign.trainingHistory[campaign.trainingHistory.length - 1]?.playerFormation,
+          epoch: campaign.epoch,
+          year: campaign.year,
           autoTunePlayer: settings.autoTunePlayer,
           difficulty: effectiveDifficulty,
           isOverclock: campaign.year === 5,
@@ -627,9 +635,11 @@ export default function App() {
       aiFormation: chosenAiFormation,
       aiWeights: nextAiWeights,
       playerWeights: nextPlayerWeights,
-      lastBestAiWeights: psoStatsPayload?.aiValidated ? nextAiWeights : prev.lastBestAiWeights,
-      lastBestPlayerWeights: psoStatsPayload?.playerValidated
-        ? nextPlayerWeights
+      lastBestAiWeights: psoStatsPayload?.aiCampaignValidated
+        ? psoStatsPayload.aiCampaignWeights
+        : prev.lastBestAiWeights,
+      lastBestPlayerWeights: psoStatsPayload?.playerCampaignValidated
+        ? psoStatsPayload.playerCampaignWeights
         : prev.lastBestPlayerWeights,
       lastPsoStats: psoStatsPayload,
     }));
@@ -1130,10 +1140,12 @@ export default function App() {
         <TitleScreen
           savedCampaign={savedSnapshot}
           colorBlindMode={settings.colorBlindMode}
+          difficulty={settings.difficulty}
           onNewGame={handleNewGame}
           onContinue={handleContinue}
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenHelp={() => setHelpOpen(true)}
+          onChangeDifficulty={(difficulty) => updateSettings({ difficulty })}
         />
       )}
 
@@ -1162,7 +1174,7 @@ export default function App() {
             onReplayTutorial={() => setTutorialStep(0)}
           />
 
-          <main className="flex-1 min-h-0 p-3 flex flex-col lg:flex-row gap-3 overflow-y-auto lg:overflow-hidden">
+          <main className={`game-main flex-1 min-h-0 p-3 gap-3 ${campaign.phase === 'PLAN' ? 'game-main-plan' : 'game-main-battle'}`}>
             {campaign.phase === 'PLAN' && (
               <LeftBenchPanel
                 spaceLeft={spaceLeft}
@@ -1174,6 +1186,7 @@ export default function App() {
                 showLastAiOverlay={showLastAiOverlay}
                 aiEvolutionSummary={aiEvolutionSummary}
                 settings={settings}
+                layout="dock"
                 collapsed={leftBenchCollapsed}
                 isDraggingBoardUnit={Boolean(boardDragState)}
                 boardDragOverBench={Boolean(boardDragState?.overBench)}
@@ -1191,7 +1204,11 @@ export default function App() {
             )}
 
             {/* Central Hex Battlefield Canvas */}
-            <section className="flex-1 min-w-0 min-h-[380px] war-panel relative overflow-hidden">
+            <section className="game-board min-w-0 min-h-[320px] war-panel relative overflow-hidden">
+              <div className="board-topbar absolute z-10 inset-x-0 top-0 flex items-center justify-between px-3 py-1.5 pointer-events-none">
+                <span>{campaign.phase === 'PLAN' ? 'DEPLOYMENT' : campaign.phase === 'BATTLE' ? 'LIVE BATTLE' : campaign.phase === 'RESULT' ? 'YEAR COMPLETE' : 'H.I.M. ANALYSIS'} <span className="text-[var(--text-muted)]">·</span> THE ASHEN CLEARING</span>
+                <span>FIELD 0{campaign.year} <span className="text-[var(--text-muted)]">·</span> EPOCH {String(campaign.epoch).padStart(2, '0')}</span>
+              </div>
               <HexBoardCanvas
                 phase={campaign.phase}
                 playerFormation={campaign.playerFormation}
@@ -1212,6 +1229,10 @@ export default function App() {
                 onHoverUnit={setHoverInfo}
                 onDragUnitStateChange={setBoardDragState}
               />
+              <div className="board-bottombar absolute z-10 inset-x-0 bottom-0 flex items-center justify-between px-3 py-1.5 pointer-events-none">
+                <span><i className="board-status-dot" /> YOUR DEPLOYMENT ZONE</span>
+                <span>{campaign.playerFormation.length} UNITS DEPLOYED <span className="text-[var(--text-muted)]">·</span> {spaceLeft} SPACE LEFT</span>
+              </div>
             </section>
 
             {/* Right Context Panel per Phase */}
@@ -1308,6 +1329,11 @@ export default function App() {
               />
             )}
           </main>
+          <footer className="game-footer flex items-center justify-between gap-4 px-4 py-1.5 text-[9px] font-mono uppercase tracking-wider">
+            <button className="btn-ghost px-1 py-0.5" onClick={() => setCampaign((p) => ({ ...p, screen: 'TITLE' }))}>Esc&nbsp;&nbsp; Main menu</button>
+            <span className="hidden sm:block">{campaign.phase === 'PLAN' ? 'Drag units from the bench into your deployment zone' : campaign.phase === 'BATTLE' ? 'Space pause · 1× / 2× / 4× playback' : 'H.I.M. is learning from every year'}</span>
+            <span className="text-[var(--text-muted)]">MAGIC&amp;MACHINES <span className="text-[var(--gold)]">·</span> DEV BUILD</span>
+          </footer>
         </div>
       )}
 

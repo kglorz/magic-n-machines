@@ -1,4 +1,4 @@
-import { getDefaultPSOProfile } from './classes';
+import { clonePSOProfile, getDefaultPSOProfile } from './classes';
 import { getTeamHexes, hexKey, isHexInTeamZone } from './hex';
 import {
   BalanceStats,
@@ -133,6 +133,16 @@ function migrateCampaignState(parsed: CampaignState): CampaignState {
       lastYearPlayerFormation: [],
       aiFormation: [],
       lastKnownAiFormation: [],
+      playerWeights: clonePSOProfile(parsed.playerWeights ?? getDefaultPSOProfile()),
+      aiWeights: clonePSOProfile(parsed.aiWeights ?? getDefaultPSOProfile()),
+      lastBestAiWeights: clonePSOProfile(parsed.lastBestAiWeights ?? getDefaultPSOProfile()),
+      lastBestPlayerWeights: clonePSOProfile(parsed.lastBestPlayerWeights ?? getDefaultPSOProfile()),
+      currentEpochLogs: [],
+      trainingHistory: (parsed.trainingHistory ?? []).map((log) => ({
+        ...log,
+        playerWeights: clonePSOProfile(log.playerWeights ?? getDefaultPSOProfile()),
+        aiWeights: clonePSOProfile(log.aiWeights ?? getDefaultPSOProfile()),
+      })),
     };
   }
 
@@ -142,6 +152,20 @@ function migrateCampaignState(parsed: CampaignState): CampaignState {
     lastYearPlayerFormation,
     aiFormation,
     lastKnownAiFormation,
+    playerWeights: clonePSOProfile(parsed.playerWeights ?? getDefaultPSOProfile()),
+    aiWeights: clonePSOProfile(parsed.aiWeights ?? getDefaultPSOProfile()),
+    lastBestAiWeights: clonePSOProfile(parsed.lastBestAiWeights ?? getDefaultPSOProfile()),
+    lastBestPlayerWeights: clonePSOProfile(parsed.lastBestPlayerWeights ?? getDefaultPSOProfile()),
+    currentEpochLogs: (parsed.currentEpochLogs ?? []).map((log) => ({
+      ...log,
+      playerWeights: clonePSOProfile(log.playerWeights ?? getDefaultPSOProfile()),
+      aiWeights: clonePSOProfile(log.aiWeights ?? getDefaultPSOProfile()),
+    })),
+    trainingHistory: (parsed.trainingHistory ?? []).map((log) => ({
+      ...log,
+      playerWeights: clonePSOProfile(log.playerWeights ?? getDefaultPSOProfile()),
+      aiWeights: clonePSOProfile(log.aiWeights ?? getDefaultPSOProfile()),
+    })),
   };
 }
 

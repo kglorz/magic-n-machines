@@ -1,4 +1,4 @@
-import { CLASS_BALANCE, CLASS_DEFS, getDefaultPSOProfile, getUnitStatsForTier } from './classes';
+import { CLASS_BALANCE, CLASS_DEFS, SynergyTag, getDefaultPSOProfile, getUnitStatsForTier } from './classes';
 import {
   GRID_COLS,
   GRID_ROWS,
@@ -9,13 +9,12 @@ import {
   getArcherVolleyAngles,
   getFlowerCluster,
   getFrontDirs,
-  getThreeRayArrowHexes,
-  getTwoRearHexes,
+  getVolleyArrowHexes,
   hexDistance,
   hexKey,
   hexNeighbors,
-  isAttackFromFront,
   isAttackFromRear,
+  isAttackFromFront,
   isValidHex,
   offsetToAxial,
 } from './hex';
@@ -25,11 +24,14 @@ import {
   BattleResult,
   BattleSnapshot,
   BattleUnitState,
+  BattleFitnessSnapshot,
+  BattleFitnessSideSnapshot,
   ClassPSOProfile,
   CombatLogEntry,
   PSOWeights,
   PlacedUnit,
   Team,
+  UnitClassId,
   VisualEffect,
 } from './types';
 
@@ -58,20 +60,36 @@ interface SimContext {
   effectSeq: number;
   initialPlayerMaxHp: number;
   initialAiMaxHp: number;
+  synergyRanks: Record<Team, Partial<Record<SynergyTag, 2 | 3>>>;
+  frostFields: { ownerId: string; hexes: AxialCoord[]; ticks: number }[];
 }
+
+type TargetingContext = Pick<SimContext, 'units' | 'synergyRanks'>;
 
 const MAX_TICKS = Math.round((CLASS_BALANCE.maxBattleSec * 1000) / CLASS_BALANCE.tickMs); // 600 (30.0s)
 const SUDDEN_DEATH_HARD_CAP = MAX_TICKS + 400;
 const OVERCLOCK_TICKS = Math.round((CLASS_BALANCE.overclockIntervalSec * 1000) / CLASS_BALANCE.tickMs); // 40
 const SUPER_WAIT_TICKS = Math.round((CLASS_BALANCE.superWaitFallbackSec * 1000) / CLASS_BALANCE.tickMs); // 60
-const ASSASSIN_STEALTH_TICKS = Math.round((CLASS_BALANCE.assassinStealthSec * 1000) / CLASS_BALANCE.tickMs); // 20 (1.0s)
+const TICKS_PER_SECOND = 1000 / CLASS_BALANCE.tickMs;
+const VANISH_TICKS = Math.round(CLASS_BALANCE.assassinStealthSec * TICKS_PER_SECOND);
+const AMBUSH_MULTIPLIER = 1.3;
 
-function getMoveTicks(unit: BattleUnitState): number {
-  return Math.max(1, Math.round(1000 / unit.moveSpeed / CLASS_BALANCE.tickMs));
+function getMoveTicks(ctx: SimContext, unit: BattleUnitState): number {
+  const frenzy = unit.frenzyTicks > 0
+    ? (unit.tier >= 2 ? CLASS_BALANCE.barbarianFrenzyMovePctT2 : CLASS_BALANCE.barbarianFrenzyMovePctT1)
+    : 0;
+  const hasSkirmisher = CLASS_DEFS[unit.classId].tags.includes('skirmisher');
+  const skirmisherRank = hasSkirmisher ? ctx.synergyRanks[unit.team].skirmisher ?? 0 : 0;
+  const skirmisher = skirmisherRank === 3 ? 0.2 : skirmisherRank === 2 ? 0.1 : 0;
+  const frost = unit.moveSlowTicks > 0 ? 1 - CLASS_BALANCE.mageFrostMoveSlowPct : 1;
+  return Math.max(1, Math.round(1000 / (unit.moveSpeed * (1 + frenzy + skirmisher) * frost) / CLASS_BALANCE.tickMs));
 }
 
 function toBattleUnit(placed: PlacedUnit, team: Team): BattleUnitState {
   const stats = getUnitStatsForTier(placed.classId, placed.tier);
+  const initialVanishTicks = placed.classId === 'assassin'
+    ? VANISH_TICKS * (placed.tier >= 2 ? 2 : 1)
+    : 0;
   return {
     id: placed.id,
     team,
@@ -96,9 +114,19 @@ function toBattleUnit(placed: PlacedUnit, team: Team): BattleUnitState {
     freezeTicks: 0,
     stunTicks: 0,
     slowTicks: 0,
+    atkSlowTicks: 0,
+    moveSlowTicks: 0,
     attackCount: 0,
+    incomingAttackCount: 0,
     atkSpeedStacks: 0,
     hpLostRemainder: 0,
+    frenzyTicks: 0,
+    frenzyUsed: false,
+    initialVanishTicks,
+    killVanishTicks: 0,
+    vanishTicks: initialVanishTicks,
+    vanishBonusReady: placed.classId === 'assassin' && placed.tier >= 2,
+    overdriveTicks: 0,
     actionCooldownTicks: 2, // slight initial cadence
     moveCooldownTicks: 2,
     superWaitTicks: 0,
@@ -110,6 +138,55 @@ function toBattleUnit(placed: PlacedUnit, team: Team): BattleUnitState {
     damageDealt: 0,
     damageTaken: 0,
   };
+}
+
+function isUnitInvisible(unit: BattleUnitState): boolean {
+  return unit.classId === 'assassin' && (unit.initialVanishTicks > 0 || unit.killVanishTicks > 0);
+}
+
+function syncVanishTicks(unit: BattleUnitState): void {
+  unit.vanishTicks = Math.max(unit.initialVanishTicks, unit.killVanishTicks);
+}
+
+function clearVanish(unit: BattleUnitState): void {
+  unit.initialVanishTicks = 0;
+  unit.killVanishTicks = 0;
+  unit.vanishTicks = 0;
+  unit.vanishBonusReady = false;
+}
+
+function cancelKillVanish(ctx: SimContext, unit: BattleUnitState, action: 'basic attack' | 'Shadow Slash'): void {
+  if (unit.killVanishTicks <= 0) return;
+  unit.killVanishTicks = 0;
+  syncVanishTicks(unit);
+  if (ctx.recordLogs) {
+    addLog(ctx, unit.team, 'status', `${unitLabel(unit)} loses kill-triggered invisibility after ${action}`, unit.id);
+  }
+}
+
+function activateKillVanish(ctx: SimContext, unit: BattleUnitState): void {
+  unit.killVanishTicks = VANISH_TICKS * (unit.tier >= 2 ? 2 : 1);
+  unit.vanishBonusReady = unit.tier >= 2;
+  syncVanishTicks(unit);
+  for (const enemy of ctx.units) {
+    if (enemy.alive && enemy.team !== unit.team && enemy.targetId === unit.id) {
+      enemy.targetId = null;
+    }
+  }
+  if (ctx.recordLogs) {
+    addLog(ctx, unit.team, 'status', `${unitLabel(unit)} activates kill-triggered Vanish`, unit.id);
+  }
+  addEffect(ctx, { type: 'aoe_ring', team: unit.team, q: unit.q, r: unit.r, ttlTicks: 12 });
+}
+
+function endVanish(ctx: SimContext, reason: 'Sudden Death' | 'combat end'): void {
+  for (const unit of ctx.units) {
+    if (unit.classId !== 'assassin') continue;
+    if (ctx.recordLogs && isUnitInvisible(unit)) {
+      addLog(ctx, unit.team, 'status', `${unitLabel(unit)}'s Vanish ends at ${reason}`, unit.id);
+    }
+    clearVanish(unit);
+  }
 }
 
 function unitLabel(u: BattleUnitState): string {
@@ -145,26 +222,83 @@ function gainEnergy(unit: BattleUnitState, amount: number) {
   unit.energy = Math.min(unit.maxEnergy, unit.energy + amount);
 }
 
+function buildSynergyRanks(formation: readonly PlacedUnit[]): Partial<Record<SynergyTag, 2 | 3>> {
+  const counts: Partial<Record<SynergyTag, number>> = {};
+  for (const unit of formation) {
+    for (const tag of CLASS_DEFS[unit.classId].tags) counts[tag] = (counts[tag] ?? 0) + 1;
+  }
+  const ranks: Partial<Record<SynergyTag, 2 | 3>> = {};
+  for (const tag of Object.keys(counts) as SynergyTag[]) {
+    const count = counts[tag] ?? 0;
+    if (count >= 3) ranks[tag] = 3;
+    else if (count >= 2) ranks[tag] = 2;
+  }
+  return ranks;
+}
+
+function getDominionTicks(ctx: SimContext, source: BattleUnitState, durationSec: number): number {
+  const rank = ctx.synergyRanks[source.team].dominion ?? 0;
+  const bonus = rank === 3 ? CLASS_BALANCE.dominionDurationPctT3 : rank === 2 ? CLASS_BALANCE.dominionDurationPctT2 : 0;
+  const duration = Math.min(CLASS_BALANCE.maxHardCcSec, durationSec * (1 + bonus));
+  return Math.round(duration * TICKS_PER_SECOND);
+}
+
+function getVanguardThreshold(ctx: SimContext, unit: BattleUnitState): number | null {
+  if (!CLASS_DEFS[unit.classId].tags.includes('vanguard')) return null;
+  const rank = ctx.synergyRanks[unit.team].vanguard ?? 0;
+  if (rank === 3) return CLASS_BALANCE.vanguardManaHpThresholdT3;
+  if (rank === 2) return CLASS_BALANCE.vanguardManaHpThresholdT2;
+  return null;
+}
+
+function applyProvocation(ctx: SimContext, knight: BattleUnitState) {
+  knight.incomingAttackCount += 1;
+  if (knight.incomingAttackCount % CLASS_BALANCE.knightProvocationEveryAttacks !== 0) return;
+  const radius = knight.tier >= 2 ? CLASS_BALANCE.knightProvocationRadiusT2 : CLASS_BALANCE.knightProvocationRadiusT1;
+  const baseDuration = knight.tier >= 2
+    ? CLASS_BALANCE.knightProvocationDurationT2Sec
+    : CLASS_BALANCE.knightProvocationDurationT1Sec;
+  const duration = getDominionTicks(ctx, knight, baseDuration);
+  let affected = 0;
+  for (const enemy of ctx.units) {
+    if (enemy.alive && enemy.team !== knight.team && !isUnitInvisible(enemy) && hexDistance(knight, enemy) <= radius) {
+      enemy.tauntTicks = Math.max(enemy.tauntTicks, duration);
+      enemy.tauntSourceId = knight.id;
+      affected += 1;
+    }
+  }
+  if (affected > 0) {
+    addEffect(ctx, { type: 'taunt_ring', team: knight.team, q: knight.q, r: knight.r, ttlTicks: 12 });
+    addLog(ctx, knight.team, 'status', `${unitLabel(knight)} provokes ${affected} nearby enemy${affected === 1 ? '' : 'ies'}`, knight.id);
+  }
+}
+
 function getWeightsForUnit(ctx: SimContext, unit: BattleUnitState): PSOWeights {
   return unit.team === 'player' ? ctx.playerWeights[unit.classId] : ctx.aiWeights[unit.classId];
 }
 
-function getEffectiveAtkSpeed(unit: BattleUnitState): number {
-  const rampMult = 1 + unit.atkSpeedStacks * CLASS_BALANCE.archerRampPctPerStack;
-  const slowMult = unit.slowTicks > 0 ? 1 - CLASS_BALANCE.archerSuperSlowPctT3 : 1;
-  return Math.max(0.2, unit.baseAtkSpeed * rampMult * slowMult);
+function getEffectiveAtkSpeed(ctx: SimContext, unit: BattleUnitState): number {
+  const rampBonus = unit.atkSpeedStacks * CLASS_BALANCE.archerRampPctPerStack;
+  const artilleryRank = CLASS_DEFS[unit.classId].tags.includes('artillery') ? ctx.synergyRanks[unit.team].artillery ?? 0 : 0;
+  const artilleryMult = 1 + (artilleryRank === 3 ? 0.1 : artilleryRank === 2 ? 0.05 : 0);
+  const frenzyMult = unit.frenzyTicks > 0
+    ? 1 + (unit.tier >= 2 ? CLASS_BALANCE.barbarianFrenzySpeedPctT2 : CLASS_BALANCE.barbarianFrenzySpeedPctT1)
+    : 1;
+  const overdriveBonus = unit.overdriveTicks > 0 ? CLASS_BALANCE.archerOverdriveSpeedPct : 0;
+  const slowMult = (unit.slowTicks > 0 ? 0.75 : 1) * (unit.atkSlowTicks > 0 ? 1 - CLASS_BALANCE.mageFrostAttackSlowPct : 1);
+  return Math.max(0.2, unit.baseAtkSpeed * artilleryMult * (1 + rampBonus + overdriveBonus) * frenzyMult * slowMult);
 }
 
 function getEffectiveAtk(unit: BattleUnitState): number {
   let atk = unit.atk;
-  if (unit.classId === 'barbarian' && unit.hp < unit.maxHp * CLASS_BALANCE.barbarianFrenzyHpThreshold) {
-    atk += CLASS_BALANCE.barbarianFrenzyAtkBonus;
+  if (unit.classId === 'barbarian' && unit.frenzyTicks > 0) {
+    atk *= unit.tier >= 2 ? 1 + CLASS_BALANCE.barbarianFrenzyAtkPctT2 : 1 + CLASS_BALANCE.barbarianFrenzyAtkPctT1;
   }
   return atk;
 }
 
-function getActionIntervalTicks(unit: BattleUnitState): number {
-  return Math.max(2, Math.round(20 / getEffectiveAtkSpeed(unit)));
+function getActionIntervalTicks(ctx: SimContext, unit: BattleUnitState): number {
+  return Math.max(2, Math.round(20 / getEffectiveAtkSpeed(ctx, unit)));
 }
 
 function getOccupiedSet(ctx: SimContext, excludeId?: string): Set<string> {
@@ -226,7 +360,7 @@ const bfsQueue = new Int8Array(BOARD_CELLS);
 const bfsStartNeighbors = new Int8Array(6);
 
 function runBfsFromUnit(
-  ctx: SimContext,
+  ctx: TargetingContext,
   unit: BattleUnitState,
   preferredTarget?: AxialCoord
 ): number {
@@ -317,13 +451,54 @@ function isEnemyReachableFromBfs(
   return false;
 }
 
+function getMageSplashTargets(ctx: TargetingContext, unit: BattleUnitState, target: BattleUnitState): BattleUnitState[] {
+  const incomingDir = closestHexDir(target, unit, target.facingDir);
+  const splashDirs = unit.tier >= 2
+    ? [(incomingDir + 2) % 6, (incomingDir + 3) % 6, (incomingDir + 4) % 6, (incomingDir + 5) % 6]
+    : [(incomingDir + 2) % 6, (incomingDir + 3) % 6];
+  const splashHexes = splashDirs.map((dir) => ({ q: target.q + HEX_DIRS[dir].q, r: target.r + HEX_DIRS[dir].r }));
+  return ctx.units.filter((enemy) =>
+    enemy.alive && enemy.team !== unit.team && enemy.id !== target.id &&
+    splashHexes.some((hex) => hex.q === enemy.q && hex.r === enemy.r)
+  );
+}
+
+function getBasicDamageOutcomes(ctx: TargetingContext, attacker: BattleUnitState, target: BattleUnitState): { normal: number; critical: number; critChance: number } {
+  const precisionRank = CLASS_DEFS[attacker.classId].tags.includes('precision') ? ctx.synergyRanks[attacker.team].precision ?? 0 : 0;
+  const critBonus = precisionRank === 3 ? 0.1 : precisionRank === 2 ? 0.05 : 0;
+  const critChance = Math.min(1, attacker.critRate + critBonus);
+  const baseRaw = getEffectiveAtk(attacker);
+  const ambushReady = attacker.classId === 'assassin' && attacker.vanishBonusReady;
+  const damageMultiplier = ambushReady ? AMBUSH_MULTIPLIER : 1;
+  const normalRaw = baseRaw * damageMultiplier;
+  const criticalRaw = Math.ceil(baseRaw * 1.5) * damageMultiplier;
+  const adjustedDamage = (damage: number) => {
+    let dealt = Math.max(1, damage - Math.max(0, target.def));
+    if (target.classId === 'knight' && isAttackFromFront(target, target.facingDir, attacker)) dealt = Math.max(1, dealt - 1);
+    const shieldAbsorbed = Math.min(target.shield, dealt);
+    return Math.min(target.hp, Math.max(0, dealt - shieldAbsorbed));
+  };
+  return {
+    normal: adjustedDamage(normalRaw),
+    critical: adjustedDamage(criticalRaw),
+    critChance,
+  };
+}
+
+function preference(weights: PSOWeights, key: keyof PSOWeights): number {
+  const value = weights[key];
+  return Number.isFinite(value) ? Math.max(0, Math.min(1, value!)) : 0.5;
+}
+
 function scoreTargetPool(
+  ctx: TargetingContext,
   unit: BattleUnitState,
   pool: BattleUnitState[],
   weights: PSOWeights
 ): BattleUnitState {
   let candidates = pool;
-  if (unit.attackCount === 0 && candidates.length > 1) {
+  const invisible = isUnitInvisible(unit);
+  if (unit.attackCount === 0 && candidates.length > 1 && !invisible) {
     let minFirstDist = Infinity;
     for (const e of candidates) {
       const d = hexDistance(unit, e);
@@ -340,6 +515,10 @@ function scoreTargetPool(
   let minThreat = Infinity;
   let maxThreat = -Infinity;
 
+  const alliedUnits = unit.classId === 'knight'
+    ? ctx.units.filter((ally) => ally.alive && ally.team === unit.team)
+    : [];
+  const weakestAlly = Math.max(0, ...alliedUnits.map((ally) => 1 - ally.hp / ally.maxHp));
   const entries = candidates.map((e) => {
     const dist = hexDistance(unit, e);
     const hpRatio = e.hp / e.maxHp;
@@ -365,10 +544,50 @@ function scoreTargetPool(
     const lowNorm = maxHpRatio === minHpRatio ? 1 : 1 - (item.hpRatio - minHpRatio) / hpSpan;
     const threatNorm = maxThreat === minThreat ? 0.5 : (item.threat - minThreat) / threatSpan;
 
-    const score =
-      weights.w_nearest * nearNorm +
-      weights.w_lowestHP * lowNorm +
-      weights.w_threat * threatNorm;
+    const nearestWeight = invisible ? 0.05 : 0.2;
+    let score = nearestWeight * nearNorm + 0.1 * lowNorm + 0.1 * threatNorm;
+    switch (unit.classId) {
+      case 'knight': {
+        const alliesThreatened = alliedUnits.filter((ally) => hexDistance(ally, item.e) <= Math.max(1, item.e.range)).length;
+        const allyProtection = (alliesThreatened / Math.max(1, alliedUnits.length)) * (0.5 + 0.5 * weakestAlly);
+        score += (0.2 + 0.6 * preference(weights, 'w_allyProtection')) * allyProtection;
+        score += (0.2 + 0.6 * preference(weights, 'w_engagement')) * nearNorm;
+        break;
+      }
+      case 'barbarian': {
+        const clusteredEnemies = ctx.units.filter((other) => other.alive && other.team !== unit.team && hexDistance(item.e, other) <= 1).length;
+        const cluster = Math.min(1, Math.max(0, clusteredEnemies - 1) / 3);
+        score += (0.2 + 0.6 * preference(weights, 'w_cluster')) * cluster;
+        score += (0.2 + 0.6 * preference(weights, 'w_nearest')) * nearNorm;
+        break;
+      }
+      case 'assassin': {
+        const { normal, critical, critChance } = getBasicDamageOutcomes(ctx, unit, item.e);
+        const execution = critChance * Number(critical >= item.e.hp) + (1 - critChance) * Number(normal >= item.e.hp);
+        const backline = item.e.range > 1 ? 1 : 0.15;
+        score += (0.2 + 0.6 * preference(weights, 'w_execute')) * execution;
+        score += (0.2 + 0.6 * preference(weights, 'w_backline')) * backline;
+        break;
+      }
+      case 'archer': {
+        const { normal, critical, critChance } = getBasicDamageOutcomes(ctx, unit, item.e);
+        const maxHp = Math.max(1, item.e.maxHp);
+        const effectiveDamage = Math.min(1, (normal / maxHp) * (1 - critChance) + (critical / maxHp) * critChance);
+        score += (0.2 + 0.6 * preference(weights, 'w_effectiveDamage')) * effectiveDamage;
+        break;
+      }
+      case 'mage': {
+        const ratio = unit.tier >= 2 ? CLASS_BALANCE.mageSplashPctT2 : CLASS_BALANCE.mageSplashPctT1;
+        const raw = getEffectiveAtk(unit) * ratio;
+        const splashDamage = getMageSplashTargets(ctx, unit, item.e).reduce((sum, splashTarget) => {
+          const effective = Math.max(1, raw - splashTarget.def);
+          const dealt = Math.min(splashTarget.hp, Math.max(0, effective - Math.min(splashTarget.shield, effective)));
+          return sum + dealt / Math.max(1, splashTarget.maxHp);
+        }, 0);
+        score += (0.2 + 0.6 * preference(weights, 'w_splash')) * Math.min(1, splashDamage / 2);
+        break;
+      }
+    }
 
     if (
       score > bestScore + 1e-6 ||
@@ -384,24 +603,20 @@ function scoreTargetPool(
   return best;
 }
 
-function selectTarget(ctx: SimContext, unit: BattleUnitState, weights: PSOWeights): BattleUnitState | null {
+function selectTarget(ctx: TargetingContext, unit: BattleUnitState, weights: PSOWeights): BattleUnitState | null {
   const aliveEnemies = ctx.units.filter((u) => u.alive && u.team !== unit.team);
   if (aliveEnemies.length === 0) return null;
 
+  const visibleEnemies = aliveEnemies.filter((enemy) => !isUnitInvisible(enemy));
   if (unit.tauntTicks > 0 && unit.tauntSourceId) {
-    const taunter = aliveEnemies.find((e) => e.id === unit.tauntSourceId);
+    const taunter = visibleEnemies.find((e) => e.id === unit.tauntSourceId);
     if (taunter) return taunter;
   }
 
-  // Assassins are invisible for the first 1 second of the match so they cannot be targeted
-  // until revealed. If all remaining enemies are invisible assassins, units do nothing until reveal.
-  const isStealthWindow = ctx.tick <= ASSASSIN_STEALTH_TICKS;
-  const visibleEnemies = isStealthWindow
-    ? aliveEnemies.filter((e) => e.classId !== 'assassin')
-    : aliveEnemies;
+  // Invisible Assassins cannot be direct targets. Area attacks still use all living enemies.
   if (visibleEnemies.length === 0) return null;
 
-  const initialPick = scoreTargetPool(unit, visibleEnemies, weights);
+  const initialPick = scoreTargetPool(ctx, unit, visibleEnemies, weights);
   if (hexDistance(unit, initialPick) <= unit.range || visibleEnemies.length === 1) {
     return initialPick;
   }
@@ -416,7 +631,26 @@ function selectTarget(ctx: SimContext, unit: BattleUnitState, weights: PSOWeight
   if (reachableEnemies.length === 0) {
     return initialPick;
   }
-  return scoreTargetPool(unit, reachableEnemies, weights);
+  return scoreTargetPool(ctx, unit, reachableEnemies, weights);
+}
+
+export function selectOpeningTarget(
+  unitId: string,
+  playerFormation: readonly PlacedUnit[],
+  aiFormation: readonly PlacedUnit[],
+  playerWeights: ClassPSOProfile,
+  aiWeights: ClassPSOProfile
+): BattleUnitState | null {
+  const units = createBattleUnits(playerFormation, aiFormation);
+  const unit = units.find((candidate) => candidate.id === unitId);
+  if (!unit) return null;
+
+  const synergyRanks = {
+    player: buildSynergyRanks(playerFormation),
+    ai: buildSynergyRanks(aiFormation),
+  };
+  const weights = unit.team === 'player' ? playerWeights : aiWeights;
+  return selectTarget({ units, synergyRanks }, unit, weights[unit.classId]);
 }
 
 function applyDamage(
@@ -428,7 +662,6 @@ function applyDamage(
     isRanged: boolean;
     isCrit: boolean;
     ignoreDef?: number;
-    allowReflect?: boolean;
     label?: string;
     sourceHex?: AxialCoord;
   }
@@ -438,26 +671,6 @@ function applyDamage(
   const effectiveDef = Math.max(0, defender.def - (opts.ignoreDef ?? 0));
   let dmg = Math.max(1, rawDamage - effectiveDef);
 
-  // Knight / Aegis Passive: front-3-hex damage reduction
-  const srcCoord = opts.sourceHex ?? (attacker ? { q: attacker.q, r: attacker.r } : null);
-  if (defender.classId === 'knight' && srcCoord && isAttackFromFront(defender, defender.facingDir, srcCoord)) {
-    dmg = Math.max(1, dmg - CLASS_BALANCE.knightFrontReduction);
-  }
-
-  // Knight / Aegis Tier 2 Passive: rear-2-hex allies take 1 less damage from ranged attacks
-  if (opts.isRanged) {
-    const protectedByKnight = ctx.units.some((ally) => {
-      if (!ally.alive || ally.team !== defender.team || ally.classId !== 'knight' || ally.tier < 2 || ally.id === defender.id) {
-        return false;
-      }
-      const rearHexes = getTwoRearHexes(ally.q, ally.r, ally.facingDir);
-      return rearHexes.some((h) => h.q === defender.q && h.r === defender.r);
-    });
-    if (protectedByKnight) {
-      dmg = Math.max(1, dmg - CLASS_BALANCE.knightRearRangedReduction);
-    }
-  }
-
   let totalHitValue = dmg;
   let hpLoss = dmg;
 
@@ -465,21 +678,6 @@ function applyDamage(
     const absorbed = Math.min(defender.shield, dmg);
     defender.shield -= absorbed;
     hpLoss -= absorbed;
-    if (
-      opts.allowReflect !== false &&
-      defender.classId === 'knight' &&
-      defender.tier === 3 &&
-      attacker &&
-      attacker.alive &&
-      absorbed > 0
-    ) {
-      applyDamage(ctx, defender, attacker, CLASS_BALANCE.knightReflectDamage, {
-        isRanged: false,
-        isCrit: false,
-        allowReflect: false,
-        label: 'Shield Reflect',
-      });
-    }
   }
 
   const actualHpLost = Math.min(defender.hp, hpLoss);
@@ -491,14 +689,17 @@ function applyDamage(
     attacker.damageDealt += totalHitValue;
   }
 
-  // Tank / Bruiser energy on 4 HP lost
-  if (actualHpLost > 0 && CLASS_DEFS[defender.classId].isTankOrBruiser) {
+  // Vanguard converts actual HP lost (not shield absorption) into Mana.
+  const vanguardThreshold = getVanguardThreshold(ctx, defender);
+  if (actualHpLost > 0 && vanguardThreshold !== null) {
     defender.hpLostRemainder += actualHpLost;
-    while (defender.hpLostRemainder >= 4) {
-      defender.hpLostRemainder -= 4;
+    while (defender.hpLostRemainder >= vanguardThreshold) {
+      defender.hpLostRemainder -= vanguardThreshold;
       gainEnergy(defender, 1);
     }
   }
+
+  if (defender.classId === 'knight' && attacker && opts.label !== 'Freeze Shatter') applyProvocation(ctx, defender);
 
   addEffect(ctx, {
     type: 'damage',
@@ -521,9 +722,13 @@ function applyDamage(
     defender.hp = 0;
     defender.alive = false;
     killed = true;
+    if (defender.classId === 'assassin') clearVanish(defender);
     if (attacker && attacker.alive) {
       attacker.kills += 1;
       gainEnergy(attacker, 1);
+      if (attacker.classId === 'assassin') {
+        activateKillVanish(ctx, attacker);
+      }
       addLog(ctx, attacker.team, 'kill', `${unitLabel(attacker)} eliminated ${unitLabel(defender)}`, attacker.id, defender.id);
     } else {
       addLog(ctx, defender.team === 'player' ? 'ai' : 'player', 'kill', `${unitLabel(defender)} was eliminated`, undefined, defender.id);
@@ -547,6 +752,7 @@ function countPotentialSuperTargets(ctx: SimContext, unit: BattleUnitState, prim
       const radius = unit.tier === 3 ? CLASS_BALANCE.assassinSuperRadiusT3 : CLASS_BALANCE.assassinSuperRadiusT1;
       const occupied = getOccupiedSet(ctx, unit.id);
       const candidates = enemies.filter((e) => {
+        if (isUnitInvisible(e)) return false;
         if (hexDistance(unit, e) > radius) return false;
         return hexNeighbors(e.q, e.r).some((h) => !occupied.has(hexKey(h.q, h.r)));
       });
@@ -554,12 +760,19 @@ function countPotentialSuperTargets(ctx: SimContext, unit: BattleUnitState, prim
     }
     case 'archer': {
       const dir = closestHexDir(unit, primaryTarget, unit.facingDir);
-      const perRay = getThreeRayArrowHexes(unit, dir, primaryTarget);
+      const rayCount = unit.tier === 3 ? CLASS_BALANCE.archerSuperProjectilesT3 : CLASS_BALANCE.archerSuperProjectilesT1;
+      const perRay = getVolleyArrowHexes(unit, dir, primaryTarget, rayCount);
       let hitCount = 0;
+      const targetHits = new Map<string, number>();
       for (const rayHexes of perRay) {
         const raySet = new Set(rayHexes.map((h) => hexKey(h.q, h.r)));
         for (const e of enemies) {
-          if (raySet.has(hexKey(e.q, e.r))) hitCount += 1;
+          const key = e.id;
+          const hits = targetHits.get(key) ?? 0;
+          if (raySet.has(hexKey(e.q, e.r)) && hits < CLASS_BALANCE.archerSuperMaxHitsPerEnemy) {
+            hitCount += 1;
+            targetHits.set(key, hits + 1);
+          }
         }
       }
       return hitCount;
@@ -571,6 +784,98 @@ function countPotentialSuperTargets(ctx: SimContext, unit: BattleUnitState, prim
   }
 }
 
+function getBasicActionUtility(ctx: SimContext, unit: BattleUnitState, target: BattleUnitState): number {
+  const damage = getBasicDamageOutcomes(ctx, unit, target);
+  let utility = (damage.normal * (1 - damage.critChance) + damage.critical * damage.critChance) / Math.max(1, target.maxHp);
+  if (unit.classId === 'mage') {
+    utility += getMageSplashTargets(ctx, unit, target).reduce((sum, enemy) => {
+      const pct = unit.tier >= 2 ? CLASS_BALANCE.mageSplashPctT2 : CLASS_BALANCE.mageSplashPctT1;
+      const raw = getEffectiveAtk(unit) * pct;
+      return sum + Math.min(enemy.hp, Math.max(1, raw - enemy.def)) / Math.max(1, enemy.maxHp);
+    }, 0);
+  }
+  return Math.max(0, Math.min(1, utility));
+}
+
+function getSuperUtility(ctx: SimContext, unit: BattleUnitState, target: BattleUnitState): number {
+  const enemies = ctx.units.filter((enemy) => enemy.alive && enemy.team !== unit.team);
+  switch (unit.classId) {
+    case 'knight': {
+      const selfNeed = 1 - unit.shield / Math.max(1, Math.round(unit.maxHp * (unit.tier === 3 ? CLASS_BALANCE.knightShieldPctT3 : CLASS_BALANCE.knightShieldPctT1)));
+      const allies = ctx.units.filter((ally) => ally.alive && ally.team === unit.team && ally.id !== unit.id && hexDistance(unit, ally) === 1);
+      const allyNeed = unit.tier === 3 && allies.length > 0
+        ? allies.reduce((sum, ally) => sum + (1 - ally.shield / Math.max(1, ally.maxHp * CLASS_BALANCE.knightAllyShieldPctT3)), 0) / allies.length
+        : 0;
+      const threat = enemies.filter((enemy) => hexDistance(unit, enemy) <= Math.max(2, enemy.range)).length / Math.max(1, enemies.length);
+      return Math.max(0, Math.min(1, 0.45 * selfNeed + 0.4 * allyNeed + 0.15 * threat));
+    }
+    case 'barbarian': {
+      const raw = unit.tier === 3 ? CLASS_BALANCE.barbarianSuperRawT3 : CLASS_BALANCE.barbarianSuperRawT1;
+      const hits = enemies.filter((enemy) => hexDistance(unit, enemy) === 1);
+      const damage = hits.reduce((sum, enemy) => {
+        const effective = Math.max(1, raw - Math.max(0, enemy.def - (unit.tier === 3 ? CLASS_BALANCE.barbarianSuperIgnoreDefT3 : 0)));
+        return sum + Math.min(enemy.hp + enemy.shield, effective) / Math.max(1, enemy.maxHp);
+      }, 0);
+      const collisions = unit.tier === 3 ? hits.filter((enemy) => {
+        const dq = enemy.q - unit.q;
+        const dr = enemy.r - unit.r;
+        return !isValidHex(enemy.q + dq, enemy.r + dr) || Boolean(getUnitAtHex(ctx, enemy.q + dq, enemy.r + dr));
+      }).length * 0.12 : 0;
+      return Math.max(0, Math.min(1, damage * 0.45 + collisions));
+    }
+    case 'assassin': {
+      const radius = unit.tier === 3 ? CLASS_BALANCE.assassinSuperRadiusT3 : CLASS_BALANCE.assassinSuperRadiusT1;
+      const occupied = getOccupiedSet(ctx, unit.id);
+      const candidates = enemies.filter((enemy) => !isUnitInvisible(enemy) && hexDistance(unit, enemy) <= radius &&
+        hexNeighbors(enemy.q, enemy.r).some((hex) => !occupied.has(hexKey(hex.q, hex.r))));
+      candidates.sort((a, b) => unit.tier === 3
+        ? a.hp - b.hp || hexDistance(unit, b) - hexDistance(unit, a) || a.id.localeCompare(b.id)
+        : hexDistance(unit, b) - hexDistance(unit, a) || a.id.localeCompare(b.id));
+      const victim = candidates[0];
+      if (!victim) return 0;
+      const raw = (unit.tier === 3 ? CLASS_BALANCE.assassinSuperRawT3 : CLASS_BALANCE.assassinSuperRawT1) +
+        (victim.maxHp - victim.hp) * CLASS_BALANCE.assassinSuperMissingHpPct;
+      const precisionRank = ctx.synergyRanks[unit.team].precision ?? 0;
+      const critChance = Math.min(1, unit.critRate + (precisionRank === 3 ? 0.1 : precisionRank === 2 ? 0.05 : 0));
+      const def = Math.max(0, victim.def - (unit.tier === 3 ? CLASS_BALANCE.assassinSuperIgnoreDefT3 : 0));
+      const normal = Math.max(1, raw - def);
+      const critical = Math.max(1, Math.ceil(raw * 1.5) - def);
+      const killProbability = (1 - critChance) * Number(normal >= victim.hp + victim.shield) + critChance * Number(critical >= victim.hp + victim.shield);
+      return Math.max(0, Math.min(1, 0.45 * killProbability + 0.35 * Math.min(1, (normal * (1 - critChance) + critical * critChance) / victim.maxHp) + 0.2));
+    }
+    case 'archer': {
+      const hits = countPotentialSuperTargets(ctx, unit, target);
+      const secondsLeft = Math.max(0, CLASS_BALANCE.maxBattleSec - ctx.tick * CLASS_BALANCE.tickMs / 1000);
+      const overdriveTime = Math.min(CLASS_BALANCE.archerOverdriveDurationSec, secondsLeft);
+      const overdrive = unit.tier === 3 ? CLASS_BALANCE.archerOverdriveSpeedPct * Math.min(1, overdriveTime * unit.baseAtkSpeed / 4) : 0;
+      return Math.max(0, Math.min(1, hits * 0.12 + overdrive));
+    }
+    case 'mage': {
+      const cluster = getFlowerCluster(target);
+      const affected = enemies.filter((enemy) => cluster.some((hex) => hex.q === enemy.q && hex.r === enemy.r));
+      const raw = unit.tier === 3 ? CLASS_BALANCE.mageSuperRawT3 : CLASS_BALANCE.mageSuperRawT1;
+      const damageValue = affected.reduce((sum, enemy) => {
+        const effective = Math.max(1, raw - enemy.def);
+        return sum + Math.min(enemy.hp + enemy.shield, effective) / Math.max(1, enemy.maxHp);
+      }, 0);
+      const controlValue = affected.filter((enemy) => enemy.freezeTicks <= 0 && enemy.stunTicks <= 0).length * 0.08;
+      const uncovered = affected.filter((enemy) => !ctx.frostFields.some((field) =>
+        field.ticks > 0 && field.hexes.some((hex) => hex.q === enemy.q && hex.r === enemy.r)
+      )).length;
+      const fieldValue = unit.tier === 3 ? uncovered * 0.025 : 0;
+      return Math.max(0, Math.min(1, damageValue * 0.25 + controlValue + fieldValue));
+    }
+  }
+}
+
+function getSuperThreshold(weights: PSOWeights, classId: UnitClassId): number {
+  const key: keyof PSOWeights = classId === 'knight' ? 'p_shield'
+    : classId === 'barbarian' ? 'p_cleave'
+      : classId === 'assassin' ? 'p_shadowSlash'
+        : classId === 'archer' ? 'p_volley' : 'p_freeze';
+  return 0.03 + preference(weights, key) * 0.15;
+}
+
 function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitState): boolean {
   const enemies = ctx.units.filter((u) => u.alive && u.team !== unit.team);
   const superName = unit.team === 'player' ? CLASS_DEFS[unit.classId].superName.player : CLASS_DEFS[unit.classId].superName.ai;
@@ -578,19 +883,19 @@ function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitSta
   switch (unit.classId) {
     case 'knight': {
       unit.facingDir = closestHexDir(unit, target, unit.facingDir);
-      unit.shield = CLASS_BALANCE.knightShieldHp;
+      const ownPct = unit.tier === 3 ? CLASS_BALANCE.knightShieldPctT3 : CLASS_BALANCE.knightShieldPctT1;
+      unit.shield = Math.round(unit.maxHp * ownPct);
       unit.shieldTicks = Math.round(CLASS_BALANCE.knightShieldDurationSec * 20);
-      const tauntDuration = Math.round(CLASS_BALANCE.knightTauntDurationSec * 20);
-      let taunted = 0;
-      for (const e of enemies) {
-        if (hexDistance(unit, e) <= 1) {
-          e.tauntTicks = tauntDuration;
-          e.tauntSourceId = unit.id;
-          taunted++;
+      if (unit.tier === 3) {
+        for (const ally of ctx.units) {
+          if (ally.alive && ally.team === unit.team && ally.id !== unit.id && hexDistance(unit, ally) === 1) {
+            ally.shield = Math.round(ally.maxHp * CLASS_BALANCE.knightAllyShieldPctT3);
+            ally.shieldTicks = unit.shieldTicks;
+          }
         }
       }
       addEffect(ctx, { type: 'taunt_ring', team: unit.team, q: unit.q, r: unit.r, ttlTicks: 12 });
-      addLog(ctx, unit.team, 'super', `${unitLabel(unit)} casts ${superName} (+9 Shield, taunted ${taunted})`, unit.id);
+      addLog(ctx, unit.team, 'super', `${unitLabel(unit)} casts ${superName} (+${unit.shield} shield)`, unit.id);
       unit.energy = 0;
       unit.superWaitTicks = 0;
       return true;
@@ -614,11 +919,14 @@ function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitSta
         if (enemy) hitList.push(enemy);
       }
       for (const enemy of hitList) {
-        const { killed } = applyDamage(ctx, unit, enemy, CLASS_BALANCE.barbarianSuperRaw, {
+        const raw = unit.tier === 3 ? CLASS_BALANCE.barbarianSuperRawT3 : CLASS_BALANCE.barbarianSuperRawT1;
+        const { killed } = applyDamage(ctx, unit, enemy, raw, {
           isRanged: false,
           isCrit: false,
+          ignoreDef: unit.tier === 3 ? CLASS_BALANCE.barbarianSuperIgnoreDefT3 : 0,
           sourceHex: { q: unit.q, r: unit.r },
         });
+        if (killed) occupied.delete(hexKey(enemy.q, enemy.r));
         if (!killed && unit.tier === 3 && enemy.alive) {
           // Radial knockback 1 hex away from Barbarian
           const dq = enemy.q - unit.q;
@@ -644,13 +952,10 @@ function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitSta
       const radius = unit.tier === 3 ? CLASS_BALANCE.assassinSuperRadiusT3 : CLASS_BALANCE.assassinSuperRadiusT1;
       const occupied = getOccupiedSet(ctx, unit.id);
       const sorted = enemies
-        .filter((e) => hexDistance(unit, e) <= radius)
-        .sort(
-          (a, b) =>
-            hexDistance(unit, b) - hexDistance(unit, a) ||
-            a.hp - b.hp ||
-            a.id.localeCompare(b.id)
-        );
+        .filter((e) => !isUnitInvisible(e) && hexDistance(unit, e) <= radius)
+        .sort((a, b) => unit.tier === 3
+          ? a.hp - b.hp || hexDistance(unit, b) - hexDistance(unit, a) || a.id.localeCompare(b.id)
+          : hexDistance(unit, b) - hexDistance(unit, a) || a.id.localeCompare(b.id));
 
       let chosenEnemy: BattleUnitState | null = null;
       let destHex: AxialCoord | null = null;
@@ -667,6 +972,8 @@ function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitSta
       }
 
       if (!chosenEnemy || !destHex) return false;
+
+      cancelKillVanish(ctx, unit, 'Shadow Slash');
 
       const oldQ = unit.q;
       const oldR = unit.r;
@@ -685,9 +992,14 @@ function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitSta
         ttlTicks: 10,
       });
 
-      const critRaw = Math.ceil(unit.atk * 1.5); // 11 at Tier 1, 12 at T2, 14 at T3
-      const fromRear = isAttackFromRear(chosenEnemy, chosenEnemy.facingDir, unit);
-      const ignoreDef = unit.tier >= 2 && fromRear ? CLASS_BALANCE.assassinTier2IgnoreDef : 0;
+      const rawBase = unit.tier === 3 ? CLASS_BALANCE.assassinSuperRawT3 : CLASS_BALANCE.assassinSuperRawT1;
+      const missingHpBonus = (chosenEnemy.maxHp - chosenEnemy.hp) * CLASS_BALANCE.assassinSuperMissingHpPct;
+      const precisionRank = CLASS_DEFS[unit.classId].tags.includes('precision') ? ctx.synergyRanks[unit.team].precision ?? 0 : 0;
+      const critBonus = precisionRank === 3 ? 0.1 : precisionRank === 2 ? 0.05 : 0;
+      const isCrit = ctx.rng.chance(Math.min(1, unit.critRate + critBonus));
+      const uncritDamage = rawBase + missingHpBonus;
+      const rawDamage = isCrit ? Math.ceil(uncritDamage * 1.5) : uncritDamage;
+      const ignoreDef = unit.tier === 3 ? CLASS_BALANCE.assassinSuperIgnoreDefT3 : 0;
 
       addEffect(ctx, {
         type: 'melee_swipe',
@@ -696,30 +1008,28 @@ function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitSta
         r: unit.r,
         targetQ: chosenEnemy.q,
         targetR: chosenEnemy.r,
-        isCrit: true,
+        isCrit,
         ttlTicks: 6,
       });
 
       addLog(ctx, unit.team, 'super', `${unitLabel(unit)} blinks to ${unitLabel(chosenEnemy)} with ${superName}!`, unit.id, chosenEnemy.id);
-      const { killed } = applyDamage(ctx, unit, chosenEnemy, critRaw, {
+      applyDamage(ctx, unit, chosenEnemy, rawDamage, {
         isRanged: false,
-        isCrit: true,
+        isCrit,
         ignoreDef,
         sourceHex: { q: unit.q, r: unit.r },
       });
 
       unit.energy = 0;
       unit.superWaitTicks = 0;
-      if (killed && unit.tier === 3) {
-        gainEnergy(unit, CLASS_BALANCE.assassinSuperKillRefundPips);
-      }
       return true;
     }
     case 'archer': {
       unit.facingDir = closestHexDir(unit, target, unit.facingDir);
       const dirs = getFrontDirs(unit.facingDir);
-      const rayAnglesRad = getArcherVolleyAngles(unit, unit.facingDir, target);
-      const perRay = getThreeRayArrowHexes(unit, unit.facingDir, target);
+      const projectileCount = unit.tier === 3 ? CLASS_BALANCE.archerSuperProjectilesT3 : CLASS_BALANCE.archerSuperProjectilesT1;
+      const perRay = getVolleyArrowHexes(unit, unit.facingDir, target, projectileCount);
+      const rayAnglesRad = getArcherVolleyAngles(unit, unit.facingDir, target, projectileCount);
 
       addEffect(ctx, {
         type: 'cone_rays',
@@ -733,24 +1043,27 @@ function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitSta
       addLog(ctx, unit.team, 'super', `${unitLabel(unit)} fires ${superName}!`, unit.id);
 
       const ignoreDef = unit.tier === 3 ? CLASS_BALANCE.archerSuperIgnoreDefT3 : 0;
-      const slowTicks = Math.round(CLASS_BALANCE.archerSuperSlowSecT3 * 20);
+      const rawDamage = unit.tier === 3 ? CLASS_BALANCE.archerSuperRawT3 : CLASS_BALANCE.archerSuperRawT1;
+      const hitCounts = new Map<string, number>();
 
       for (const rayHexes of perRay) {
         const raySet = new Set(rayHexes.map((h) => hexKey(h.q, h.r)));
         for (const e of enemies) {
           if (!e.alive) continue;
-          if (raySet.has(hexKey(e.q, e.r))) {
-            const { killed } = applyDamage(ctx, unit, e, CLASS_BALANCE.archerSuperRaw, {
+          const hits = hitCounts.get(e.id) ?? 0;
+          if (raySet.has(hexKey(e.q, e.r)) && hits < CLASS_BALANCE.archerSuperMaxHitsPerEnemy) {
+            hitCounts.set(e.id, hits + 1);
+            applyDamage(ctx, unit, e, rawDamage, {
               isRanged: true,
               isCrit: false,
               ignoreDef,
               sourceHex: { q: unit.q, r: unit.r },
             });
-            if (!killed && unit.tier === 3 && e.alive) {
-              e.slowTicks = Math.max(e.slowTicks, slowTicks);
-            }
           }
         }
+      }
+      if (unit.tier === 3 && unit.overdriveTicks <= 0) {
+        unit.overdriveTicks = Math.round(CLASS_BALANCE.archerOverdriveDurationSec * TICKS_PER_SECOND);
       }
       unit.energy = 0;
       unit.superWaitTicks = 0;
@@ -777,14 +1090,23 @@ function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitSta
         team: unit.team,
         q: target.q,
         r: target.r,
-        ttlTicks: 14,
+        ttlTicks: unit.tier === 3 ? Math.round(CLASS_BALANCE.mageFrostFieldSec * TICKS_PER_SECOND) : 14,
       });
       addLog(ctx, unit.team, 'super', `${unitLabel(unit)} casts ${superName} at (${target.q},${target.r})!`, unit.id);
 
-      const freezeDuration = Math.round(CLASS_BALANCE.mageSuperFreezeSec * 20); // 35 ticks
+      const freezeBase = unit.tier === 3 ? CLASS_BALANCE.mageSuperFreezeSecT3 : CLASS_BALANCE.mageSuperFreezeSecT1;
+      const freezeDuration = getDominionTicks(ctx, unit, freezeBase);
+      if (unit.tier === 3) {
+        ctx.frostFields.push({
+          ownerId: unit.id,
+          hexes: cluster.map((h) => ({ ...h })),
+          ticks: Math.round(CLASS_BALANCE.mageFrostFieldSec * TICKS_PER_SECOND),
+        });
+      }
       for (const e of enemies) {
         if (clusterSet.has(hexKey(e.q, e.r))) {
-          const { killed } = applyDamage(ctx, unit, e, CLASS_BALANCE.mageSuperRaw, {
+          const rawDamage = unit.tier === 3 ? CLASS_BALANCE.mageSuperRawT3 : CLASS_BALANCE.mageSuperRawT1;
+          const { killed } = applyDamage(ctx, unit, e, rawDamage, {
             isRanged: true,
             isCrit: false,
             sourceHex: { q: unit.q, r: unit.r },
@@ -809,26 +1131,22 @@ function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitSta
 let shatterMap = new Map<string, string>();
 
 function performBasicAttack(ctx: SimContext, unit: BattleUnitState, target: BattleUnitState) {
+  if (unit.classId === 'assassin') cancelKillVanish(ctx, unit, 'basic attack');
   unit.facingDir = closestHexDir(unit, target, unit.facingDir);
   unit.attackCount += 1;
 
   const isRanged = unit.range > 1;
-  const fromRear = isAttackFromRear(target, target.facingDir, unit);
-
-  let critChance = unit.critRate;
-  let ignoreDef = 0;
-  if (unit.classId === 'assassin' && fromRear) {
-    if (unit.tier >= 2) {
-      critChance = 1.0;
-      ignoreDef = CLASS_BALANCE.assassinTier2IgnoreDef;
-    } else {
-      critChance = Math.min(1.0, critChance + CLASS_BALANCE.assassinRearCritBonus);
-    }
-  }
+  const precisionRank = CLASS_DEFS[unit.classId].tags.includes('precision') ? ctx.synergyRanks[unit.team].precision ?? 0 : 0;
+  const critBonus = precisionRank === 3 ? 0.1 : precisionRank === 2 ? 0.05 : 0;
+  const critChance = Math.min(1, unit.critRate + critBonus);
 
   const isCrit = ctx.rng.chance(critChance);
   const effectiveAtk = getEffectiveAtk(unit);
-  const rawDamage = isCrit ? Math.ceil(effectiveAtk * 1.5) : effectiveAtk;
+  let rawDamage = isCrit ? Math.ceil(effectiveAtk * 1.5) : effectiveAtk;
+  if (unit.classId === 'assassin' && unit.vanishBonusReady) {
+    rawDamage *= AMBUSH_MULTIPLIER;
+    unit.vanishBonusReady = false;
+  }
 
   if (isRanged) {
     addEffect(ctx, {
@@ -858,57 +1176,24 @@ function performBasicAttack(ctx: SimContext, unit: BattleUnitState, target: Batt
   applyDamage(ctx, unit, target, rawDamage, {
     isRanged,
     isCrit,
-    ignoreDef,
     sourceHex: { q: unit.q, r: unit.r },
   });
 
-  // Gain +1 Energy per basic attack
-  gainEnergy(unit, 1);
+  // Basic attacks generate Mana unless an Archer is in Overdrive.
+  if (!(unit.classId === 'archer' && unit.overdriveTicks > 0)) gainEnergy(unit, 1);
 
-  // Barbarian / Crusher Passive: heal 2 HP every 3rd basic attack; Tier 2 cleave 2 adjacent hexes for 3 dmg
+  // Barbarian / rzr Passive: heal 2 HP every 3rd basic attack; Tier 2 cleave 2 adjacent hexes for 3 dmg
   if (unit.classId === 'barbarian') {
     if (unit.attackCount % CLASS_BALANCE.barbarianHealEveryAttacks === 0 && unit.alive) {
-      const healed = Math.min(unit.maxHp - unit.hp, CLASS_BALANCE.barbarianHealAmount);
+      const healed = Math.min(unit.maxHp - unit.hp, Math.ceil(unit.maxHp * CLASS_BALANCE.barbarianHealPctMaxHp));
       if (healed > 0) {
         unit.hp += healed;
         addEffect(ctx, { type: 'heal', team: unit.team, q: unit.q, r: unit.r, text: `+${healed}`, ttlTicks: 12 });
       }
     }
-    if (unit.tier >= 2) {
-      // 2 hexes adjacent to primary target (prefer enemies adjacent to both attacker & target, then any enemies adjacent to target)
-      const targetNeighbors = hexNeighbors(target.q, target.r);
-      const cleaveCandidates = ctx.units
-        .filter(
-          (e) =>
-            e.alive &&
-            e.team !== unit.team &&
-            e.id !== target.id &&
-            targetNeighbors.some((n) => n.q === e.q && n.r === e.r)
-        )
-        .sort((a, b) => hexDistance(unit, a) - hexDistance(unit, b) || a.id.localeCompare(b.id))
-        .slice(0, 2);
-
-      for (const c of cleaveCandidates) {
-        addEffect(ctx, {
-          type: 'cleave_arc',
-          team: unit.team,
-          q: unit.q,
-          r: unit.r,
-          targetQ: c.q,
-          targetR: c.r,
-          ttlTicks: 6,
-        });
-        applyDamage(ctx, unit, c, CLASS_BALANCE.barbarianCleaveDamage, {
-          isRanged: false,
-          isCrit: false,
-          label: 'Cleave',
-          sourceHex: { q: unit.q, r: unit.r },
-        });
-      }
-    }
   }
 
-  // Archer / Bolt Passive: attack speed ramp
+  // Archer / ==> Passive: attack speed ramp
   if (unit.classId === 'archer') {
     const interval = unit.tier >= 2 ? CLASS_BALANCE.archerRampIntervalT2 : CLASS_BALANCE.archerRampIntervalT1;
     const maxStacks = unit.tier >= 2 ? CLASS_BALANCE.archerRampMaxStacksT2 : CLASS_BALANCE.archerRampMaxStacksT1;
@@ -917,18 +1202,11 @@ function performBasicAttack(ctx: SimContext, unit: BattleUnitState, target: Batt
     }
   }
 
-  // Mage / Tesla Passive: splash to 6 hexes adjacent to primary target
+  // Mage passive splashes to two or four cells on the far side of its target.
   if (unit.classId === 'mage') {
     const splashPct = unit.tier >= 2 ? CLASS_BALANCE.mageSplashPctT2 : CLASS_BALANCE.mageSplashPctT1;
-    const splashRaw = Math.ceil(effectiveAtk * splashPct);
-    const targetAdj = hexNeighbors(target.q, target.r);
-    const splashTargets = ctx.units.filter(
-      (e) =>
-        e.alive &&
-        e.team !== unit.team &&
-        e.id !== target.id &&
-        targetAdj.some((h) => h.q === e.q && h.r === e.r)
-    );
+    const splashRaw = effectiveAtk * splashPct;
+    const splashTargets = getMageSplashTargets(ctx, unit, target);
     for (const s of splashTargets) {
       addEffect(ctx, {
         type: 'splash_arc',
@@ -946,9 +1224,6 @@ function performBasicAttack(ctx: SimContext, unit: BattleUnitState, target: Batt
         sourceHex: { q: unit.q, r: unit.r },
       });
     }
-    if (unit.tier >= 2 && splashTargets.length >= 2) {
-      gainEnergy(unit, 1);
-    }
   }
 }
 
@@ -961,7 +1236,7 @@ function moveUnit(ctx: SimContext, unit: BattleUnitState, target: BattleUnitStat
 
   // Ranged kiting check
   if (unit.range > 1) {
-    const desiredDist = unit.range + (1 - unit.range) * (1 - weights.d_kite);
+    const desiredDist = unit.range + (1 - unit.range) * (1 - preference(weights, 'd_kite'));
     if (dist < desiredDist && dist < unit.range) {
       // Find nearest enemy to kite away from
       const enemies = ctx.units.filter((u) => u.alive && u.team !== unit.team);
@@ -991,7 +1266,7 @@ function moveUnit(ctx: SimContext, unit: BattleUnitState, target: BattleUnitStat
         unit.q = bestKite.q;
         unit.r = bestKite.r;
         unit.facingDir = closestHexDir(unit, target, unit.facingDir);
-        unit.moveCooldownTicks = getMoveTicks(unit);
+        unit.moveCooldownTicks = getMoveTicks(ctx, unit);
         return;
       }
     }
@@ -1057,7 +1332,7 @@ function moveUnit(ctx: SimContext, unit: BattleUnitState, target: BattleUnitStat
       unit.q = CELL_Q[bestFirstIdx];
       unit.r = CELL_R[bestFirstIdx];
       unit.facingDir = closestHexDir(unit, target, unit.facingDir);
-      unit.moveCooldownTicks = getMoveTicks(unit);
+      unit.moveCooldownTicks = getMoveTicks(ctx, unit);
     }
   }
 }
@@ -1079,18 +1354,38 @@ function captureSnapshot(ctx: SimContext): BattleSnapshot {
   };
 }
 
+function captureFitnessSide(ctx: SimContext, team: Team): BattleFitnessSideSnapshot {
+  const side = ctx.units.filter((u) => u.team === team);
+  const living = side.filter((u) => u.alive);
+  return {
+    initialHp: side.reduce((sum, unit) => sum + unit.maxHp, 0),
+    remainingHp: living.reduce((sum, unit) => sum + unit.hp, 0),
+    maxInitialUnitHp: Math.max(0, ...side.map((unit) => unit.maxHp)),
+    maxRemainingUnitHp: Math.max(0, ...living.map((unit) => unit.hp)),
+    initialCount: side.length,
+    aliveCount: living.length,
+  };
+}
+
+function captureFitnessSnapshot(ctx: SimContext): BattleFitnessSnapshot {
+  return {
+    player: captureFitnessSide(ctx, 'player'),
+    ai: captureFitnessSide(ctx, 'ai'),
+  };
+}
+
+function createBattleUnits(playerFormation: readonly PlacedUnit[], aiFormation: readonly PlacedUnit[]): BattleUnitState[] {
+  return [
+    ...playerFormation.map((u) => toBattleUnit(u, 'player')),
+    ...aiFormation.map((u) => toBattleUnit(u, 'ai')),
+  ].sort((a, b) => a.id.localeCompare(b.id));
+}
+
 export function runBattleSimulation(options: SimulationOptions): BattleResult {
   const rng = new SeededRNG(options.seed);
   const playerWeights = options.playerWeights ?? getDefaultPSOProfile();
   const aiWeights = options.aiWeights ?? getDefaultPSOProfile();
-
-  const units: BattleUnitState[] = [
-    ...options.playerFormation.map((u) => toBattleUnit(u, 'player')),
-    ...options.aiFormation.map((u) => toBattleUnit(u, 'ai')),
-  ];
-
-  // Deterministic turn-order tie breaking via id
-  units.sort((a, b) => a.id.localeCompare(b.id));
+  const units = createBattleUnits(options.playerFormation, options.aiFormation);
 
   const initialPlayerMaxHp = Math.max(
     1,
@@ -1102,6 +1397,10 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
   );
 
   shatterMap = new Map<string, string>();
+  const synergyRanks: Record<Team, Partial<Record<SynergyTag, 2 | 3>>> = {
+    player: buildSynergyRanks(options.playerFormation),
+    ai: buildSynergyRanks(options.aiFormation),
+  };
 
   const ctx: SimContext = {
     tick: 0,
@@ -1117,9 +1416,21 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
     effectSeq: 0,
     initialPlayerMaxHp,
     initialAiMaxHp,
+    synergyRanks,
+    frostFields: [],
   };
 
   const snapshots: BattleSnapshot[] = [];
+  let fitnessSnapshot: BattleFitnessSnapshot | null = null;
+  if (ctx.recordLogs || ctx.recordSnapshots) {
+    for (const unit of ctx.units) {
+      if (!isUnitInvisible(unit)) continue;
+      if (ctx.recordLogs) {
+        addLog(ctx, unit.team, 'status', `${unitLabel(unit)} begins combat with ${unit.initialVanishTicks / TICKS_PER_SECOND}s initial invisibility`, unit.id);
+      }
+      addEffect(ctx, { type: 'aoe_ring', team: unit.team, q: unit.q, r: unit.r, ttlTicks: 12 });
+    }
+  }
   if (ctx.recordSnapshots) {
     snapshots.push(captureSnapshot(ctx));
   }
@@ -1141,6 +1452,8 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
     // Time Up (30.0s): Sudden Death — all units pause in place and rapidly lose HP until last unit stands
     if (ctx.tick > MAX_TICKS) {
       if (ctx.tick === MAX_TICKS + 1) {
+        fitnessSnapshot = captureFitnessSnapshot(ctx);
+        endVanish(ctx, 'Sudden Death');
         addLog(
           ctx,
           'system',
@@ -1188,6 +1501,28 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
     // Tick down status timers & cooldowns
     for (const u of ctx.units) {
       if (!u.alive) continue;
+      if (u.classId === 'barbarian' && !u.frenzyUsed && u.hp < u.maxHp * CLASS_BALANCE.barbarianFrenzyHpThreshold) {
+        u.frenzyUsed = true;
+        u.frenzyTicks = Math.round(CLASS_BALANCE.barbarianFrenzyDurationSec * TICKS_PER_SECOND);
+        addLog(ctx, u.team, 'status', `${unitLabel(u)} enters Frenzy`, u.id);
+      }
+      if (u.frenzyTicks > 0) u.frenzyTicks -= 1;
+      if (u.initialVanishTicks > 0) {
+        u.initialVanishTicks -= 1;
+        if (ctx.recordLogs && u.initialVanishTicks === 0) {
+          addLog(ctx, u.team, 'status', `${unitLabel(u)}'s initial invisibility ends`, u.id);
+        }
+      }
+      if (u.killVanishTicks > 0) {
+        u.killVanishTicks -= 1;
+        if (ctx.recordLogs && u.killVanishTicks === 0) {
+          addLog(ctx, u.team, 'status', `${unitLabel(u)}'s kill-triggered invisibility ends`, u.id);
+        }
+      }
+      syncVanishTicks(u);
+      if (u.overdriveTicks > 0) u.overdriveTicks -= 1;
+      if (u.atkSlowTicks > 0) u.atkSlowTicks -= 1;
+      if (u.moveSlowTicks > 0) u.moveSlowTicks -= 1;
       if (u.hitFlashTicks > 0) u.hitFlashTicks -= 1;
       if (u.shieldTicks > 0) {
         u.shieldTicks -= 1;
@@ -1222,6 +1557,18 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
       }
     }
 
+    for (const field of ctx.frostFields) {
+      field.ticks -= 1;
+      for (const u of ctx.units) {
+        if (!u.alive || u.team === ctx.units.find((c) => c.id === field.ownerId)?.team) continue;
+        if (u.freezeTicks <= 0 && field.hexes.some((h) => h.q === u.q && h.r === u.r)) {
+          u.atkSlowTicks = Math.max(u.atkSlowTicks, 2);
+          u.moveSlowTicks = Math.max(u.moveSlowTicks, 2);
+        }
+      }
+    }
+    ctx.frostFields = ctx.frostFields.filter((field) => field.ticks > 0);
+
     // Deterministic shuffled unit order per tick to avoid persistent index bias
     const order = [...ctx.units].filter((u) => u.alive);
     if (order.length > 1) {
@@ -1254,14 +1601,17 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
       // Action phase
       const distAfterMove = hexDistance(u, target);
       if (u.actionCooldownTicks <= 0) {
-        if (u.energy >= u.maxEnergy) {
-          const minTargets = u.classId === 'assassin' ? 1 : 1 + Math.round(weights.p_super * 2);
-          const potential = countPotentialSuperTargets(ctx, u, target);
-          const canCastNow = potential >= minTargets || u.superWaitTicks >= SUPER_WAIT_TICKS;
+        if (u.energy >= u.maxEnergy && !(u.classId === 'archer' && u.overdriveTicks > 0)) {
+          const superUtility = getSuperUtility(ctx, u, target);
+          const normalUtility = getBasicActionUtility(ctx, u, target);
+          const canCastNow = superUtility > 0.02 && (
+            superUtility - normalUtility >= getSuperThreshold(weights, u.classId) ||
+            u.superWaitTicks >= SUPER_WAIT_TICKS
+          );
           if (canCastNow && (u.classId === 'knight' || u.classId === 'assassin' || distAfterMove <= u.range || u.classId === 'archer')) {
             const casted = castSuper(ctx, u, target);
             if (casted) {
-              u.actionCooldownTicks = getActionIntervalTicks(u);
+              u.actionCooldownTicks = getActionIntervalTicks(ctx, u);
               continue;
             }
           }
@@ -1269,7 +1619,7 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
 
         if (distAfterMove <= u.range) {
           performBasicAttack(ctx, u, target);
-          u.actionCooldownTicks = getActionIntervalTicks(u);
+          u.actionCooldownTicks = getActionIntervalTicks(ctx, u);
         }
       }
     }
@@ -1277,6 +1627,11 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
     if (ctx.recordSnapshots) {
       snapshots.push(captureSnapshot(ctx));
     }
+  }
+
+  endVanish(ctx, 'combat end');
+  if (ctx.recordSnapshots && snapshots.length > 0 && snapshots[snapshots.length - 1].tick === ctx.tick) {
+    snapshots[snapshots.length - 1] = captureSnapshot(ctx);
   }
 
   const livingPlayer = ctx.units.filter((u) => u.alive && u.team === 'player');
@@ -1303,6 +1658,7 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
 
   const playerTotalDamage = ctx.units.filter((u) => u.team === 'player').reduce((s, u) => s + u.damageDealt, 0);
   const aiTotalDamage = ctx.units.filter((u) => u.team === 'ai').reduce((s, u) => s + u.damageDealt, 0);
+  fitnessSnapshot ??= captureFitnessSnapshot(ctx);
 
   return {
     winner,
@@ -1318,5 +1674,6 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
     finalUnits: ctx.units.map((u) => ({ ...u })),
     logs: ctx.logs,
     snapshots: ctx.recordSnapshots ? snapshots : undefined,
+    fitnessSnapshot,
   };
 }

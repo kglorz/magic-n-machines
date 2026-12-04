@@ -135,7 +135,7 @@ export const OptimizationPanel: React.FC<OptimizationPanelProps> = ({
       : 0.1;
 
   return (
-    <aside className="w-full lg:w-[320px] war-panel p-4 flex flex-col gap-3.5 shrink-0">
+    <aside className="optimization-panel w-full lg:w-[320px] war-panel p-4 flex flex-col gap-3.5 shrink-0">
       <div className="flex items-start gap-2.5 border-b border-[var(--border-subtle)] pb-3">
         <div
           className="p-2 rounded-[var(--radius-sm)] border"
@@ -158,8 +158,8 @@ export const OptimizationPanel: React.FC<OptimizationPanelProps> = ({
             {isGa
               ? epoch === 1 && year === 1
                 ? 'Evolving an opening Year 1 squad through sparring simulations.'
-                : 'Breeding candidate squads and testing them against your recent formations.'
-              : 'Optimizing target selection, kite range, and Super hold timing for combat.'}
+                : 'Breeding formations against a history-based archive of player strategies.'
+              : 'Tuning class-specific targeting, ranged distance, and Super selectivity.'}
           </p>
         </div>
       </div>

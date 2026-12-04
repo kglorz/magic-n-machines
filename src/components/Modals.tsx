@@ -268,7 +268,7 @@ export const BalanceReportModal: React.FC<BalanceReportModalProps> = ({
               Balance Report · Dev Telemetry
             </h2>
             <p className="text-xs text-[var(--text-muted)]">
-              Aggregated across top GA candidates ({stats.totalAiCandidatesEvaluated} evaluated) and
+              Aggregated across GA finalist picks ({stats.totalAiCandidatesEvaluated} picks) and
               completed Years
             </p>
           </div>
