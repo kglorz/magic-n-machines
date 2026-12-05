@@ -4,6 +4,7 @@ This file documents the unit rules currently implemented in the game engine. Uni
 
 ## Global combat rules
 
+- Humanity deploys in columns 0–2 of the 7-row × 9-column battlefield. H.I.M. deploys in columns 6–8. Once combat starts, movement and abilities can use all 63 hexes. [Battlefield rules](battlefield.md)
 - Each unit uses 1 Army Space and has exactly two synergy tags. Duplicate units count separately.
 - Combat runs for 30 seconds at 50 ms per simulation tick (600 ticks). If both teams still have units, combat enters sudden death.
 - At 30 seconds, units stop moving, attacking, casting, healing, gaining Mana, and triggering passives. Every following 50 ms, each living unit loses 1 actual HP. This ignores DEF and shields. The last team with a survivor wins. If both teams lose their last units on the same tick, the existing player-win tie rule applies.

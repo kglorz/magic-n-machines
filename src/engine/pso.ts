@@ -1,6 +1,7 @@
 import { clonePSOProfile, COMBAT_RULES_VERSION, getDefaultPSOProfile } from './classes';
 import { getDifficultyParams, hashFormation } from './ga';
 import { scoreBattleForTeam } from './fitness';
+import { BATTLEFIELD_CONFIG } from './hex';
 import { SeededRNG, makeSeedList } from './rng';
 import { runBattleSimulation } from './simulator';
 import {
@@ -176,7 +177,7 @@ function runSingleSidePSO(params: {
   let cacheMisses = 0;
   const evalVector = (vec: number[], seeds: number[], deadline: number): Evaluation | null => {
     const profile = vectorToProfile(vec, deployedClasses, incumbent);
-    const key = `${params.team}/${hashFormation(params.playerFormation)}/${hashFormation(params.aiFormation)}/${JSON.stringify(params.opponentWeights)}/${profileKey(profile, deployedClasses)}/${params.isOverclock}/${COMBAT_RULES_VERSION}/${seeds.join(',')}`;
+    const key = `${params.team}/${hashFormation(params.playerFormation)}/${hashFormation(params.aiFormation)}/${JSON.stringify(params.opponentWeights)}/${profileKey(profile, deployedClasses)}/${params.isOverclock}/${BATTLEFIELD_CONFIG.version}/${COMBAT_RULES_VERSION}/${seeds.join(',')}`;
     const cached = cache.get(key);
     if (cached) {
       cacheHits += 1;

@@ -38,7 +38,7 @@ When candidates were evaluated on the same opponents and seeds, search ranking u
 
 ### Legal formation and repair
 
-A candidate contains the AI units' class, tier, and axial hex. `repairFormation` limits the count to the current Army Space, moves invalid or duplicate positions to a nearest free AI hex with coordinate tie-breaking, fills missing spaces, and downgrades tiers until the Valor cost fits. Repaired units are sorted into a stable order and assigned stable IDs. Tier costs are the game's existing 0/2/5 Valor; the GA does not alter unit statistics or combat rules.
+A candidate contains each Machine's class, tier, and axial hex. `repairFormation` limits the count to Army Space and the 21 legal hexes. It reserves valid positions before moving invalid or duplicate entries to the nearest free Machine hex. Ties use row proximity and then coordinates. Repair fills missing spaces and downgrades tiers until the Valor cost fits. Repaired units are sorted into a stable order and assigned stable IDs.
 
 Repair attempts to retain inherited units and their tiers. When it must fill a space, it sometimes chooses a class sharing a synergy tag with the preceding unit and otherwise chooses randomly. If Valor is over budget, it lowers the least expensive available upgrade first.
 
@@ -56,7 +56,7 @@ The five tags used by the game are:
 
 The initial population aims for 35% synergy-focused formations, 25% tactical templates, 20% successful historical AI formations, and the remaining slots random. The six template cores are Fortress (Knight/Knight/Barbarian), Crowd Control (Knight/Mage/Mage), Execution (Barbarian/Assassin/Archer), Ranged Offense (Archer/Archer/Mage), Balanced (Knight/Barbarian/Archer/Mage), and Full Diversity (one of each class). Cores are extended to the current Army Space and repaired to the current Valor budget. Synergies are not directly added to fitness; their in-game effects are evaluated by the simulator.
 
-Historical elite warm starts are successful AI formations in the saved logs that have the current combat rules version and fit the current Army Space and Valor caps. This is derived from the bounded campaign log history; there is not a separate persistent elite database.
+Templates use deployment depth and lane position. Tanks prefer the front column, Assassins and Mages the middle column, and Archers the back column. Variants place units around the center, on the upper or lower flank, or spread across lanes. Historical elite warm starts require a win on the current battlefield under the current combat rules and a formation that fits the current Army Space and Valor caps.
 
 ### Historical opponent archive
 
@@ -69,9 +69,7 @@ The GA builds a bounded opponent set of up to 3 formations on Easy, 6 on Normal,
 | Historically diverse class compositions | 20% |
 | Synthetic legal sparring formations | 15% |
 
-Repeated formations are deduplicated across the historical categories. Historical logs must have the current `COMBAT_RULES_VERSION`, and their formation must fit the current Army Space and Valor caps. Recorded player weights are used for each historical opponent; its Overclock flag comes from that log's Year 5. Synthetic opponents use strategic template formations and random formations with the current year's Overclock setting. If there are too few historical examples, the available category weights are normalized and synthetic examples fill the archive.
-
-The saved `rulesVersion` keeps incompatible old logs out of training. It is now version 3 because target and Super decision logic changed; logs without the matching version are ignored for the GA archive. If a category has no usable examples, the remaining category weights are normalized; the synthetic category is available as the opening-campaign fallback. The current player formation is not passed into this process, so the GA cannot choose a direct counter based on the upcoming formation.
+Repeated formations are deduplicated across categories. A formation must have coordinates on the current battlefield and fit the current Army Space and Valor caps. Recent and diverse archives can supply successfully remapped formations as sparring opponents. The difficult-opponent category ranks historical wins only if the recorded battlefield and combat rules versions both match. Recorded tactical profiles and Year 5 Overclock settings are used for each newly simulated trial. The current uncommitted formation stays outside this archive.
 
 ### Breeding and mutation
 
@@ -89,8 +87,8 @@ With 75% probability, two parents cross over. The crossover type is selected as 
 
 | Crossover | Probability | How it combines parents |
 | --- | ---: | --- |
-| Front/back spatial split | 40% | One parent contributes one side of the split; the other contributes the other side |
-| Left/right spatial split | 25% | Combines opposing flanks |
+| Front/back spatial split | 40% | Split the three deployment columns at one of the two depth boundaries |
+| Upper/lower spatial split | 25% | Combine opposite sides of the center row |
 | Synergy group | 25% | Takes one tag group from a parent and the complement from the other |
 | Array prefix | 10% | Uses a prefix from one parent and the remaining units from the other |
 
@@ -112,7 +110,7 @@ Repair runs after crossover and mutation. Some operators may be unable to make a
 
 The GA evaluates the candidate against the weighted opponent archive, averages its fixed seeds per opponent, then normalizes by the archive weights used for that stage. Candidates are ordered by weighted win rate, then shared fitness. There is no scripted reward for any unit class, synergy count, or quick victory.
 
-The per-trial cache key includes the canonical AI formation, opponent formation, both behavior profiles, seed, Overclock state, and combat rules version. It stores compact fitness/win outcomes, not snapshots or logs. Cached trial results can be reused in later generations and between overlapping evaluation stages. The cache is bounded to 12,000 entries.
+The per-trial cache key includes the canonical AI formation, opponent formation, both behavior profiles, seed, Overclock state, battlefield version, and combat rules version. The cache stores compact fitness and win outcomes for reuse across generations and evaluation stages. It is bounded to 12,000 entries.
 
 | Difficulty | Population | Planned generations | GA time budget | PSO |
 | --- | ---: | ---: | ---: | --- |
@@ -168,6 +166,8 @@ Super utility is computed from the current simulator state, not from nested simu
 | Neighborhood | Ring of self and adjacent particles | Ring of self and adjacent particles |
 
 Normal initialization uses the saved incumbent, role default, three incumbent perturbations, one alternative tactical profile, and two random profiles. Hard uses the same incumbent and default, four perturbations, three alternatives, and three random profiles. Search training seeds are common to all compared particles. The validation seed set is disjoint from training and shared by the default, incumbent, and challenger profiles.
+
+On migration, saved tactical profiles become warm-start candidates on the new board. The game clears old validation telemetry. New PSO trials and held-out validation use the current geometry, with the battlefield and combat rules versions in the evaluation cache key.
 
 Each iteration updates personal bests and ring-neighborhood bests using win rate first and shared fitness second. The inertia decreases linearly. PSO checks the training deadline between battles and reserves 30% of each side's budget for validation. A synchronous battle can still run past a deadline.
 

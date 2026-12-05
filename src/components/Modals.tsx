@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Download, Trash2, Upload, X } from 'lucide-react';
 import { CLASS_DEFS, UNIT_CLASS_IDS } from '../engine/classes';
+import { BATTLEFIELD_CONFIG, GRID_COLS, GRID_ROWS } from '../engine/hex';
 import { BalanceStats, Difficulty, GameSettings } from '../engine/types';
 import { UnitShapeIcon } from './UnitShapeIcon';
 
@@ -489,9 +490,9 @@ interface TutorialOverlayProps {
 
 const TUTORIAL_STEPS = [
   {
-    title: '1 / 6 · The 8×7 Hex Battlefield',
+    title: `1 / 6 · The ${GRID_ROWS}×${GRID_COLS} Hex Battlefield`,
     target: 'board-canvas',
-    body: 'Combat runs on an 8-row × 7-column pointy-top hex grid. Your units deploy in the bottom 3 blue rows, the AI deploys in the top 3 orange rows, and neither side can place units in the 2-row Neutral Zone between them.',
+    body: `Humanity deploys in the left ${BATTLEFIELD_CONFIG.zones.player.maxColumn + 1} columns and H.I.M. deploys on the right. The middle columns open to both sides when combat starts.`,
   },
   {
     title: '2 / 6 · Bench & Placement',

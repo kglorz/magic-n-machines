@@ -1,5 +1,5 @@
 import { CLASS_DEFS, TIER_BONUSES, UNIT_CLASS_IDS } from './classes';
-import { hexKey, isHexInTeamZone, isValidHex, offsetToAxial } from './hex';
+import { CENTER_ROW, deploymentHex, getTeamHexes, hexKey, isHexInTeamZone } from './hex';
 import { PlacedUnit, Team, Tier, UnitClassId, ValidationIssue } from './types';
 
 export interface YearScheduleEntry {
@@ -54,10 +54,11 @@ export function validateFormation(
   }
 
   const usedSpace = getUsedSpace(formation);
-  if (usedSpace > spaceCap) {
+  const effectiveSpaceCap = Math.min(spaceCap, getTeamHexes(team).length);
+  if (usedSpace > effectiveSpaceCap) {
     issues.push({
       code: 'OVER_SPACE',
-      message: `Over Army Size by ${usedSpace - spaceCap}`,
+      message: `Over Army Size by ${usedSpace - effectiveSpaceCap}`,
       unitIds: formation.map((u) => u.id),
     });
   }
@@ -75,7 +76,7 @@ export function validateFormation(
   const byHex = new Map<string, PlacedUnit[]>();
   const invalidZoneIds: string[] = [];
   for (const unit of formation) {
-    if (!isValidHex(unit.q, unit.r) || !isHexInTeamZone(unit.q, unit.r, team)) {
+    if (!isHexInTeamZone(unit.q, unit.r, team)) {
       invalidZoneIds.push(unit.id);
     }
     const key = hexKey(unit.q, unit.r);
@@ -121,21 +122,17 @@ export function autoFillFormation(
   team: Team
 ): PlacedUnit[] {
   // Deterministic sensible heuristic squad: prioritize 1 tank, backline DPS, mage/bruiser/assassin
-  const frontRow = team === 'player' ? 2 : 5;
-  const midRow = team === 'player' ? 1 : 6;
-  const backRow = team === 'player' ? 0 : 7;
-
-  const slots: Array<{ classId: UnitClassId; col: number; row: number }> = [
-    { classId: 'knight', col: 3, row: frontRow },
-    { classId: 'archer', col: 1, row: backRow },
-    { classId: 'mage', col: 3, row: midRow },
-    { classId: 'barbarian', col: 2, row: frontRow },
-    { classId: 'assassin', col: 5, row: frontRow },
-    { classId: 'archer', col: 5, row: backRow },
-    { classId: 'mage', col: 4, row: midRow },
-    { classId: 'barbarian', col: 4, row: frontRow },
-    { classId: 'assassin', col: 1, row: frontRow },
-    { classId: 'archer', col: 3, row: backRow },
+  const slots: Array<{ classId: UnitClassId; depth: number; lane: number }> = [
+    { classId: 'knight', depth: 0, lane: 0 },
+    { classId: 'archer', depth: 2, lane: -2 },
+    { classId: 'mage', depth: 1, lane: 0 },
+    { classId: 'barbarian', depth: 0, lane: -1 },
+    { classId: 'assassin', depth: 0, lane: 2 },
+    { classId: 'archer', depth: 2, lane: 2 },
+    { classId: 'mage', depth: 1, lane: 1 },
+    { classId: 'barbarian', depth: 0, lane: 1 },
+    { classId: 'assassin', depth: 0, lane: -2 },
+    { classId: 'archer', depth: 2, lane: 0 },
   ];
 
   const chosen: PlacedUnit[] = [];
@@ -145,7 +142,7 @@ export function autoFillFormation(
   for (const s of slots) {
     const cost = CLASS_DEFS[s.classId].space;
     if (cost <= spaceLeft) {
-      const coord = offsetToAxial(s.col, s.row);
+      const coord = deploymentHex(team, s.depth, CENTER_ROW + s.lane);
       const k = hexKey(coord.q, coord.r);
       if (!usedHexes.has(k)) {
         usedHexes.add(k);

@@ -1,11 +1,12 @@
-import { clonePSOProfile, getDefaultPSOProfile } from './classes';
-import { getTeamHexes, hexKey, isHexInTeamZone } from './hex';
+import { CLASS_DEFS, clonePSOProfile, getDefaultPSOProfile } from './classes';
+import { axialToOffset, BATTLEFIELD_CONFIG, deploymentDepth, deploymentHex, getTeamHexes, hexDistance, hexKey, isHexInTeamZone } from './hex';
 import {
   BalanceStats,
   CampaignState,
   GameSettings,
   PlacedUnit,
   Team,
+  YearLog,
 } from './types';
 
 const SAVE_KEY = 'epoch_campaign_save_v1';
@@ -38,6 +39,7 @@ export function createEmptyBalanceStats(): BalanceStats {
 
 export function createInitialCampaignState(tutorialCompleted = false): CampaignState {
   return {
+    battlefieldVersion: BATTLEFIELD_CONFIG.version,
     screen: 'GAME',
     epoch: 1,
     year: 1,
@@ -83,89 +85,142 @@ export function saveCampaignState(state: CampaignState): void {
   }
 }
 
-function sanitizeFormationForZone(units: PlacedUnit[] | undefined, team: Team): PlacedUnit[] {
-  if (!Array.isArray(units)) return [];
-  const validHexes = getTeamHexes(team);
-  const used = new Set<string>();
-  const result: PlacedUnit[] = [];
-  const needsRelocate: PlacedUnit[] = [];
+const LEGACY_BATTLEFIELD = { version: 1, columns: 7, playerFront: 2, aiFront: 5, depth: 3 };
 
-  for (const u of units) {
-    const k = hexKey(u.q, u.r);
-    if (isHexInTeamZone(u.q, u.r, team) && !used.has(k)) {
-      used.add(k);
-      result.push(u);
+function migrateFormation(units: readonly PlacedUnit[], team: Team, sourceVersion: number): PlacedUnit[] | null {
+  const cells = getTeamHexes(team);
+  if (!Array.isArray(units) || units.length > cells.length) return null;
+
+  const migrated: PlacedUnit[] = [];
+  const ids = new Set<string>();
+  for (const unit of units) {
+    if (!unit || typeof unit.id !== 'string' || ids.has(unit.id) || !Object.hasOwn(CLASS_DEFS, unit.classId) ||
+        (unit.tier !== 1 && unit.tier !== 2 && unit.tier !== 3) ||
+        !Number.isInteger(unit.q) || !Number.isInteger(unit.r)) return null;
+    ids.add(unit.id);
+    if (sourceVersion === LEGACY_BATTLEFIELD.version) {
+      const { col, row } = axialToOffset(unit.q, unit.r);
+      const depth = team === 'player' ? LEGACY_BATTLEFIELD.playerFront - row : row - LEGACY_BATTLEFIELD.aiFront;
+      if (col < 0 || col >= LEGACY_BATTLEFIELD.columns || depth < 0 || depth >= LEGACY_BATTLEFIELD.depth) return null;
+      migrated.push({ ...unit, ...deploymentHex(team, depth, col) });
     } else {
-      needsRelocate.push(u);
+      if (!isHexInTeamZone(unit.q, unit.r, team)) return null;
+      migrated.push({ ...unit });
     }
   }
 
-  for (const u of needsRelocate) {
-    const free = validHexes.find((h) => !used.has(hexKey(h.q, h.r)));
-    if (free) {
-      used.add(hexKey(free.q, free.r));
-      result.push({ ...u, q: free.q, r: free.r });
-    }
+  const used = new Set<string>();
+  const duplicates: PlacedUnit[] = [];
+  for (const unit of migrated) {
+    const key = hexKey(unit.q, unit.r);
+    if (used.has(key)) duplicates.push(unit);
+    else used.add(key);
   }
 
-  return result;
+  for (const unit of duplicates) {
+    const preferredDepth = deploymentDepth(team, unit);
+    const free = cells.filter((hex) => !used.has(hexKey(hex.q, hex.r)));
+    free.sort((a, b) =>
+      Math.abs(deploymentDepth(team, a) - preferredDepth) - Math.abs(deploymentDepth(team, b) - preferredDepth) ||
+      hexDistance(unit, a) - hexDistance(unit, b) || a.r - b.r || a.q - b.q
+    );
+    const spot = free[0];
+    if (!spot) return null;
+    Object.assign(unit, spot);
+    used.add(hexKey(spot.q, spot.r));
+  }
+  return migrated;
 }
 
-function migrateCampaignState(parsed: CampaignState): CampaignState {
-  const playerFormation = sanitizeFormationForZone(parsed.playerFormation, 'player');
-  const lastYearPlayerFormation = sanitizeFormationForZone(parsed.lastYearPlayerFormation, 'player');
-  const aiFormation = sanitizeFormationForZone(parsed.aiFormation, 'ai');
-  const lastKnownAiFormation = sanitizeFormationForZone(parsed.lastKnownAiFormation, 'ai');
+function migrateLog(log: YearLog, saveVersion: number): YearLog {
+  const battlefieldVersion = log.battlefieldVersion ?? saveVersion;
+  const source = log.formationBattlefieldVersion ?? battlefieldVersion;
+  const next: YearLog = {
+    ...log,
+    battlefieldVersion,
+    playerWeights: clonePSOProfile(log.playerWeights ?? getDefaultPSOProfile()),
+    aiWeights: clonePSOProfile(log.aiWeights ?? getDefaultPSOProfile()),
+  };
+  if (source !== LEGACY_BATTLEFIELD.version && source !== BATTLEFIELD_CONFIG.version) return next;
+  const player = migrateFormation(log.playerFormation, 'player', source);
+  const ai = migrateFormation(log.aiFormation, 'ai', source);
+  if (!player || !ai) return { ...next, formationBattlefieldVersion: undefined };
 
-  const isUntouchedLegacyYear1 =
-    parsed.epoch === 1 &&
-    parsed.year === 1 &&
-    parsed.phase === 'PLAN' &&
-    (!parsed.currentEpochLogs || parsed.currentEpochLogs.length === 0) &&
-    playerFormation.length > 0 &&
-    playerFormation.every((u) => u.id.startsWith('p_init_')) &&
-    aiFormation.every((u) => u.id.startsWith('ai_init_'));
+  return {
+    ...next,
+    playerFormation: player,
+    aiFormation: ai,
+    formationBattlefieldVersion: BATTLEFIELD_CONFIG.version,
+    originalDeployment: log.originalDeployment ?? (source === LEGACY_BATTLEFIELD.version
+      ? { playerFormation: log.playerFormation, aiFormation: log.aiFormation }
+      : undefined),
+  };
+}
 
-  if (isUntouchedLegacyYear1) {
-    return {
-      ...parsed,
-      playerFormation: [],
-      lastYearPlayerFormation: [],
-      aiFormation: [],
-      lastKnownAiFormation: [],
-      playerWeights: clonePSOProfile(parsed.playerWeights ?? getDefaultPSOProfile()),
-      aiWeights: clonePSOProfile(parsed.aiWeights ?? getDefaultPSOProfile()),
-      lastBestAiWeights: clonePSOProfile(parsed.lastBestAiWeights ?? getDefaultPSOProfile()),
-      lastBestPlayerWeights: clonePSOProfile(parsed.lastBestPlayerWeights ?? getDefaultPSOProfile()),
-      currentEpochLogs: [],
-      trainingHistory: (parsed.trainingHistory ?? []).map((log) => ({
-        ...log,
-        playerWeights: clonePSOProfile(log.playerWeights ?? getDefaultPSOProfile()),
-        aiWeights: clonePSOProfile(log.aiWeights ?? getDefaultPSOProfile()),
-      })),
-    };
+export function migrateCampaignState(parsed: CampaignState): CampaignState | null {
+  const sourceVersion = parsed.battlefieldVersion ?? LEGACY_BATTLEFIELD.version;
+  if (sourceVersion !== LEGACY_BATTLEFIELD.version && sourceVersion !== BATTLEFIELD_CONFIG.version) return null;
+
+  const legacy = sourceVersion !== BATTLEFIELD_CONFIG.version;
+  const incompatible: NonNullable<CampaignState['incompatibleDeployments']>['formations'] = {};
+  const formations = {
+    playerFormation: 'player',
+    lastYearPlayerFormation: 'player',
+    aiFormation: 'ai',
+    lastKnownAiFormation: 'ai',
+  } as const;
+  const deployments = { ...parsed };
+  for (const field of Object.keys(formations) as (keyof typeof formations)[]) {
+    const units = parsed[field] ?? [];
+    const migrated = migrateFormation(units, formations[field], sourceVersion);
+    deployments[field] = migrated ?? [];
+    if (migrated === null) incompatible[field] = units;
+  }
+
+  const untouchedLegacyStart = legacy && parsed.epoch === 1 && parsed.year === 1 && parsed.phase === 'PLAN' &&
+    !parsed.currentEpochLogs?.length && deployments.playerFormation.length > 0 &&
+    deployments.playerFormation.every((unit) => unit.id.startsWith('p_init_')) &&
+    deployments.aiFormation.every((unit) => unit.id.startsWith('ai_init_'));
+  if (untouchedLegacyStart) {
+    deployments.playerFormation = [];
+    deployments.lastYearPlayerFormation = [];
+    deployments.aiFormation = [];
+    deployments.lastKnownAiFormation = [];
+  }
+
+  const currentEpochLogs = (parsed.currentEpochLogs ?? []).map((log) => migrateLog(log, sourceVersion));
+  const trainingHistory = (parsed.trainingHistory ?? []).map((log) => migrateLog(log, sourceVersion));
+  const result = parsed.lastBattleResult;
+  const archivedResult = result ? {
+    ...result,
+    battlefieldVersion: result.battlefieldVersion ?? sourceVersion,
+    snapshots: undefined,
+  } : null;
+  let phase = parsed.phase;
+  if (phase === 'AI_PREPARING' || phase === 'PSO_TUNING') phase = 'PLAN';
+  if (phase === 'BATTLE') {
+    if (currentEpochLogs.some((log) => log.year === parsed.year && log.seed === result?.seed)) phase = 'RESULT';
+    else if (legacy || !deployments.playerFormation.length || !deployments.aiFormation.length) phase = 'PLAN';
   }
 
   return {
-    ...parsed,
-    playerFormation,
-    lastYearPlayerFormation,
-    aiFormation,
-    lastKnownAiFormation,
+    ...deployments,
+    battlefieldVersion: BATTLEFIELD_CONFIG.version,
+    incompatibleDeployments: Object.keys(incompatible).length > 0
+      ? { battlefieldVersion: sourceVersion, formations: incompatible }
+      : parsed.incompatibleDeployments,
+    phase,
     playerWeights: clonePSOProfile(parsed.playerWeights ?? getDefaultPSOProfile()),
     aiWeights: clonePSOProfile(parsed.aiWeights ?? getDefaultPSOProfile()),
     lastBestAiWeights: clonePSOProfile(parsed.lastBestAiWeights ?? getDefaultPSOProfile()),
     lastBestPlayerWeights: clonePSOProfile(parsed.lastBestPlayerWeights ?? getDefaultPSOProfile()),
-    currentEpochLogs: (parsed.currentEpochLogs ?? []).map((log) => ({
-      ...log,
-      playerWeights: clonePSOProfile(log.playerWeights ?? getDefaultPSOProfile()),
-      aiWeights: clonePSOProfile(log.aiWeights ?? getDefaultPSOProfile()),
-    })),
-    trainingHistory: (parsed.trainingHistory ?? []).map((log) => ({
-      ...log,
-      playerWeights: clonePSOProfile(log.playerWeights ?? getDefaultPSOProfile()),
-      aiWeights: clonePSOProfile(log.aiWeights ?? getDefaultPSOProfile()),
-    })),
+    currentEpochLogs,
+    trainingHistory,
+    lastBattleResult: archivedResult,
+    lastGaStats: legacy ? null : parsed.lastGaStats,
+    lastPsoStats: legacy ? null : parsed.lastPsoStats,
+    lastExplanation: legacy ? null : parsed.lastExplanation,
+    balanceStats: legacy ? createEmptyBalanceStats() : parsed.balanceStats,
   };
 }
 
@@ -221,7 +276,7 @@ export function exportSaveJson(state: CampaignState, settings: GameSettings): st
       ? { ...state.lastBattleResult, snapshots: undefined }
       : null,
   };
-  return JSON.stringify({ version: 1, campaign: sanitized, settings }, null, 2);
+  return JSON.stringify({ version: 2, campaign: sanitized, settings }, null, 2);
 }
 
 export function importSaveJson(raw: string): { campaign: CampaignState; settings?: GameSettings } | null {
@@ -230,8 +285,10 @@ export function importSaveJson(raw: string): { campaign: CampaignState; settings
     if (!parsed || !parsed.campaign || typeof parsed.campaign.epoch !== 'number') {
       return null;
     }
+    const campaign = migrateCampaignState(parsed.campaign as CampaignState);
+    if (!campaign) return null;
     return {
-      campaign: migrateCampaignState(parsed.campaign as CampaignState),
+      campaign,
       settings: parsed.settings as GameSettings | undefined,
     };
   } catch {

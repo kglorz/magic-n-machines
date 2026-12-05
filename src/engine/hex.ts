@@ -1,12 +1,21 @@
 import { AxialCoord, Team } from './types';
 
-export const GRID_ROWS = 8;
-export const GRID_COLS = 7;
-export const NEUTRAL_ROW_START = 3;
-export const NEUTRAL_ROW_END = 4;
+export const BATTLEFIELD_CONFIG = {
+  version: 2,
+  rows: 7,
+  columns: 9,
+  zones: {
+    player: { minColumn: 0, maxColumn: 2 },
+    neutral: { minColumn: 3, maxColumn: 5 },
+    ai: { minColumn: 6, maxColumn: 8 },
+  },
+} as const;
 
-// 6 axial direction vectors ordered clockwise in screen space (y down, x right):
-// 0: East (1, 0), 1: SE (0, 1), 2: SW (-1, 1), 3: West (-1, 0), 4: NW (0, -1), 5: NE (1, -1)
+export const GRID_ROWS = BATTLEFIELD_CONFIG.rows;
+export const GRID_COLS = BATTLEFIELD_CONFIG.columns;
+export const CENTER_ROW = (GRID_ROWS - 1) / 2;
+
+// East, northeast, northwest, west, southwest, southeast in screen space.
 export const HEX_DIRS: readonly AxialCoord[] = [
   { q: 1, r: 0 },
   { q: 0, r: 1 },
@@ -40,19 +49,22 @@ export function axialToOffset(q: number, r: number): { col: number; row: number 
 }
 
 export function isValidHex(q: number, r: number): boolean {
-  if (r < 0 || r >= GRID_ROWS) return false;
-  const { col } = axialToOffset(q, r);
+  if (!Number.isInteger(q) || !Number.isInteger(r) || r < 0 || r >= GRID_ROWS) return false;
+  const col = q + Math.floor(r / 2);
   return col >= 0 && col < GRID_COLS;
 }
 
 export function isNeutralHex(q: number, r: number): boolean {
-  return isValidHex(q, r) && r >= NEUTRAL_ROW_START && r <= NEUTRAL_ROW_END;
+  const { minColumn, maxColumn } = BATTLEFIELD_CONFIG.zones.neutral;
+  const { col } = axialToOffset(q, r);
+  return isValidHex(q, r) && col >= minColumn && col <= maxColumn;
 }
 
 export function getZoneForHex(q: number, r: number): Team | null {
   if (!isValidHex(q, r)) return null;
-  if (r < NEUTRAL_ROW_START) return 'player';
-  if (r > NEUTRAL_ROW_END) return 'ai';
+  const { col } = axialToOffset(q, r);
+  if (col <= BATTLEFIELD_CONFIG.zones.player.maxColumn) return 'player';
+  if (col >= BATTLEFIELD_CONFIG.zones.ai.minColumn) return 'ai';
   return null;
 }
 
@@ -60,26 +72,45 @@ export function isHexInTeamZone(q: number, r: number, team: Team): boolean {
   return getZoneForHex(q, r) === team;
 }
 
-export function getAllHexes(): AxialCoord[] {
+function buildHexes(minColumn: number, maxColumn: number): AxialCoord[] {
   const hexes: AxialCoord[] = [];
   for (let r = 0; r < GRID_ROWS; r++) {
-    for (let col = 0; col < GRID_COLS; col++) {
+    for (let col = minColumn; col <= maxColumn; col++) {
       hexes.push(offsetToAxial(col, r));
     }
   }
   return hexes;
 }
 
-export function getTeamHexes(team: Team): AxialCoord[] {
-  const startRow = team === 'player' ? 0 : NEUTRAL_ROW_END + 1;
-  const endRow = team === 'player' ? NEUTRAL_ROW_START : GRID_ROWS;
-  const hexes: AxialCoord[] = [];
-  for (let r = startRow; r < endRow; r++) {
-    for (let col = 0; col < GRID_COLS; col++) {
-      hexes.push(offsetToAxial(col, r));
-    }
-  }
-  return hexes;
+const boardHexes = buildHexes(0, GRID_COLS - 1);
+const boardCenters = boardHexes.map((hex) => ({ hex, ...axialToUnitXY(hex.q, hex.r) }));
+const directionVectors = HEX_DIRS.map(({ q, r }) => {
+  const { x, y } = axialToUnitXY(q, r);
+  const length = Math.hypot(x, y);
+  return { x: x / length, y: y / length };
+});
+const deploymentHexes = {
+  player: buildHexes(BATTLEFIELD_CONFIG.zones.player.minColumn, BATTLEFIELD_CONFIG.zones.player.maxColumn),
+  ai: buildHexes(BATTLEFIELD_CONFIG.zones.ai.minColumn, BATTLEFIELD_CONFIG.zones.ai.maxColumn),
+};
+
+export function getAllHexes(): readonly AxialCoord[] {
+  return boardHexes;
+}
+
+export function getTeamHexes(team: Team): readonly AxialCoord[] {
+  return deploymentHexes[team];
+}
+
+export function deploymentHex(team: Team, depth: number, row: number): AxialCoord {
+  const { minColumn, maxColumn } = BATTLEFIELD_CONFIG.zones[team];
+  return offsetToAxial(team === 'player' ? maxColumn - depth : minColumn + depth, row);
+}
+
+export function deploymentDepth(team: Team, hex: AxialCoord): number {
+  const { minColumn, maxColumn } = BATTLEFIELD_CONFIG.zones[team];
+  const { col } = axialToOffset(hex.q, hex.r);
+  return team === 'player' ? maxColumn - col : col - minColumn;
 }
 
 export function hexKey(q: number, r: number): string {
@@ -161,8 +192,7 @@ function axialRound(qf: number, rf: number): AxialCoord {
 }
 
 export function defaultFacingDir(team: Team): number {
-  // Player units (rows 0-2) face upward toward AI (dir 1 NE); AI units (rows 5-7) face downward toward Player (dir 4 SW)
-  return team === 'player' ? 1 : 4;
+  return team === 'player' ? 0 : 3;
 }
 
 export function closestHexDir(from: AxialCoord, to: AxialCoord, fallbackDir: number): number {
@@ -179,9 +209,8 @@ export function closestHexDir(from: AxialCoord, to: AxialCoord, fallbackDir: num
   let bestDir = fallbackDir;
   let bestDot = -Infinity;
   for (let d = 0; d < 6; d++) {
-    const dirVec = axialToUnitXY(HEX_DIRS[d].q, HEX_DIRS[d].r);
-    const dLen = Math.hypot(dirVec.x, dirVec.y);
-    const dot = (dirVec.x / dLen) * ux + (dirVec.y / dLen) * uy;
+    const dirVec = directionVectors[d];
+    const dot = dirVec.x * ux + dirVec.y * uy;
     if (dot > bestDot) {
       bestDot = dot;
       bestDir = d;
@@ -289,22 +318,19 @@ export function getVolleyArrowHexes(
 ): AxialCoord[][] {
   const angles = getArcherVolleyAngles(origin, facingDir, target, projectileCount);
   const o = axialToUnitXY(origin.q, origin.r);
-  const allHexes = getAllHexes();
-
   const perRay = angles.map((a) => {
     const ux = Math.cos(a);
     const uy = Math.sin(a);
     const hits: AxialCoord[] = [];
-    for (const h of allHexes) {
-      if (h.q === origin.q && h.r === origin.r) continue;
-      const p = axialToUnitXY(h.q, h.r);
-      const dx = p.x - o.x;
-      const dy = p.y - o.y;
+    for (const { hex, x, y } of boardCenters) {
+      if (hex.q === origin.q && hex.r === origin.r) continue;
+      const dx = x - o.x;
+      const dy = y - o.y;
       const proj = dx * ux + dy * uy;
       if (proj <= 0.1) continue;
       const perp = Math.abs(dx * -uy + dy * ux);
       if (perp <= ARCHER_RAY_HIT_RADIUS) {
-        hits.push(h);
+        hits.push(hex);
       }
     }
     return hits;

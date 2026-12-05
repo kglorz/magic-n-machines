@@ -9,7 +9,10 @@ import {
   TutorialOverlay,
 } from './components/Modals';
 import { OptimizationPanel } from './components/OptimizationPanel';
-import { LeftBenchPanel, RightInspectorPanel } from './components/PlanningPanel';
+import {
+  ArmyPrepActions, ArmyPrepHeading, ArmyPrepHud, LeftBenchPanel,
+  PrepBoardFoot, PrepBoardHead, RightInspectorPanel,
+} from './components/PlanningPanel';
 import { ResultPanel } from './components/ResultPanel';
 import { TitleScreen } from './components/TitleScreen';
 import { TopHud } from './components/TopHud';
@@ -34,7 +37,7 @@ import {
   validateFormation,
 } from './engine/economy';
 import { buildBattleExplanation } from './engine/explainer';
-import { isHexInTeamZone } from './engine/hex';
+import { BATTLEFIELD_CONFIG, GRID_COLS, GRID_ROWS, isHexInTeamZone } from './engine/hex';
 import {
   clearSavedCampaign,
   createInitialCampaignState,
@@ -99,6 +102,7 @@ export default function App() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [battleSpeed, setBattleSpeed] = useState<1 | 2 | 4>(() => settings.animationSpeed);
   const [isReplayMode, setIsReplayMode] = useState(false);
+  const campaignBeforeReplay = useRef<CampaignState | null>(null);
 
   // Modals & Tutorial
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -134,11 +138,11 @@ export default function App() {
 
   // Autosave campaign when in GAME or EPOCH_SUMMARY
   useEffect(() => {
-    if (campaign.screen !== 'TITLE') {
+    if (campaign.screen !== 'TITLE' && !isReplayMode) {
       saveCampaignState(campaign);
       setSavedSnapshot(campaign);
     }
-  }, [campaign]);
+  }, [campaign, isReplayMode]);
 
   const aiEvolutionSummary = useMemo(() => {
     if (campaign.lastKnownAiFormation.length === 0) return null;
@@ -208,6 +212,7 @@ export default function App() {
   const warningUnitIds = useMemo(() => {
     const ids = new Set<string>();
     for (const iss of validationIssues) {
+      if (iss.code === 'OVER_SPACE' || iss.code === 'OVER_VALOR') continue;
       for (const id of iss.unitIds) ids.add(id);
     }
     return ids;
@@ -460,6 +465,8 @@ export default function App() {
         playerSurvivors: res.playerSurvivors,
         aiSurvivors: res.aiSurvivors,
         rulesVersion: COMBAT_RULES_VERSION,
+        battlefieldVersion: BATTLEFIELD_CONFIG.version,
+        formationBattlefieldVersion: BATTLEFIELD_CONFIG.version,
       };
 
       setCampaign((prev) => {
@@ -600,9 +607,8 @@ export default function App() {
           previousAiWeights: campaign.lastBestAiWeights,
           previousPlayerWeights: campaign.lastBestPlayerWeights,
           previousAiFormation: campaign.lastKnownAiFormation,
-          previousPlayerFormation:
-            campaign.currentEpochLogs[campaign.currentEpochLogs.length - 1]?.playerFormation ??
-            campaign.trainingHistory[campaign.trainingHistory.length - 1]?.playerFormation,
+          previousPlayerFormation: [...campaign.trainingHistory, ...campaign.currentEpochLogs]
+            .reverse().find((log) => log.formationBattlefieldVersion === BATTLEFIELD_CONFIG.version)?.playerFormation,
           epoch: campaign.epoch,
           year: campaign.year,
           autoTunePlayer: settings.autoTunePlayer,
@@ -757,7 +763,7 @@ export default function App() {
   );
 
   const handleWatchAgain = useCallback(() => {
-    if (!campaign.lastBattleResult) return;
+    if (campaign.lastBattleResult?.battlefieldVersion !== BATTLEFIELD_CONFIG.version) return;
     let sim = activeBattle;
     if (!sim || !sim.snapshots || sim.seed !== campaign.lastBattleResult.seed) {
       sim = runBattleSimulation({
@@ -779,6 +785,9 @@ export default function App() {
   }, [campaign, activeBattle]);
 
   const handleReplayYearLog = useCallback((log: YearLog) => {
+    if (log.battlefieldVersion !== BATTLEFIELD_CONFIG.version ||
+        log.formationBattlefieldVersion !== BATTLEFIELD_CONFIG.version ||
+        log.rulesVersion !== COMBAT_RULES_VERSION) return;
     const sim = runBattleSimulation({
       playerFormation: log.playerFormation,
       aiFormation: log.aiFormation,
@@ -793,15 +802,19 @@ export default function App() {
     setTickIndex(0);
     setIsPlaying(true);
     setIsReplayMode(true);
+    campaignBeforeReplay.current = campaign;
     setCampaign((prev) => ({
       ...prev,
       screen: 'GAME',
       phase: 'BATTLE',
       year: log.year,
+      battleSeed: log.seed,
       playerFormation: cloneFormation(log.playerFormation),
       aiFormation: cloneFormation(log.aiFormation),
+      playerWeights: log.playerWeights,
+      aiWeights: log.aiWeights,
     }));
-  }, []);
+  }, [campaign]);
 
   const isEpochFinished = campaign.playerWins >= 3 || campaign.aiWins >= 3 || campaign.year >= 5;
 
@@ -994,30 +1007,43 @@ export default function App() {
     }
   }, [campaign.tutorialCompleted]);
 
-  const handleContinue = useCallback(() => {
-    if (!savedSnapshot) return;
-    // If saved mid-optimization, safely drop back to PLAN
+  const restoreCampaign = useCallback((saved: CampaignState) => {
     const safePhase =
-      savedSnapshot.phase === 'AI_PREPARING' || savedSnapshot.phase === 'PSO_TUNING'
+      saved.phase === 'AI_PREPARING' || saved.phase === 'PSO_TUNING'
         ? 'PLAN'
-        : savedSnapshot.phase;
-    setCampaign({ ...savedSnapshot, screen: 'GAME', phase: safePhase });
-    if (safePhase === 'BATTLE' && savedSnapshot.lastBattleResult) {
+        : saved.phase;
+    setCampaign({ ...saved, screen: saved.screen === 'EPOCH_SUMMARY' ? 'EPOCH_SUMMARY' : 'GAME', phase: safePhase });
+    campaignBeforeReplay.current = null;
+    setUndoStack([]);
+    setRedoStack([]);
+    setSelectedUnitId(null);
+    setArmedBenchClass(null);
+    setHoverInfo(null);
+    setIsReplayMode(false);
+    setTickIndex(0);
+    setIsPlaying(false);
+    if (safePhase === 'BATTLE') {
       const sim = runBattleSimulation({
-        playerFormation: savedSnapshot.playerFormation,
-        aiFormation: savedSnapshot.aiFormation,
-        playerWeights: savedSnapshot.playerWeights,
-        aiWeights: savedSnapshot.aiWeights,
-        seed: savedSnapshot.battleSeed,
-        isOverclock: savedSnapshot.year === 5,
+        playerFormation: saved.playerFormation,
+        aiFormation: saved.aiFormation,
+        playerWeights: saved.playerWeights,
+        aiWeights: saved.aiWeights,
+        seed: saved.battleSeed,
+        isOverclock: saved.year === 5,
         recordSnapshots: true,
         recordLogs: true,
       });
       setActiveBattle(sim);
-      setTickIndex(0);
-      setIsPlaying(false);
+    } else {
+      setActiveBattle(null);
     }
-  }, [savedSnapshot]);
+  }, []);
+
+  const handleContinue = useCallback(() => {
+    if (!savedSnapshot) return;
+    restoreCampaign(savedSnapshot);
+    if (savedSnapshot.incompatibleDeployments) showToast('An incompatible deployment was preserved in the save archive.');
+  }, [savedSnapshot, restoreCampaign, showToast]);
 
   // Global keyboard shortcuts
   useEffect(() => {
@@ -1118,12 +1144,14 @@ export default function App() {
       showToast('Invalid save file.');
       return;
     }
-    setCampaign({ ...parsed.campaign, screen: 'GAME' });
+    restoreCampaign(parsed.campaign);
     if (parsed.settings) updateSettings(parsed.settings);
     saveCampaignState(parsed.campaign);
     setSavedSnapshot(parsed.campaign);
     setSettingsOpen(false);
-    showToast(`Imported save (Epoch ${parsed.campaign.epoch}, Year ${parsed.campaign.year}).`);
+    showToast(parsed.campaign.incompatibleDeployments
+      ? 'Save imported. An incompatible deployment was preserved in the save archive.'
+      : `Imported save (Epoch ${parsed.campaign.epoch}, Year ${parsed.campaign.year}).`);
   };
 
   const handleResetSave = () => {
@@ -1132,6 +1160,15 @@ export default function App() {
     setSettingsOpen(false);
     setCampaign({ ...createInitialCampaignState(false), screen: 'TITLE' });
     showToast('Save data cleared.');
+  };
+
+  const isPlanning = campaign.phase === 'PLAN';
+  const navigationActions = {
+    onGoTitle: () => setCampaign((previous) => ({ ...previous, screen: 'TITLE' })),
+    onOpenSettings: () => setSettingsOpen(true),
+    onOpenBalance: () => setBalanceOpen(true),
+    onOpenHelp: () => setHelpOpen(true),
+    onReplayTutorial: () => setTutorialStep(0),
   };
 
   return (
@@ -1163,89 +1200,86 @@ export default function App() {
       )}
 
       {campaign.screen === 'GAME' && (
-        <div className="h-screen flex flex-col war-room-bg text-[var(--text-primary)] overflow-hidden">
-          <TopHud
-            campaign={campaign}
-            effectiveDifficulty={effectiveDifficulty}
-            onGoTitle={() => setCampaign((p) => ({ ...p, screen: 'TITLE' }))}
-            onOpenSettings={() => setSettingsOpen(true)}
-            onOpenBalance={() => setBalanceOpen(true)}
-            onOpenHelp={() => setHelpOpen(true)}
-            onReplayTutorial={() => setTutorialStep(0)}
-          />
+        <div className={`h-screen flex flex-col text-[var(--text-primary)] overflow-hidden ${isPlanning ? 'army-prep' : 'war-room-bg'}`}>
+          {isPlanning ? (
+            <ArmyPrepHud epoch={campaign.epoch} year={campaign.year} {...navigationActions} />
+          ) : (
+            <TopHud campaign={campaign} effectiveDifficulty={effectiveDifficulty} {...navigationActions} />
+          )}
 
-          <main className={`game-main flex-1 min-h-0 p-3 gap-3 ${campaign.phase === 'PLAN' ? 'game-main-plan' : 'game-main-battle'}`}>
-            {campaign.phase === 'PLAN' && (
+          <main className={`game-main flex-1 min-h-0 ${isPlanning ? 'prep-workspace' : 'game-main-battle p-3 gap-3'}`}>
+            {isPlanning && <ArmyPrepHeading usedSpace={usedSpace} spaceCap={spaceCap} availableValor={availableValor} />}
+
+            {/* Central Hex Battlefield Canvas */}
+            <section className={`game-board min-w-0 relative overflow-hidden ${isPlanning ? 'prep-board prep-panel' : 'min-h-[320px] war-panel'}`}>
+              {isPlanning ? (
+                <PrepBoardHead
+                  hexCount={GRID_ROWS * GRID_COLS}
+                  lastAiCount={campaign.lastKnownAiFormation.length}
+                  showLastAiOverlay={showLastAiOverlay}
+                  aiEvolutionSummary={aiEvolutionSummary}
+                  onToggleLastAiOverlay={() => setShowLastAiOverlay((visible) => !visible)}
+                />
+              ) : (
+                <div className="board-topbar absolute z-10 inset-x-0 top-0 flex items-center justify-between px-3 py-1.5 pointer-events-none">
+                  <span>{campaign.phase === 'BATTLE' ? 'LIVE BATTLE' : campaign.phase === 'RESULT' ? 'YEAR COMPLETE' : 'H.I.M. ANALYSIS'} <span className="text-[var(--text-muted)]">·</span> THE ASHEN CLEARING</span>
+                  <span>FIELD 0{campaign.year} <span className="text-[var(--text-muted)]">·</span> EPOCH {String(campaign.epoch).padStart(2, '0')}</span>
+                </div>
+              )}
+              <div className={isPlanning ? 'prep-board-surface' : 'h-full'}>
+                <HexBoardCanvas
+                  phase={campaign.phase}
+                  playerFormation={campaign.playerFormation}
+                  aiFormation={campaign.aiFormation}
+                  lastKnownAiFormation={campaign.lastKnownAiFormation}
+                  showLastAiOverlay={showLastAiOverlay}
+                  battleSnapshot={currentBattleSnapshot}
+                  selectedUnitId={selectedUnitId}
+                  armedBenchClass={armedBenchClass}
+                  warningUnitIds={warningUnitIds}
+                  settings={settings}
+                  playerWeights={campaign.playerWeights}
+                  aiWeights={campaign.aiWeights}
+                  onPlaceNewUnit={handlePlaceNewUnit}
+                  onMoveUnit={handleMoveUnit}
+                  onSelectUnit={setSelectedUnitId}
+                  onRecallUnit={handleRecallUnit}
+                  onHoverUnit={setHoverInfo}
+                  onDragUnitStateChange={setBoardDragState}
+                />
+              </div>
+              {isPlanning ? (
+                <PrepBoardFoot settings={settings} onToggleSetting={(key) => updateSettings({ [key]: !settings[key] })} />
+              ) : (
+                <div className="board-bottombar absolute z-10 inset-x-0 bottom-0 flex items-center justify-between px-3 py-1.5 pointer-events-none">
+                  <span><i className="board-status-dot" /> YOUR DEPLOYMENT ZONE</span>
+                  <span>{campaign.playerFormation.length} UNITS DEPLOYED <span className="text-[var(--text-muted)]">·</span> {spaceLeft} SPACE LEFT</span>
+                </div>
+              )}
+            </section>
+
+            {isPlanning && (
               <LeftBenchPanel
                 spaceLeft={spaceLeft}
                 armedBenchClass={armedBenchClass}
-                canUndo={undoStack.length > 0}
-                canRedo={redoStack.length > 0}
-                hasLastYearFormation={campaign.lastYearPlayerFormation.length > 0}
-                hasLastKnownAi={campaign.lastKnownAiFormation.length > 0}
-                showLastAiOverlay={showLastAiOverlay}
-                aiEvolutionSummary={aiEvolutionSummary}
-                settings={settings}
-                layout="dock"
                 collapsed={leftBenchCollapsed}
                 isDraggingBoardUnit={Boolean(boardDragState)}
                 boardDragOverBench={Boolean(boardDragState?.overBench)}
-                onToggleCollapse={() => setLeftBenchCollapsed((v) => !v)}
+                onToggleCollapse={() => setLeftBenchCollapsed((collapsed) => !collapsed)}
                 onArmBenchClass={setArmedBenchClass}
-                onUndo={handleUndo}
-                onRedo={handleRedo}
-                onCopyLastYear={handleCopyLastYear}
-                onAutoFill={handleAutoFill}
-                onClearBoard={handleClearBoard}
-                onToggleLastAiOverlay={() => setShowLastAiOverlay((v) => !v)}
                 onHoverBench={setHoverInfo}
-                onToggleBoardSetting={(key) => updateSettings({ [key]: !settings[key] })}
               />
             )}
 
-            {/* Central Hex Battlefield Canvas */}
-            <section className="game-board min-w-0 min-h-[320px] war-panel relative overflow-hidden">
-              <div className="board-topbar absolute z-10 inset-x-0 top-0 flex items-center justify-between px-3 py-1.5 pointer-events-none">
-                <span>{campaign.phase === 'PLAN' ? 'DEPLOYMENT' : campaign.phase === 'BATTLE' ? 'LIVE BATTLE' : campaign.phase === 'RESULT' ? 'YEAR COMPLETE' : 'H.I.M. ANALYSIS'} <span className="text-[var(--text-muted)]">·</span> THE ASHEN CLEARING</span>
-                <span>FIELD 0{campaign.year} <span className="text-[var(--text-muted)]">·</span> EPOCH {String(campaign.epoch).padStart(2, '0')}</span>
-              </div>
-              <HexBoardCanvas
-                phase={campaign.phase}
-                playerFormation={campaign.playerFormation}
-                aiFormation={campaign.aiFormation}
-                lastKnownAiFormation={campaign.lastKnownAiFormation}
-                showLastAiOverlay={showLastAiOverlay}
-                battleSnapshot={currentBattleSnapshot}
-                selectedUnitId={selectedUnitId}
-                armedBenchClass={armedBenchClass}
-                warningUnitIds={warningUnitIds}
-                settings={settings}
-                playerWeights={campaign.playerWeights}
-                aiWeights={campaign.aiWeights}
-                onPlaceNewUnit={handlePlaceNewUnit}
-                onMoveUnit={handleMoveUnit}
-                onSelectUnit={setSelectedUnitId}
-                onRecallUnit={handleRecallUnit}
-                onHoverUnit={setHoverInfo}
-                onDragUnitStateChange={setBoardDragState}
-              />
-              <div className="board-bottombar absolute z-10 inset-x-0 bottom-0 flex items-center justify-between px-3 py-1.5 pointer-events-none">
-                <span><i className="board-status-dot" /> YOUR DEPLOYMENT ZONE</span>
-                <span>{campaign.playerFormation.length} UNITS DEPLOYED <span className="text-[var(--text-muted)]">·</span> {spaceLeft} SPACE LEFT</span>
-              </div>
-            </section>
-
             {/* Right Context Panel per Phase */}
-            {campaign.phase === 'PLAN' && (
+            {isPlanning && (
               <RightInspectorPanel
                 selectedUnit={selectedPlacedUnit}
                 selectedAiUnit={selectedAiUnit}
                 firstTargetInfo={planFirstTargetInfo}
                 availableValor={availableValor}
-                validationIssues={validationIssues}
                 autoTunePlayer={settings.autoTunePlayer}
                 playerWeights={campaign.playerWeights}
-                colorBlindMode={settings.colorBlindMode}
                 isYear5Overclock={campaign.year === 5}
                 collapsed={rightInspectorCollapsed}
                 onToggleCollapse={() => setRightInspectorCollapsed((v) => !v)}
@@ -1253,7 +1287,6 @@ export default function App() {
                 onRecallUnit={handleRecallUnit}
                 onToggleAutoTune={(val) => updateSettings({ autoTunePlayer: val })}
                 onChangeManualWeight={handleChangeManualWeight}
-                onReady={handleStartYearPipeline}
               />
             )}
 
@@ -1300,11 +1333,10 @@ export default function App() {
                     ? () => {
                         setIsPlaying(false);
                         setIsReplayMode(false);
-                        setCampaign((p) => ({
-                          ...p,
-                          screen: p.lastBattleResult ? 'GAME' : 'EPOCH_SUMMARY',
-                          phase: 'RESULT',
-                        }));
+                        const original = campaignBeforeReplay.current;
+                        campaignBeforeReplay.current = null;
+                        setCampaign((p) => original ?? { ...p, phase: 'RESULT' });
+                        setActiveBattle(null);
                       }
                     : undefined
                 }
@@ -1329,11 +1361,28 @@ export default function App() {
               />
             )}
           </main>
-          <footer className="game-footer flex items-center justify-between gap-4 px-4 py-1.5 text-[9px] font-mono uppercase tracking-wider">
-            <button className="btn-ghost px-1 py-0.5" onClick={() => setCampaign((p) => ({ ...p, screen: 'TITLE' }))}>Esc&nbsp;&nbsp; Main menu</button>
-            <span className="hidden sm:block">{campaign.phase === 'PLAN' ? 'Drag units from the bench into your deployment zone' : campaign.phase === 'BATTLE' ? 'Space pause · 1× / 2× / 4× playback' : 'H.I.M. is learning from every year'}</span>
-            <span className="text-[var(--text-muted)]">MAGIC&amp;MACHINES <span className="text-[var(--gold)]">·</span> DEV BUILD</span>
-          </footer>
+          {isPlanning ? (
+            <ArmyPrepActions
+              canUndo={undoStack.length > 0}
+              canRedo={redoStack.length > 0}
+              hasLastYearFormation={campaign.lastYearPlayerFormation.length > 0}
+              hasUnits={campaign.playerFormation.length > 0}
+              spaceLeft={spaceLeft}
+              validationIssues={validationIssues}
+              onUndo={handleUndo}
+              onRedo={handleRedo}
+              onCopyLastYear={handleCopyLastYear}
+              onAutoFill={handleAutoFill}
+              onClearBoard={handleClearBoard}
+              onReady={handleStartYearPipeline}
+            />
+          ) : (
+            <footer className="game-footer flex items-center justify-between gap-4 px-4 py-1.5 text-[9px] font-mono uppercase tracking-wider">
+              <button className="btn-ghost px-1 py-0.5" onClick={navigationActions.onGoTitle}>Esc&nbsp;&nbsp; Main menu</button>
+              <span className="hidden sm:block">{campaign.phase === 'BATTLE' ? 'Space pause · 1× / 2× / 4× playback' : 'H.I.M. is learning from every year'}</span>
+              <span className="text-[var(--text-muted)]">MAGIC&amp;MACHINES <span className="text-[var(--gold)]">·</span> DEV BUILD</span>
+            </footer>
+          )}
         </div>
       )}
 

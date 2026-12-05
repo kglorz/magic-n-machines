@@ -7,8 +7,6 @@ import {
 } from '../engine/economy';
 import {
   DIR_ANGLES_RAD,
-  GRID_COLS,
-  GRID_ROWS,
   HEX_DIRS,
   axialToPixel,
   defaultFacingDir,
@@ -19,7 +17,6 @@ import {
   hexDistance,
   hexKey,
   isHexInTeamZone,
-  offsetToAxial,
   pixelToAxial,
 } from '../engine/hex';
 import {
@@ -35,6 +32,9 @@ import {
   VisualEffect,
 } from '../engine/types';
 import { predictFirstTarget } from './targetingPreview';
+import { computeBoardLayout } from './battlefieldLayout';
+import { drawPrepPortrait } from './prepPortraits';
+import { drawUnitSprite, loadUnitSprites, type SpriteAnimation } from './unitSprites';
 import { UnitShapeIcon } from './UnitShapeIcon';
 
 export interface HoverUnitInfo {
@@ -96,6 +96,7 @@ interface UnitVisualTween {
   lastAttackCount: number;
   lastEnergy: number;
   lastAlive: boolean;
+  attackStartMs?: number;
   lungeToQ?: number;
   lungeToR?: number;
   lungeStartMs?: number;
@@ -120,6 +121,7 @@ interface TransientDeathRing {
 }
 
 interface TransientSuperBurst {
+  unitId: string;
   q: number;
   r: number;
   startMs: number;
@@ -140,26 +142,6 @@ function hashEffectOffset(id: string): { dx: number; dy: number } {
   const dx = (slot - 2) * 6.5; // -13, -6.5, 0, +6.5, +13
   const dy = ((slot % 3) - 1) * 3;
   return { dx, dy };
-}
-
-function computeLayout(width: number, height: number): BoardLayout {
-  const padX = 28;
-  const padY = 24;
-  const availW = Math.max(200, width - padX * 2);
-  const availH = Math.max(200, height - padY * 2);
-
-  const spanW = (GRID_COLS + 0.5) * Math.sqrt(3);
-  const spanH = 1.5 * (GRID_ROWS - 1) + 2;
-
-  const radius = Math.floor(Math.min(availW / spanW, availH / spanH));
-  const hexW = Math.sqrt(3) * radius;
-  const totalPxW = (GRID_COLS - 0.5) * hexW + hexW;
-  const totalPxH = spanH * radius;
-
-  const originX = (width - totalPxW) / 2 + hexW / 2;
-  const originY = (height + totalPxH) / 2 - radius;
-
-  return { width, height, radius, originX, originY };
 }
 
 function drawHexPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
@@ -223,6 +205,9 @@ function drawUnitShape(
     stealthed?: boolean;
     isBattle?: boolean;
     superPulse?: number;
+    spriteAnimation?: SpriteAnimation;
+    spriteFrame?: number;
+    prepPortrait?: boolean;
   }
 ) {
   const def = CLASS_DEFS[classId];
@@ -277,8 +262,9 @@ function drawUnitShape(
     ctx.globalAlpha = 1;
     ctx.beginPath();
     ctx.arc(cx, cy, baseRadius + 8, 0, Math.PI * 2);
-    ctx.strokeStyle =
-      team === 'ai'
+    ctx.strokeStyle = opts.prepPortrait && !opts.colorBlind
+      ? '#d2aa7f'
+      : team === 'ai'
         ? opts.colorBlind
           ? '#E69F00'
           : '#FB923C'
@@ -353,56 +339,65 @@ function drawUnitShape(
     ctx.restore();
   }
 
-  // Geometric Class Shape
-  ctx.beginPath();
-  if (def.shape === 'square') {
-    const s = baseRadius * 0.86;
-    ctx.roundRect(cx - s, cy - s, s * 2, s * 2, 4);
-  } else if (def.shape === 'pentagon') {
-    for (let i = 0; i < 5; i++) {
-      const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
-      const px = cx + baseRadius * Math.cos(a);
-      const py = cy + baseRadius * Math.sin(a);
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-  } else if (def.shape === 'triangle') {
-    const rot = frontCenterAngle;
-    for (let i = 0; i < 3; i++) {
-      const a = rot + (i * 2 * Math.PI) / 3;
-      const px = cx + baseRadius * 1.08 * Math.cos(a);
-      const py = cy + baseRadius * 1.08 * Math.sin(a);
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-  } else if (def.shape === 'circle') {
-    ctx.arc(cx, cy, baseRadius * 0.9, 0, Math.PI * 2);
-  } else {
-    for (let i = 0; i < 6; i++) {
-      const a = -Math.PI / 2 + (i * 2 * Math.PI) / 6;
-      const px = cx + baseRadius * Math.cos(a);
-      const py = cy + baseRadius * Math.sin(a);
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
+  const hasSprite = opts.prepPortrait || drawUnitSprite(ctx, team, classId, opts.spriteAnimation ?? 'idle',
+    facingDir, opts.spriteFrame ?? 0, cx, cy, baseRadius);
+  if (opts.prepPortrait) {
+    const size = Math.max(12, Math.round(baseRadius / 5.5) * 12);
+    drawPrepPortrait(ctx, classId, team, cx - size / 2, cy - size / 2, size);
   }
 
-  ctx.fillStyle = opts.hitFlash ? '#FFFFFF' : opts.frozen ? '#0284C7' : colors.fill;
-  ctx.fill();
+  // Geometric placeholder
+  if (!hasSprite) {
+    ctx.beginPath();
+    if (def.shape === 'square') {
+      const s = baseRadius * 0.86;
+      ctx.roundRect(cx - s, cy - s, s * 2, s * 2, 4);
+    } else if (def.shape === 'pentagon') {
+      for (let i = 0; i < 5; i++) {
+        const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+        const px = cx + baseRadius * Math.cos(a);
+        const py = cy + baseRadius * Math.sin(a);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    } else if (def.shape === 'triangle') {
+      const rot = frontCenterAngle;
+      for (let i = 0; i < 3; i++) {
+        const a = rot + (i * 2 * Math.PI) / 3;
+        const px = cx + baseRadius * 1.08 * Math.cos(a);
+        const py = cy + baseRadius * 1.08 * Math.sin(a);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    } else if (def.shape === 'circle') {
+      ctx.arc(cx, cy, baseRadius * 0.9, 0, Math.PI * 2);
+    } else {
+      for (let i = 0; i < 6; i++) {
+        const a = -Math.PI / 2 + (i * 2 * Math.PI) / 6;
+        const px = cx + baseRadius * Math.cos(a);
+        const py = cy + baseRadius * Math.sin(a);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
 
-  ctx.lineWidth = team === 'ai' ? 2.2 : 2;
-  ctx.strokeStyle = opts.frozen ? '#BAE6FD' : colors.stroke;
-  if (team === 'ai') {
-    ctx.setLineDash([5, 3]);
+    ctx.fillStyle = opts.hitFlash ? '#FFFFFF' : opts.frozen ? '#0284C7' : colors.fill;
+    ctx.fill();
+
+    ctx.lineWidth = team === 'ai' ? 2.2 : 2;
+    ctx.strokeStyle = opts.frozen ? '#BAE6FD' : colors.stroke;
+    if (team === 'ai') {
+      ctx.setLineDash([5, 3]);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
-  ctx.stroke();
-  ctx.setLineDash([]);
 
   // Facing direction notch/arrow centered across the 4 front hexes
-  if (alive && !opts.ghostOverlay && !opts.placementGhost) {
+  if (alive && !opts.ghostOverlay && !opts.placementGhost && !opts.prepPortrait) {
     const fAngle = frontCenterAngle;
     const tipDist = baseRadius + 4.5;
     const tx = cx + tipDist * Math.cos(fAngle);
@@ -434,15 +429,16 @@ function drawUnitShape(
     }
   }
 
-  // Class initial letter
-  ctx.fillStyle = opts.hitFlash ? '#0B0F17' : '#FFFFFF';
-  ctx.font = `700 ${Math.max(11, Math.round(hexR * 0.3))}px Rajdhani, sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(def.initial, cx, cy - (opts.ghostOverlay || opts.placementGhost || tier < 2 ? 0 : 2));
+  if (!hasSprite) {
+    ctx.fillStyle = opts.hitFlash ? '#0B0F17' : '#FFFFFF';
+    ctx.font = `700 ${Math.max(11, Math.round(hexR * 0.3))}px Rajdhani, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(def.initial, cx, cy - (opts.ghostOverlay || opts.placementGhost || tier < 2 ? 0 : 2));
+  }
 
   // HP Bar above unit and Segmented Energy Pip bar below unit
-  if (alive && !opts.ghostOverlay && !opts.placementGhost && opts.maxHp && opts.hp !== undefined) {
+  if (alive && !opts.ghostOverlay && !opts.placementGhost && !opts.prepPortrait && opts.maxHp && opts.hp !== undefined) {
     const barW = Math.max(32, hexR * 0.94);
     const hpH = 5;
     const bx = cx - barW / 2;
@@ -1087,6 +1083,14 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
   const renderFrameRef = useRef<(now: number) => boolean>(() => false);
 
   useEffect(() => {
+    let mounted = true;
+    void loadUnitSprites().then(() => {
+      if (mounted) renderFrameRef.current(performance.now());
+    });
+    return () => { mounted = false; };
+  }, []);
+
+  useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const ro = new ResizeObserver((entries) => {
@@ -1102,7 +1106,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
     return () => ro.disconnect();
   }, []);
 
-  const layout = computeLayout(size.width, size.height);
+  const layout = computeBoardLayout(size.width, size.height);
 
   // Sync visual tweens whenever a new battle snapshot arrives
   useEffect(() => {
@@ -1214,6 +1218,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
       }
 
       // Melee strike slash + lunge when a range-1 unit lands a basic attack
+      if (!reduced && u.alive && u.attackCount > prev.lastAttackCount) prev.attackStartMs = now;
       if (!reduced && u.alive && u.range === 1 && u.attackCount > prev.lastAttackCount && u.targetId) {
         const tgt = battleSnapshot.units.find((e) => e.id === u.targetId);
         if (tgt) {
@@ -1235,6 +1240,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
       // Super cast halo burst when energy drains to 0 from full
       if (!reduced && u.alive && prev.lastEnergy >= u.maxEnergy && u.energy === 0) {
         anim.superBursts.push({
+          unitId: u.id,
           q: u.q,
           r: u.r,
           startMs: now,
@@ -1362,14 +1368,15 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
 
     for (const h of allHexes) {
       const basePos = axialToPixel(h.q, h.r, layout.radius, layout.originX, layout.originY);
-      const zone = getZoneForHex(h.q, h.r);
+      const zone = phase === 'PLAN' ? getZoneForHex(h.q, h.r) : null;
       const isHovered = hoveredHex && hoveredHex.q === h.q && hoveredHex.r === h.r;
       const x = basePos.x;
       const y = isHovered && phase === 'PLAN' ? basePos.y - 1.5 : basePos.y;
       const isDropHighlight = isPlacing && zone === 'player';
       const isBlockedHover = isPlacing && !isDropHighlight && isHovered;
 
-      drawHexPath(ctx, x, y, layout.radius - 2);
+      const tileRadius = layout.radius - (phase === 'PLAN' ? 0.8 : 2);
+      drawHexPath(ctx, x, y, tileRadius);
 
       let fill =
         zone === 'ai'
@@ -1377,6 +1384,11 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
           : zone === 'player'
             ? 'rgba(102, 150, 125, 0.13)'
             : 'rgba(148, 127, 173, 0.07)';
+      if (phase === 'PLAN') {
+        fill = zone === 'player'
+          ? 'rgba(54, 89, 92, 0.50)'
+          : zone === 'ai' ? 'rgba(68, 43, 75, 0.47)' : 'rgba(36, 30, 52, 0.72)';
+      }
       if (settings.colorBlindMode) {
         fill =
           zone === 'ai'
@@ -1389,12 +1401,14 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
       ctx.fill();
 
       // Subtle inner top bevel for hologram depth
-      drawHexPath(ctx, x, y, layout.radius - 4.5);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
+      if (phase !== 'PLAN') {
+        drawHexPath(ctx, x, y, layout.radius - 4.5);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
 
-      drawHexPath(ctx, x, y, layout.radius - 2);
+      drawHexPath(ctx, x, y, tileRadius);
 
       // Range overlay
       if (inspectUnit && settings.showRangeOverlay) {
@@ -1466,45 +1480,6 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
         ctx.fillText(`${h.q},${h.r}`, x, y + layout.radius * 0.78);
       }
     }
-
-    // 2. Crisp War-Room Zone Headers
-    const neutralTop = axialToPixel(0, 3, layout.radius, layout.originX, layout.originY).y;
-    const neutralBot = axialToPixel(0, 4, layout.radius, layout.originX, layout.originY).y;
-    const neutralMidY = (neutralTop + neutralBot) / 2;
-
-    ctx.save();
-    ctx.font = '700 11px Rajdhani, sans-serif';
-    ctx.fillStyle = settings.colorBlindMode
-      ? 'rgba(230, 159, 0, 0.78)'
-      : 'rgba(201, 156, 218, 0.82)';
-    ctx.textAlign = 'left';
-    const showingPrevAi = phase === 'PLAN' && showLastAiOverlay && lastKnownAiFormation.length > 0;
-    ctx.fillText(
-      showingPrevAi ? `AI ZONE · PREVIOUS ARMY (${lastKnownAiFormation.length})` : 'AI ZONE',
-      14,
-      18
-    );
-
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.68)';
-    const leftMargin = layout.originX - (Math.sqrt(3) * layout.radius) / 2;
-    if (leftMargin >= 115) {
-      ctx.textBaseline = 'middle';
-      ctx.fillText('NEUTRAL ZONE', 14, neutralMidY);
-    } else {
-      ctx.save();
-      ctx.translate(15, neutralMidY);
-      ctx.rotate(-Math.PI / 2);
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('NEUTRAL', 0, 0);
-      ctx.restore();
-    }
-
-    ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = settings.colorBlindMode
-      ? 'rgba(86, 180, 233, 0.78)'
-      : 'rgba(169, 215, 226, 0.82)';
-    ctx.fillText('PLAYER ZONE', 14, size.height - 12);
 
     if (isBattleView && battleSnapshot?.isSuddenDeath) {
       const sdLabel = 'TIME UP · SUDDEN DEATH HP DRAIN';
@@ -1625,6 +1600,25 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
         const ambushReady = u.classId === 'assassin' && u.vanishBonusReady;
         const stealthed = u.classId === 'assassin' && u.vanishTicks > 0;
         const frenzied = u.classId === 'barbarian' && u.frenzyTicks > 0;
+        const tween = anim.tweens.get(u.id);
+        const burst = anim.superBursts.find((entry) => entry.unitId === u.id && now - entry.startMs < entry.durationMs);
+        const attackElapsed = now - (tween?.attackStartMs ?? -Infinity);
+        const hopElapsed = now - (tween?.moveStartMs ?? -Infinity);
+        let spriteAnimation: SpriteAnimation = 'idle';
+        let spriteFrame = Math.floor(battleSnapshot.tick / 2) % 8;
+        if (burst) {
+          spriteAnimation = 'super';
+          spriteFrame = 8 * (now - burst.startMs) / burst.durationMs;
+        } else if (attackElapsed < 150) {
+          spriteAnimation = 'attack';
+          spriteFrame = 8 * attackElapsed / 150;
+        } else if (tween && hopElapsed < tween.moveDurationMs) {
+          spriteAnimation = 'hop';
+          spriteFrame = 8 * hopElapsed / tween.moveDurationMs;
+        } else if (u.hitFlashTicks > 0) {
+          spriteAnimation = 'hit';
+          spriteFrame = (3 - u.hitFlashTicks) * 2;
+        }
 
         drawUnitShape(ctx, vis.x, vis.y, layout.radius, u.classId, u.team, u.tier, u.facingDir, {
           colorBlind: settings.colorBlindMode,
@@ -1648,6 +1642,8 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
           stealthed,
           isBattle: true,
           superPulse,
+          spriteAnimation,
+          spriteFrame,
         });
       }
 
@@ -1732,6 +1728,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
           drawUnitShape(ctx, pos.x, pos.y, layout.radius, u.classId, 'ai', u.tier, defaultFacingDir('ai'), {
             colorBlind: settings.colorBlindMode,
             ghostOverlay: true,
+            prepPortrait: true,
             selected: u.id === selectedUnitId,
             hp: maxHp,
             maxHp,
@@ -1766,6 +1763,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
           colorBlind: settings.colorBlindMode,
           selected: u.id === selectedUnitId,
           warning: warningUnitIds.has(u.id),
+          prepPortrait: phase === 'PLAN',
           hp: maxHp,
           maxHp,
           energy: 0,
@@ -1838,13 +1836,13 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
             {
               colorBlind: settings.colorBlindMode,
               placementGhost: true,
+              prepPortrait: true,
             }
           );
         }
       }
     }
 
-    void offsetToAxial;
     return needsMoreFrames;
   };
 
@@ -2168,6 +2166,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     setDragBenchActive(false);
     setHoveredHex(null);
     if (phase !== 'PLAN') return;

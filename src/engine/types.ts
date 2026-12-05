@@ -157,6 +157,7 @@ export interface BattleSnapshot {
 }
 
 export interface BattleResult {
+  battlefieldVersion?: number;
   winner: Team;
   ticks: number;
   durationMs: number;
@@ -202,6 +203,12 @@ export interface YearLog {
   playerSurvivors: number;
   aiSurvivors: number;
   rulesVersion?: number;
+  battlefieldVersion?: number;
+  formationBattlefieldVersion?: number;
+  originalDeployment?: {
+    playerFormation: PlacedUnit[];
+    aiFormation: PlacedUnit[];
+  };
 }
 
 export interface GAProgress {
@@ -304,6 +311,11 @@ export interface GameSettings {
 }
 
 export interface CampaignState {
+  battlefieldVersion: number;
+  incompatibleDeployments?: {
+    battlefieldVersion: number;
+    formations: Partial<Record<'playerFormation' | 'aiFormation' | 'lastYearPlayerFormation' | 'lastKnownAiFormation', PlacedUnit[]>>;
+  };
   screen: AppScreen;
   epoch: number;
   year: number;

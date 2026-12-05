@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowRight, Eye, RotateCcw, Trophy } from 'lucide-react';
-import { CLASS_DEFS } from '../engine/classes';
+import { CLASS_DEFS, COMBAT_RULES_VERSION } from '../engine/classes';
+import { BATTLEFIELD_CONFIG } from '../engine/hex';
 import { YearLog } from '../engine/types';
 
 interface EpochSummaryScreenProps {
@@ -70,7 +71,13 @@ export const EpochSummaryScreen: React.FC<EpochSummaryScreenProps> = ({
                         <span className="font-mono text-[10px] text-[var(--ai-bright)] truncate">{log.aiFormation.map((u) => CLASS_DEFS[u.classId].aiName[0]).join(' · ')}</span>
                       </div>
                       <div className="text-[9px] font-mono text-[var(--text-muted)] mt-2">{(log.durationMs / 1000).toFixed(1)}s · {log.playerFormation.length} vs {log.aiFormation.length} units</div>
-                      <button className="epoch-replay mt-3" onClick={() => onReplayYearLog(log)}><Eye className="w-3 h-3" /> Replay year</button>
+                      {log.battlefieldVersion === BATTLEFIELD_CONFIG.version &&
+                        log.formationBattlefieldVersion === BATTLEFIELD_CONFIG.version &&
+                        log.rulesVersion === COMBAT_RULES_VERSION ? (
+                          <button className="epoch-replay mt-3" onClick={() => onReplayYearLog(log)}><Eye className="w-3 h-3" /> Replay year</button>
+                        ) : (
+                          <div className="mt-3 text-[10px] text-[var(--text-muted)]">Archived battlefield result</div>
+                        )}
                     </>
                   ) : (
                     <div className="text-[10px] text-[var(--text-muted)] mt-2">Awaiting year {year}</div>

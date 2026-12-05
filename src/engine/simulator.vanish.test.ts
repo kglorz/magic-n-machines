@@ -3,13 +3,13 @@ import test from 'node:test';
 import { predictFirstTarget } from '../components/targetingPreview';
 import { getDefaultPSOProfile } from './classes';
 import { runGeneticAlgorithm } from './ga';
-import { hexDistance } from './hex';
+import { hexDistance, offsetToAxial } from './hex';
 import { runDualPSO } from './pso';
 import { runBattleSimulation } from './simulator';
 import type { BattleResult, PlacedUnit, Tier } from './types';
 
-function unit(id: string, classId: PlacedUnit['classId'], tier: Tier, q: number, r: number): PlacedUnit {
-  return { id, classId, tier, q, r };
+function unit(id: string, classId: PlacedUnit['classId'], tier: Tier, col: number, row: number): PlacedUnit {
+  return { id, classId, tier, ...offsetToAxial(col, row) };
 }
 
 function fight(params: {
@@ -43,10 +43,10 @@ function unitAtTick(result: BattleResult, id: string, tick: number) {
 for (const tier of [1, 2, 3] as const) {
   test(`T${tier} Assassin begins with the exact opening Vanish duration and zero Mana`, () => {
     const durationTicks = tier === 1 ? 20 : 40;
-    const assassin = unit('p_assassin', 'assassin', tier, 0, 2);
+    const assassin = unit('p_assassin', 'assassin', tier, 2, 3);
     const result = fight({
       player: [assassin],
-      ai: [unit('ai_knight', 'knight', 3, 0, 5)],
+      ai: [unit('ai_knight', 'knight', 3, 6, 3)],
     });
 
     const start = unitAtTick(result, assassin.id, 0);
@@ -65,8 +65,8 @@ for (const tier of [1, 2, 3] as const) {
 test('basic attacks do not cancel opening invisibility, and its T2 ambush bonus is consumed once', () => {
   const assassinId = 'p_assassin';
   const result = fight({
-    player: [unit(assassinId, 'assassin', 2, 0, 2)],
-    ai: [unit('ai_knight', 'knight', 3, 0, 5)],
+    player: [unit(assassinId, 'assassin', 2, 2, 3)],
+    ai: [unit('ai_knight', 'knight', 3, 6, 3)],
     seed: 5,
   });
   const firstAttack = result.snapshots?.find((snapshot) =>
@@ -92,68 +92,74 @@ test('basic attacks do not cancel opening invisibility, and its T2 ambush bonus 
 });
 
 test('invisible Assassins are skipped as direct targets but remain vulnerable to Mage splash', () => {
-  const assassinId = 'ai_assassin';
+  const assassinId = 'ai_0';
   const result = fight({
-    // This board layout makes the Mage splash its first selected target's
-    // back side, where the invisible Assassin starts.
-    player: [unit('p_mage', 'mage', 1, 0, 0)],
-    ai: [
-      unit('ai_knight', 'knight', 3, 0, 5),
-      unit(assassinId, 'assassin', 1, 1, 5),
+    player: [
+      unit('player_0', 'assassin', 3, 2, 4),
+      unit('player_1', 'assassin', 2, 1, 2),
+      unit('player_2', 'mage', 3, 1, 0),
+      unit('player_3', 'knight', 3, 2, 6),
     ],
-    seed: 1,
+    ai: [
+      unit('ai_0', 'assassin', 3, 6, 1),
+      unit('ai_1', 'barbarian', 3, 7, 0),
+      unit('ai_2', 'archer', 1, 6, 6),
+      unit('ai_3', 'archer', 1, 7, 5),
+    ],
+    seed: 5,
   });
 
-  const firstAction = result.snapshots?.find((snapshot) => snapshot.tick > 0);
-  assert.ok(firstAction);
-  assert.equal(firstAction.units.find((entry) => entry.id === 'p_mage')?.targetId, 'ai_knight');
-  const splashHit = result.snapshots?.find((snapshot) => {
-    const assassin = snapshot.units.find((entry) => entry.id === assassinId);
-    return Boolean(assassin && assassin.initialVanishTicks > 0 && assassin.damageTaken > 0);
-  });
-  assert.ok(splashHit, 'Mage AoE splash should damage an invisible Assassin');
+  const splash = result.logs.find((log) => log.targetId === assassinId && log.message.includes('(Splash)'));
+  assert.ok(splash?.sourceId);
+  assert.ok(unitAtTick(result, assassinId, splash.tick).initialVanishTicks > 0);
+  assert.ok(unitAtTick(result, assassinId, splash.tick).damageTaken > 0);
+  assert.notEqual(unitAtTick(result, splash.sourceId, splash.tick).targetId, assassinId);
 });
 
 test('kill-triggered Vanish activates on kills and is independently cancelled by a later basic attack', () => {
-  const assassinId = 'p_assassin';
-  let result: BattleResult | undefined;
-  for (const seed of [3, 7, 11, 17, 23, 31]) {
-    const candidate = fight({
-      player: [unit(assassinId, 'assassin', 2, 0, 2)],
-      ai: [
-        unit('ai_archer_1', 'archer', 1, 0, 5),
-        unit('ai_archer_2', 'archer', 1, 1, 5),
-        unit('ai_knight', 'knight', 3, 2, 5),
-      ],
-      seed,
-    });
-    const activated = candidate.logs.some((entry) => entry.message.includes('activates kill-triggered Vanish'));
-    const cancelled = candidate.logs.some((entry) => entry.message.includes('loses kill-triggered invisibility after basic attack'));
-    if (activated && cancelled) {
-      result = candidate;
-      break;
-    }
-  }
-  assert.ok(result, 'a deterministic seeded match should exercise kill activation and attack cancellation');
+  const assassinId = 'player_0';
+  const result = fight({
+    player: [
+      unit(assassinId, 'assassin', 3, 2, 3),
+      unit('player_1', 'assassin', 2, 0, 3),
+      unit('player_2', 'mage', 3, 2, 5),
+      unit('player_3', 'knight', 3, 1, 6),
+    ],
+    ai: [
+      unit('ai_0', 'assassin', 3, 6, 3),
+      unit('ai_1', 'barbarian', 3, 7, 6),
+      unit('ai_2', 'archer', 1, 7, 2),
+      unit('ai_3', 'assassin', 1, 6, 6),
+    ],
+    seed: 1,
+  });
+  const cancellation = result.logs.find((log) => log.tick === 61 && log.sourceId === assassinId &&
+    log.message.includes('loses kill-triggered invisibility after basic attack'));
+  assert.ok(cancellation);
+  const before = unitAtTick(result, assassinId, cancellation.tick - 1);
+  const after = unitAtTick(result, assassinId, cancellation.tick);
+  assert.ok(before.killVanishTicks > 1);
+  assert.equal(after.killVanishTicks, 0);
+  assert.equal(after.attackCount, before.attackCount + 1);
 });
 
 test('Shadow Slash cancels kill Vanish, preserves opening Vanish, and refreshes on a kill', () => {
-  const assassinId = 'player_1_assassin';
-  const otherAssassinId = 'player_0_assassin';
+  const assassinId = 'player_0';
+  const otherAssassinId = 'player_1';
   const result = fight({
     player: [
-      unit(otherAssassinId, 'assassin', 2, 5, 2),
-      unit(assassinId, 'assassin', 3, 1, 1),
-      unit('player_2_archer', 'archer', 3, 6, 0),
-      unit('player_3_archer', 'archer', 3, 1, 0),
+      unit('player_0', 'assassin', 3, 2, 3),
+      unit('player_1', 'assassin', 2, 2, 5),
+      unit('player_2', 'archer', 3, 2, 2),
+      unit('player_3', 'barbarian', 3, 1, 5),
     ],
     ai: [
-      unit('ai_0_knight', 'knight', 3, 2, 7),
-      unit('ai_1_mage', 'mage', 3, -2, 5),
-      unit('ai_2_mage', 'mage', 3, -1, 6),
-      unit('ai_3_archer', 'archer', 1, -3, 7),
+      unit('ai_0', 'knight', 3, 6, 6),
+      unit('ai_1', 'mage', 3, 8, 2),
+      unit('ai_2', 'archer', 1, 6, 3),
+      unit('ai_3', 'archer', 1, 7, 3),
     ],
-    seed: 73,
+    seed: 14,
   });
   const cast = result.logs.find((log) => log.type === 'super' && log.sourceId === assassinId);
   assert.ok(cast);
@@ -164,7 +170,7 @@ test('Shadow Slash cancels kill Vanish, preserves opening Vanish, and refreshes 
   assert.equal(before.energy, before.maxEnergy);
   assert.equal(after.initialVanishTicks, before.initialVanishTicks - 1);
   assert.deepEqual(
-    result.logs.filter((log) => log.tick === cast.tick && log.sourceId === assassinId).map((log) => log.type),
+    result.logs.filter((log) => log.tick === cast.tick && log.sourceId === assassinId && log.type !== 'crit').map((log) => log.type),
     ['status', 'super', 'status', 'kill']
   );
   assert.ok(result.logs.some((log) => log.tick === cast.tick && log.message.includes('loses kill-triggered invisibility after Shadow Slash')));
@@ -182,27 +188,28 @@ test('Shadow Slash cancels kill Vanish, preserves opening Vanish, and refreshes 
 });
 
 test('kill Vanish expires on its own timer and leaves ambush ready', () => {
-  const assassinId = 'player_1_assassin';
+  const assassinId = 'player_0';
   const result = fight({
     player: [
-      unit('player_0_assassin', 'assassin', 2, -1, 2),
-      unit(assassinId, 'assassin', 3, 0, 2),
-      unit('player_2_archer', 'archer', 3, 4, 1),
-      unit('player_3_archer', 'archer', 3, 0, 1),
+      unit('player_0', 'assassin', 3, 2, 6),
+      unit('player_1', 'assassin', 2, 2, 4),
+      unit('player_2', 'archer', 3, 0, 5),
+      unit('player_3', 'knight', 3, 2, 0),
     ],
     ai: [
-      unit('ai_0_archer', 'archer', 1, -2, 7),
-      unit('ai_1_archer', 'archer', 1, 3, 7),
-      unit('ai_2_knight', 'knight', 3, -1, 7),
-      unit('ai_3_barbarian', 'barbarian', 3, -3, 6),
+      unit('ai_0', 'knight', 3, 6, 0),
+      unit('ai_1', 'barbarian', 3, 8, 0),
+      unit('ai_2', 'archer', 1, 6, 2),
+      unit('ai_3', 'archer', 1, 8, 6),
     ],
-    seed: 4,
+    seed: 23,
   });
   const activation = result.logs.find((log) => log.sourceId === assassinId && log.message.includes('activates kill-triggered'));
   const expiry = result.logs.find((log) => log.sourceId === assassinId && log.message.includes('kill-triggered invisibility ends'));
   assert.ok(activation && expiry);
   assert.ok(activation.tick < 40);
   assert.equal(unitAtTick(result, assassinId, 40).killVanishTicks, activation.tick);
+  assert.equal(expiry.tick - activation.tick, 40);
   const before = unitAtTick(result, assassinId, expiry.tick - 1);
   const after = unitAtTick(result, assassinId, expiry.tick);
   assert.equal(before.killVanishTicks, 1);
@@ -211,23 +218,23 @@ test('kill Vanish expires on its own timer and leaves ambush ready', () => {
 });
 
 test('enemies drop a direct target as soon as its kill Vanish activates', () => {
-  const assassinId = 'player_1_assassin';
+  const assassinId = 'player_0';
   const result = fight({
     player: [
-      unit('player_0_assassin', 'assassin', 3, 6, 0),
-      unit(assassinId, 'assassin', 2, 6, 1),
-      unit('player_2_barbarian', 'barbarian', 3, 0, 0),
-      unit('player_3_knight', 'knight', 3, 4, 0),
+      unit('player_0', 'assassin', 3, 2, 1),
+      unit('player_1', 'assassin', 2, 0, 4),
+      unit('player_2', 'archer', 3, 2, 2),
+      unit('player_3', 'barbarian', 3, 0, 3),
     ],
     ai: [
-      unit('ai_0_archer', 'archer', 1, 0, 7),
-      unit('ai_1_archer', 'archer', 1, -2, 6),
-      unit('ai_2_knight', 'knight', 3, 1, 5),
-      unit('ai_3_barbarian', 'barbarian', 3, 2, 5),
+      unit('ai_0', 'knight', 3, 6, 4),
+      unit('ai_1', 'mage', 3, 8, 1),
+      unit('ai_2', 'archer', 1, 7, 4),
+      unit('ai_3', 'archer', 1, 8, 3),
     ],
     seed: 2,
   });
-  const activation = result.logs.find((log) => log.sourceId === assassinId && log.message.includes('activates kill-triggered'));
+  const activation = result.logs.find((log) => log.tick === 52 && log.sourceId === assassinId && log.message.includes('activates kill-triggered'));
   assert.ok(activation);
   const { tick } = activation;
   const before = result.snapshots?.[tick - 1].units ?? [];
@@ -241,24 +248,24 @@ test('enemies drop a direct target as soon as its kill Vanish activates', () => 
 });
 
 test('Shadow Slash skips a lower-HP invisible target within blink range', () => {
-  const casterId = 'player_0_assassin';
-  const invisibleId = 'ai_0_assassin';
+  const casterId = 'player_0';
+  const invisibleId = 'ai_0';
   const result = fight({
     player: [
-      unit(casterId, 'assassin', 3, 5, 0),
-      unit('player_1_assassin', 'assassin', 2, 2, 1),
-      unit('player_2_barbarian', 'barbarian', 3, 5, 1),
-      unit('player_3_knight', 'knight', 3, 0, 0),
+      unit('player_0', 'assassin', 3, 2, 1),
+      unit('player_1', 'assassin', 2, 0, 0),
+      unit('player_2', 'mage', 3, 1, 6),
+      unit('player_3', 'knight', 3, 2, 5),
     ],
     ai: [
-      unit(invisibleId, 'assassin', 3, -2, 7),
-      unit('ai_1_archer', 'archer', 1, 2, 5),
-      unit('ai_2_archer', 'archer', 1, 2, 6),
-      unit('ai_3_knight', 'knight', 3, -3, 6),
+      unit('ai_0', 'assassin', 3, 6, 1),
+      unit('ai_1', 'barbarian', 3, 7, 1),
+      unit('ai_2', 'archer', 1, 8, 2),
+      unit('ai_3', 'archer', 1, 7, 2),
     ],
-    seed: 6,
+    seed: 17,
   });
-  const cast = result.logs.find((log) => log.sourceId === casterId && log.type === 'super' && log.tick === 87);
+  const cast = result.logs.find((log) => log.sourceId === casterId && log.type === 'super' && log.tick === 68);
   assert.ok(cast?.targetId);
   const before = unitAtTick(result, invisibleId, cast.tick - 1);
   const after = unitAtTick(result, invisibleId, cast.tick);
@@ -266,25 +273,25 @@ test('Shadow Slash skips a lower-HP invisible target within blink range', () => 
   assert.ok(before.vanishTicks > 1 && after.vanishTicks > 0);
   assert.ok(hexDistance(before, unitAtTick(result, casterId, cast.tick - 1)) <= 5);
   assert.ok(before.hp < visibleTarget.hp);
-  assert.equal(cast.targetId, 'ai_3_knight');
+  assert.notEqual(cast.targetId, invisibleId);
 });
 
 test('invisible Assassins can take area damage and collision stuns', () => {
-  const assassinId = 'player_0_assassin';
+  const assassinId = 'player_0';
   const result = fight({
     player: [
-      unit(assassinId, 'assassin', 3, -1, 2),
-      unit('player_1_assassin', 'assassin', 2, 0, 2),
-      unit('player_2_barbarian', 'barbarian', 3, 5, 2),
-      unit('player_3_knight', 'knight', 3, 6, 1),
+      unit('player_0', 'assassin', 3, 2, 6),
+      unit('player_1', 'assassin', 2, 0, 3),
+      unit('player_2', 'archer', 3, 1, 1),
+      unit('player_3', 'knight', 3, 1, 2),
     ],
     ai: [
-      unit('ai_0_archer', 'archer', 1, 4, 5),
-      unit('ai_1_archer', 'archer', 1, 1, 6),
-      unit('ai_2_knight', 'knight', 3, 2, 5),
-      unit('ai_3_barbarian', 'barbarian', 3, 0, 5),
+      unit('ai_0', 'knight', 3, 6, 5),
+      unit('ai_1', 'barbarian', 3, 6, 4),
+      unit('ai_2', 'archer', 1, 6, 1),
+      unit('ai_3', 'archer', 1, 8, 2),
     ],
-    seed: 23,
+    seed: 24,
   });
   const stun = result.logs.find((log) => log.targetId === assassinId && log.message.includes('collided'));
   assert.ok(stun);
@@ -296,24 +303,24 @@ test('invisible Assassins can take area damage and collision stuns', () => {
 });
 
 test('Provocation skips an invisible Assassin within taunt range', () => {
-  const assassinId = 'player_0_assassin';
-  const knightId = 'ai_2_knight';
+  const assassinId = 'player_0';
+  const knightId = 'ai_0';
   const result = fight({
     player: [
-      unit(assassinId, 'assassin', 3, 6, 1),
-      unit('player_1_assassin', 'assassin', 2, 3, 0),
-      unit('player_2_barbarian', 'barbarian', 3, 5, 1),
-      unit('player_3_knight', 'knight', 3, 5, 0),
+      unit('player_0', 'assassin', 3, 2, 0),
+      unit('player_1', 'assassin', 2, 0, 2),
+      unit('player_2', 'archer', 3, 2, 6),
+      unit('player_3', 'knight', 3, 2, 4),
     ],
     ai: [
-      unit('ai_0_archer', 'archer', 1, 0, 7),
-      unit('ai_1_archer', 'archer', 1, -2, 7),
-      unit(knightId, 'knight', 3, 0, 5),
-      unit('ai_3_barbarian', 'barbarian', 3, -2, 6),
+      unit('ai_0', 'knight', 3, 6, 6),
+      unit('ai_1', 'barbarian', 3, 7, 2),
+      unit('ai_2', 'archer', 1, 6, 1),
+      unit('ai_3', 'archer', 1, 8, 4),
     ],
-    seed: 11,
+    seed: 3,
   });
-  const taunt = result.logs.find((log) => log.sourceId === knightId && log.message.includes('provokes'));
+  const taunt = result.logs.find((log) => log.tick === 111 && log.sourceId === knightId && log.message.includes('provokes'));
   assert.ok(taunt);
   const assassin = unitAtTick(result, assassinId, taunt.tick);
   const knight = unitAtTick(result, knightId, taunt.tick);
@@ -324,11 +331,11 @@ test('Provocation skips an invisible Assassin within taunt range', () => {
 });
 
 test('the opening preview and combat both prioritize a reachable backline target', () => {
-  const player = [unit('p_assassin', 'assassin', 2, 0, 2)];
+  const player = [unit('p_assassin', 'assassin', 2, 2, 3)];
   const ai = [
-    unit('ai_knight', 'knight', 3, 0, 5),
-    unit('ai_archer', 'archer', 1, 0, 7),
-    unit('ai_assassin', 'assassin', 3, 1, 5),
+    unit('ai_knight', 'knight', 3, 6, 3),
+    unit('ai_archer', 'archer', 1, 8, 3),
+    unit('ai_assassin', 'assassin', 3, 6, 4),
   ];
   const prediction = predictFirstTarget('p_assassin', player, ai);
   const result = fight({ player, ai });
@@ -339,8 +346,8 @@ test('the opening preview and combat both prioritize a reachable backline target
 
 test('identical seeds produce identical Vanish states, logs, and outcomes', () => {
   const params = {
-    player: [unit('p_assassin', 'assassin', 3, 0, 2)],
-    ai: [unit('ai_knight', 'knight', 3, 0, 5)],
+    player: [unit('p_assassin', 'assassin', 3, 2, 3)],
+    ai: [unit('ai_knight', 'knight', 3, 6, 3)],
     seed: 90210,
     snapshots: true,
   };
@@ -357,8 +364,8 @@ test('identical seeds produce identical Vanish states, logs, and outcomes', () =
 test('Sudden Death starts after 30 seconds and drains exactly 1 HP per tick', () => {
   const playerId = 'p_knight';
   const result = fight({
-    player: [unit(playerId, 'knight', 3, 0, 2)],
-    ai: [unit('ai_knight', 'knight', 3, 0, 5)],
+    player: [unit(playerId, 'knight', 3, 2, 3)],
+    ai: [unit('ai_knight', 'knight', 3, 6, 3)],
   });
   const normalEnd = unitAtTick(result, playerId, 600);
   const suddenDeath = unitAtTick(result, playerId, 601);
@@ -373,7 +380,8 @@ test('Sudden Death starts after 30 seconds and drains exactly 1 HP per tick', ()
 test('seeded GA and dual PSO return the same results against a fixed clock', (context) => {
   context.mock.method(performance, 'now', () => 0);
   const weights = getDefaultPSOProfile();
-  const player = [unit('p_assassin', 'assassin', 2, 0, 2), unit('p_archer', 'archer', 1, 1, 2)];
+  weights.mage.w_splash = 0.82;
+  const player = [unit('p_assassin', 'assassin', 2, 2, 3), unit('p_archer', 'archer', 1, 1, 4)];
   const ga = () => runGeneticAlgorithm({
     epoch: 1, year: 2, spaceCap: 2, valorCap: 2, difficulty: 'easy',
     currentEpochLogs: [], trainingHistory: [], aiWeights: weights, seed: 90210,
@@ -384,13 +392,15 @@ test('seeded GA and dual PSO return the same results against a fixed clock', (co
 
   const pso = () => runDualPSO({
     playerFormation: player,
-    aiFormation: [unit('ai_assassin', 'assassin', 2, 0, 5), unit('ai_knight', 'knight', 1, 1, 5)],
+    aiFormation: [unit('ai_assassin', 'assassin', 2, 6, 3), unit('ai_knight', 'knight', 1, 6, 4)],
     previousAiWeights: weights, previousPlayerWeights: weights,
     autoTunePlayer: true, difficulty: 'normal', isOverclock: false, seed: 90210,
   });
   const optimized = pso();
   assert.ok(optimized.battlesSimulated > 0);
   assert.ok(optimized.validationSeeds > 0);
+  assert.deepEqual(optimized.aiWeights.mage, weights.mage);
+  assert.deepEqual(optimized.playerWeights.mage, weights.mage);
   assert.deepEqual(pso(), optimized);
 });
 

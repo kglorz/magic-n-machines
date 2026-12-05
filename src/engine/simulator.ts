@@ -1,5 +1,7 @@
 import { CLASS_BALANCE, CLASS_DEFS, SynergyTag, getDefaultPSOProfile, getUnitStatsForTier } from './classes';
 import {
+  BATTLEFIELD_CONFIG,
+  CENTER_ROW,
   GRID_COLS,
   GRID_ROWS,
   HEX_DIRS,
@@ -44,6 +46,7 @@ export interface SimulationOptions {
   isOverclock: boolean;
   recordSnapshots?: boolean;
   recordLogs?: boolean;
+  assassinExperiment?: 'opening-stealth' | 'teleport-reach' | 'opening-mobility';
 }
 
 interface SimContext {
@@ -53,6 +56,7 @@ interface SimContext {
   aiWeights: ClassPSOProfile;
   rng: SeededRNG;
   isOverclock: boolean;
+  assassinExperiment?: SimulationOptions['assassinExperiment'];
   recordSnapshots: boolean;
   recordLogs: boolean;
   logs: CombatLogEntry[];
@@ -82,13 +86,14 @@ function getMoveTicks(ctx: SimContext, unit: BattleUnitState): number {
   const skirmisherRank = hasSkirmisher ? ctx.synergyRanks[unit.team].skirmisher ?? 0 : 0;
   const skirmisher = skirmisherRank === 3 ? 0.2 : skirmisherRank === 2 ? 0.1 : 0;
   const frost = unit.moveSlowTicks > 0 ? 1 - CLASS_BALANCE.mageFrostMoveSlowPct : 1;
-  return Math.max(1, Math.round(1000 / (unit.moveSpeed * (1 + frenzy + skirmisher) * frost) / CLASS_BALANCE.tickMs));
+  const openingMobility = ctx.assassinExperiment === 'opening-mobility' && unit.initialVanishTicks > 0 ? 1.25 : 1;
+  return Math.max(1, Math.round(1000 / (unit.moveSpeed * (1 + frenzy + skirmisher) * frost * openingMobility) / CLASS_BALANCE.tickMs));
 }
 
-function toBattleUnit(placed: PlacedUnit, team: Team): BattleUnitState {
+function toBattleUnit(placed: PlacedUnit, team: Team, experiment?: SimulationOptions['assassinExperiment']): BattleUnitState {
   const stats = getUnitStatsForTier(placed.classId, placed.tier);
   const initialVanishTicks = placed.classId === 'assassin'
-    ? VANISH_TICKS * (placed.tier >= 2 ? 2 : 1)
+    ? VANISH_TICKS * ((placed.tier >= 2 ? 2 : 1) + Number(experiment === 'opening-stealth'))
     : 0;
   return {
     id: placed.id,
@@ -318,7 +323,6 @@ function getUnitAtHex(ctx: SimContext, q: number, r: number): BattleUnitState | 
 const BOARD_CELLS = GRID_ROWS * GRID_COLS;
 const CELL_Q = new Int8Array(BOARD_CELLS);
 const CELL_R = new Int8Array(BOARD_CELLS);
-const CELL_COL = new Uint8Array(BOARD_CELLS);
 const CELL_NEIGHBORS: number[][] = Array.from({ length: BOARD_CELLS }, () => []);
 
 for (let row = 0; row < GRID_ROWS; row++) {
@@ -327,7 +331,6 @@ for (let row = 0; row < GRID_ROWS; row++) {
     const { q, r } = offsetToAxial(col, row);
     CELL_Q[idx] = q;
     CELL_R[idx] = r;
-    CELL_COL[idx] = col;
     for (const dir of HEX_DIRS) {
       const nq = q + dir.q;
       const nr = r + dir.r;
@@ -355,9 +358,9 @@ function axialDistByIdx(idxA: number, qB: number, rB: number): number {
 const bfsOccupied = new Uint8Array(BOARD_CELLS);
 const bfsVisited = new Uint8Array(BOARD_CELLS);
 const bfsSteps = new Uint8Array(BOARD_CELLS);
-const bfsFirstStep = new Int8Array(BOARD_CELLS);
-const bfsQueue = new Int8Array(BOARD_CELLS);
-const bfsStartNeighbors = new Int8Array(6);
+const bfsFirstStep = new Uint16Array(BOARD_CELLS);
+const bfsQueue = new Uint16Array(BOARD_CELLS);
+const bfsStartNeighbors = new Uint16Array(6);
 
 function runBfsFromUnit(
   ctx: TargetingContext,
@@ -386,16 +389,15 @@ function runBfsFromUnit(
   }
 
   if (preferredTarget && snLen > 1) {
-    const centerCol = (GRID_COLS - 1) / 2;
     for (let i = 1; i < snLen; i++) {
       const key = bfsStartNeighbors[i];
       const keyDist = axialDistByIdx(key, preferredTarget.q, preferredTarget.r);
-      const keyCenter = Math.abs(CELL_COL[key] - centerCol);
+      const keyCenter = Math.abs(CELL_R[key] - CENTER_ROW);
       let j = i - 1;
       while (j >= 0) {
         const cur = bfsStartNeighbors[j];
         const curDist = axialDistByIdx(cur, preferredTarget.q, preferredTarget.r);
-        const curCenter = Math.abs(CELL_COL[cur] - centerCol);
+        const curCenter = Math.abs(CELL_R[cur] - CENTER_ROW);
         if (curDist < keyDist || (curDist === keyDist && curCenter <= keyCenter)) break;
         bfsStartNeighbors[j + 1] = cur;
         j--;
@@ -738,6 +740,11 @@ function applyDamage(
   return { dealt: totalHitValue, killed };
 }
 
+function shadowSlashRadius(ctx: SimContext, unit: BattleUnitState): number {
+  const radius = unit.tier === 3 ? CLASS_BALANCE.assassinSuperRadiusT3 : CLASS_BALANCE.assassinSuperRadiusT1;
+  return radius + Number(ctx.assassinExperiment === 'teleport-reach');
+}
+
 function countPotentialSuperTargets(ctx: SimContext, unit: BattleUnitState, primaryTarget: BattleUnitState): number {
   const enemies = ctx.units.filter((u) => u.alive && u.team !== unit.team);
   switch (unit.classId) {
@@ -749,7 +756,7 @@ function countPotentialSuperTargets(ctx: SimContext, unit: BattleUnitState, prim
       return enemies.filter((e) => hexDistance(unit, e) === 1).length;
     }
     case 'assassin': {
-      const radius = unit.tier === 3 ? CLASS_BALANCE.assassinSuperRadiusT3 : CLASS_BALANCE.assassinSuperRadiusT1;
+      const radius = shadowSlashRadius(ctx, unit);
       const occupied = getOccupiedSet(ctx, unit.id);
       const candidates = enemies.filter((e) => {
         if (isUnitInvisible(e)) return false;
@@ -824,7 +831,7 @@ function getSuperUtility(ctx: SimContext, unit: BattleUnitState, target: BattleU
       return Math.max(0, Math.min(1, damage * 0.45 + collisions));
     }
     case 'assassin': {
-      const radius = unit.tier === 3 ? CLASS_BALANCE.assassinSuperRadiusT3 : CLASS_BALANCE.assassinSuperRadiusT1;
+      const radius = shadowSlashRadius(ctx, unit);
       const occupied = getOccupiedSet(ctx, unit.id);
       const candidates = enemies.filter((enemy) => !isUnitInvisible(enemy) && hexDistance(unit, enemy) <= radius &&
         hexNeighbors(enemy.q, enemy.r).some((hex) => !occupied.has(hexKey(hex.q, hex.r))));
@@ -949,7 +956,7 @@ function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitSta
       return true;
     }
     case 'assassin': {
-      const radius = unit.tier === 3 ? CLASS_BALANCE.assassinSuperRadiusT3 : CLASS_BALANCE.assassinSuperRadiusT1;
+      const radius = shadowSlashRadius(ctx, unit);
       const occupied = getOccupiedSet(ctx, unit.id);
       const sorted = enemies
         .filter((e) => !isUnitInvisible(e) && hexDistance(unit, e) <= radius)
@@ -1277,7 +1284,6 @@ function moveUnit(ctx: SimContext, unit: BattleUnitState, target: BattleUnitStat
     const qLen = runBfsFromUnit(ctx, unit, target);
     if (qLen === 0) return;
 
-    const centerCol = (GRID_COLS - 1) / 2;
     let bestFirstIdx = -1;
     let bestGoalSteps = Infinity;
     let bestFirstDist = Infinity;
@@ -1290,7 +1296,7 @@ function moveUnit(ctx: SimContext, unit: BattleUnitState, target: BattleUnitStat
       if (axialDistByIdx(idx, target.q, target.r) <= unit.range) {
         const fsIdx = bfsFirstStep[idx];
         const fDist = axialDistByIdx(fsIdx, target.q, target.r);
-        const cDiff = Math.abs(CELL_COL[fsIdx] - centerCol);
+        const cDiff = Math.abs(CELL_R[fsIdx] - CENTER_ROW);
         if (
           s < bestGoalSteps ||
           fDist < bestFirstDist ||
@@ -1314,7 +1320,7 @@ function moveUnit(ctx: SimContext, unit: BattleUnitState, target: BattleUnitStat
         if (hd >= dist) continue;
         const s = bfsSteps[idx];
         const fsIdx = bfsFirstStep[idx];
-        const cDiff = Math.abs(CELL_COL[fsIdx] - centerCol);
+        const cDiff = Math.abs(CELL_R[fsIdx] - CENTER_ROW);
         if (
           hd < minReachDist ||
           (hd === minReachDist &&
@@ -1374,18 +1380,30 @@ function captureFitnessSnapshot(ctx: SimContext): BattleFitnessSnapshot {
   };
 }
 
-function createBattleUnits(playerFormation: readonly PlacedUnit[], aiFormation: readonly PlacedUnit[]): BattleUnitState[] {
-  return [
-    ...playerFormation.map((u) => toBattleUnit(u, 'player')),
-    ...aiFormation.map((u) => toBattleUnit(u, 'ai')),
-  ].sort((a, b) => a.id.localeCompare(b.id));
+function createBattleUnits(
+  playerFormation: readonly PlacedUnit[],
+  aiFormation: readonly PlacedUnit[],
+  experiment?: SimulationOptions['assassinExperiment']
+): BattleUnitState[] {
+  const units = [
+    ...playerFormation.map((u) => toBattleUnit(u, 'player', experiment)),
+    ...aiFormation.map((u) => toBattleUnit(u, 'ai', experiment)),
+  ];
+  const cells = new Set<number>();
+  for (const unit of units) {
+    if (!isValidHex(unit.q, unit.r)) throw new RangeError(`Unit ${unit.id} is outside the battlefield`);
+    const cell = hexIndex(unit.q, unit.r);
+    if (cells.has(cell)) throw new RangeError(`Multiple units occupy hex ${unit.q},${unit.r}`);
+    cells.add(cell);
+  }
+  return units.sort((a, b) => a.id.localeCompare(b.id));
 }
 
 export function runBattleSimulation(options: SimulationOptions): BattleResult {
   const rng = new SeededRNG(options.seed);
   const playerWeights = options.playerWeights ?? getDefaultPSOProfile();
   const aiWeights = options.aiWeights ?? getDefaultPSOProfile();
-  const units = createBattleUnits(options.playerFormation, options.aiFormation);
+  const units = createBattleUnits(options.playerFormation, options.aiFormation, options.assassinExperiment);
 
   const initialPlayerMaxHp = Math.max(
     1,
@@ -1409,6 +1427,7 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
     aiWeights,
     rng,
     isOverclock: options.isOverclock,
+    assassinExperiment: options.assassinExperiment,
     recordSnapshots: !!options.recordSnapshots,
     recordLogs: !!options.recordLogs,
     logs: [],
@@ -1509,6 +1528,9 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
       if (u.frenzyTicks > 0) u.frenzyTicks -= 1;
       if (u.initialVanishTicks > 0) {
         u.initialVanishTicks -= 1;
+        if (u.initialVanishTicks === 0 && ctx.assassinExperiment === 'opening-mobility') {
+          u.moveCooldownTicks = Math.ceil(u.moveCooldownTicks * 1.25);
+        }
         if (ctx.recordLogs && u.initialVanishTicks === 0) {
           addLog(ctx, u.team, 'status', `${unitLabel(u)}'s initial invisibility ends`, u.id);
         }
@@ -1661,6 +1683,7 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
   fitnessSnapshot ??= captureFitnessSnapshot(ctx);
 
   return {
+    battlefieldVersion: BATTLEFIELD_CONFIG.version,
     winner,
     ticks: ctx.tick,
     durationMs: ctx.tick * CLASS_BALANCE.tickMs,

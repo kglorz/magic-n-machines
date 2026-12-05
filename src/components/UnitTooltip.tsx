@@ -46,7 +46,7 @@ export const UnitTooltip: React.FC<UnitTooltipProps> = ({ info }) => {
     <div
       ref={cardRef}
       style={{ left: coords.left, top: coords.top, zIndex: 'var(--z-tooltip)' }}
-      className="fixed w-[312px] max-w-[calc(100vw-24px)] pointer-events-none bg-[var(--bg-elevated)] border border-[var(--border-luminous)] rounded-[var(--radius-md)] p-3 shadow-[var(--shadow-tooltip)] backdrop-blur-md text-xs text-[var(--text-primary)] space-y-2"
+      className="fixed w-[312px] max-w-[calc(100vw-24px)] max-h-[calc(100dvh-24px)] overflow-hidden pointer-events-none bg-[var(--bg-elevated)] border border-[var(--border-luminous)] rounded-[var(--radius-md)] p-3 shadow-[var(--shadow-tooltip)] backdrop-blur-md text-xs text-[var(--text-primary)] space-y-2"
     >
       {/* Header */}
       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-1.5 gap-2">

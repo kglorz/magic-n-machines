@@ -1,10 +1,10 @@
 import { CLASS_DEFS, COMBAT_RULES_VERSION, UNIT_CLASS_IDS, getDefaultPSOProfile, type SynergyTag } from './classes';
 import { getInvestedValor } from './economy';
-import { getTeamHexes, hexDistance, hexKey, hexNeighbors, isHexInTeamZone } from './hex';
+import { BATTLEFIELD_CONFIG, CENTER_ROW, deploymentDepth, deploymentHex, getTeamHexes, hexDistance, hexKey, isHexInTeamZone } from './hex';
 import { scoreBattleForTeam } from './fitness';
 import { SeededRNG, makeSeedList } from './rng';
 import { runBattleSimulation } from './simulator';
-import { AxialCoord, ClassPSOProfile, Difficulty, GAProgress, GAResultPayload, PlacedUnit, Tier, UnitClassId, YearLog } from './types';
+import { AxialCoord, ClassPSOProfile, Difficulty, GAProgress, GAResultPayload, PlacedUnit, Team, Tier, UnitClassId, YearLog } from './types';
 
 export interface GARunOptions {
   epoch: number; year: number; spaceCap: number; valorCap: number; difficulty: Difficulty;
@@ -33,33 +33,40 @@ export function hashFormation(units: readonly PlacedUnit[]): string {
 
 const aiHexes = getTeamHexes('ai');
 const playerHexes = getTeamHexes('player');
-const frontBack = (h: AxialCoord) => h.r;
-const AI_FRONT_BACK_SPLIT=(Math.min(...aiHexes.map(h=>h.r))+Math.max(...aiHexes.map(h=>h.r)))/2;
-const AI_FLANK_SPLIT=(Math.min(...aiHexes.map(h=>h.q))+Math.max(...aiHexes.map(h=>h.q)))/2;
-const PLAYER_FRONT_BACK_SPLIT=(Math.min(...playerHexes.map(h=>h.r))+Math.max(...playerHexes.map(h=>h.r)))/2;
-function nearestFree(q: number, r: number, occupied: Set<string>, rng: SeededRNG): {q:number;r:number} | undefined {
+const deploymentCenters = {
+  player: deploymentHex('player', 1, CENTER_ROW),
+  ai: deploymentHex('ai', 1, CENTER_ROW),
+};
+
+function nearestFree(origin: AxialCoord, occupied: Set<string>): AxialCoord | undefined {
   const free = aiHexes.filter(h => !occupied.has(hexKey(h.q,h.r)));
-  free.sort((a,b) => hexDistance(a,{q,r})-hexDistance(b,{q,r}) || a.r-b.r || a.q-b.q);
-  if (!free.length) return undefined;
-  const d = hexDistance(free[0],{q,r});
-  const tied = free.filter(h=>hexDistance(h,{q,r})===d);
-  return tied.length > 1 ? rng.pick(tied) : free[0];
+  free.sort((a,b) => hexDistance(a, origin) - hexDistance(b, origin) ||
+    Math.abs(a.r - origin.r) - Math.abs(b.r - origin.r) || a.r - b.r || a.q - b.q);
+  return free[0];
 }
 
 export function repairFormation(raw: readonly PlacedUnit[], spaceCap: number, valorCap: number, rng: SeededRNG): PlacedUnit[] {
-  const cap = Math.max(1, Math.min(spaceCap, aiHexes.length));
+  const cap = Math.max(0, Math.min(spaceCap, aiHexes.length));
   const units = raw.slice(0, cap).map(u=>({...u}));
   const used = new Set<string>();
+  const relocate: PlacedUnit[] = [];
   for (const u of units) {
-    const key=hexKey(u.q,u.r);
-    if (!isHexInTeamZone(u.q,u.r,'ai') || used.has(key)) {
-      const spot=nearestFree(u.q,u.r,used,rng);
-      if (spot) {u.q=spot.q;u.r=spot.r;}
+    const key = hexKey(u.q, u.r);
+    if (isHexInTeamZone(u.q, u.r, 'ai') && !used.has(key)) {
+      used.add(key);
+    } else {
+      relocate.push(u);
     }
-    used.add(hexKey(u.q,u.r));
+  }
+  for (const u of relocate) {
+    const spot = nearestFree(u, used);
+    if (!spot) break;
+    u.q = spot.q;
+    u.r = spot.r;
+    used.add(hexKey(u.q, u.r));
   }
   while(units.length<cap) {
-    const spot=nearestFree(4,4,used,rng); if(!spot) break;
+    const spot=nearestFree(deploymentCenters.ai,used); if(!spot) break;
     used.add(hexKey(spot.q,spot.r));
     const affinity = units.length && rng.chance(0.45) ? CLASS_DEFS[units[units.length-1].classId].tags : [];
     const matches=UNIT_CLASS_IDS.filter(c=>affinity.some(t=>CLASS_DEFS[c].tags.includes(t)));
@@ -76,20 +83,22 @@ export function repairFormation(raw: readonly PlacedUnit[], spaceCap: number, va
     .map((u,i)=>({...u,id:`ai_u_${i+1}`}));
 }
 
-function placeClasses(classes: UnitClassId[], spaceCap: number, valorCap: number, rng: SeededRNG, variant=0): PlacedUnit[] {
-  const count=Math.max(1,Math.min(spaceCap,classes.length,aiHexes.length));
-  const hexes=[...aiHexes].sort((a,b)=>frontBack(a)-frontBack(b)||a.q-b.q||a.r-b.r);
-  if(variant%2) hexes.reverse();
-  const occupied=new Set<string>();
-  const units=classes.slice(0,count).map((cls,i)=>{
-    // Tanks forward, fragile/ranged units behind; alternate sides to preserve spatial diversity.
-    const isFront=cls==='knight'||cls==='barbarian';
-    const roleHexes=hexes.filter(h=>isFront?h.r<=AI_FRONT_BACK_SPLIT:h.r>AI_FRONT_BACK_SPLIT);
-    const candidates=roleHexes.filter(h=>!occupied.has(hexKey(h.q,h.r)));
-    const available=candidates.length?candidates:hexes.filter(h=>!occupied.has(hexKey(h.q,h.r)));
-    const spot=available[(i*3+variant)%Math.max(1,available.length)]??hexes[i];
-    occupied.add(hexKey(spot.q,spot.r));
-    return {id:'',classId:cls,tier:1 as Tier,q:spot.q,r:spot.r};
+function placeTemplate(classes: UnitClassId[], team: Team, spaceCap: number, valorCap: number, rng: SeededRNG, variant: number): PlacedUnit[] {
+  const hexes = getTeamHexes(team);
+  const count = Math.min(spaceCap, classes.length, hexes.length);
+  const occupied = new Set<string>();
+  const laneOrder = variant % 2 === 0 ? 1 : -1;
+  const laneAnchor = variant % 3 === 0 ? CENTER_ROW : variant % 3 === 1 ? CENTER_ROW - 2 : CENTER_ROW + 2;
+  const units = classes.slice(0, count).map((classId, index) => {
+    const depth = classId === 'knight' || classId === 'barbarian' ? 0
+      : classId === 'assassin' || classId === 'mage' ? 1 : 2;
+    const lane = variant % 4 === 3 ? (index * 3) % (CENTER_ROW * 2 + 1) : laneAnchor;
+    const spots = hexes.filter((hex) => !occupied.has(hexKey(hex.q, hex.r)));
+    spots.sort((a, b) => Math.abs(deploymentDepth(team, a) - depth) - Math.abs(deploymentDepth(team, b) - depth) ||
+      Math.abs(a.r - lane) - Math.abs(b.r - lane) || laneOrder * (a.r - b.r) || a.q - b.q);
+    const spot = spots[0];
+    occupied.add(hexKey(spot.q, spot.r));
+    return { id: '', classId, tier: 1 as Tier, ...spot };
   });
   let remaining=valorCap;
   while(remaining>=2) {
@@ -98,7 +107,11 @@ function placeClasses(classes: UnitClassId[], spaceCap: number, valorCap: number
     const target=rng.pick(options); const cost=target.tier===1?2:3;
     target.tier=(target.tier+1) as Tier; remaining-=cost;
   }
-  return repairFormation(units,spaceCap,valorCap,rng);
+  return units;
+}
+
+function placeClasses(classes: UnitClassId[], spaceCap: number, valorCap: number, rng: SeededRNG, variant = 0): PlacedUnit[] {
+  return repairFormation(placeTemplate(classes, 'ai', spaceCap, valorCap, rng, variant), spaceCap, valorCap, rng);
 }
 
 const TEMPLATES: UnitClassId[][] = [
@@ -123,34 +136,23 @@ function canonicalPlayerFormation(units:readonly PlacedUnit[]):PlacedUnit[] {
     .map((unit,index)=>({...unit,id:`p_archive_${index+1}`}));
 }
 function syntheticPlayerFormation(classes:UnitClassId[],spaceCap:number,valorCap:number,rng:SeededRNG,variant:number):PlacedUnit[] {
-  const count=Math.max(1,Math.min(spaceCap,classes.length,playerHexes.length));
-  const hexes=[...playerHexes].sort((a,b)=>b.r-a.r||a.q-b.q||a.r-b.r);
-  if(variant%2)hexes.reverse();
-  const used=new Set<string>();
-  const units=classes.slice(0,count).map((classId,index)=>{
-    const front=classId==='knight'||classId==='barbarian';
-    const candidates=hexes.filter(h=>front?h.r>=PLAYER_FRONT_BACK_SPLIT:h.r<PLAYER_FRONT_BACK_SPLIT);
-    const ordered=candidates.length?candidates:hexes;
-    const available=ordered.filter(h=>!used.has(hexKey(h.q,h.r)));
-    const spot=available[(index*2+variant)%Math.max(1,available.length)]??hexes.find(h=>!used.has(hexKey(h.q,h.r)))!;
-    used.add(hexKey(spot.q,spot.r));
-    return {id:'',classId,tier:1 as Tier,q:spot.q,r:spot.r};
-  });
-  let remaining=valorCap;
-  while(remaining>=2){const candidates=units.filter(u=>(u.tier===1&&remaining>=2)||(u.tier===2&&remaining>=3));if(!candidates.length)break;const unit=rng.pick(candidates);const cost=unit.tier===1?2:3;unit.tier=(unit.tier+1) as Tier;remaining-=cost;}
-  // Fill any slots not covered by the template and guarantee distinct legal player-side hexes.
-  while(units.length<count){const spot=playerHexes.find(h=>!used.has(hexKey(h.q,h.r)));if(!spot)break;used.add(hexKey(spot.q,spot.r));units.push({id:'',classId:rng.pick(UNIT_CLASS_IDS),tier:1,q:spot.q,r:spot.r});}
-  let index=0;
-  return units.sort((a,b)=>a.q-b.q||a.r-b.r||a.classId.localeCompare(b.classId)||a.tier-b.tier).map(unit=>({...unit,id:`p_spar_${++index}`}));
+  const roster = [...classes];
+  while (roster.length < Math.min(spaceCap, playerHexes.length)) roster.push(rng.pick(UNIT_CLASS_IDS));
+  return canonicalPlayerFormation(placeTemplate(roster, 'player', spaceCap, valorCap, rng, variant));
+}
+
+function isCurrentOutcome(log: YearLog): boolean {
+  return log.battlefieldVersion === BATTLEFIELD_CONFIG.version && log.rulesVersion === COMBAT_RULES_VERSION;
 }
 
 function buildOpponentArchive(options:GARunOptions, rng:SeededRNG, limit:number):OpponentSample[] {
   const all=[...options.trainingHistory,...options.currentEpochLogs].filter(l=>
-    l.rulesVersion===COMBAT_RULES_VERSION&&isLegalFormation(l.playerFormation,'player',options.spaceCap,options.valorCap)
+    l.formationBattlefieldVersion === BATTLEFIELD_CONFIG.version &&
+    isLegalFormation(l.playerFormation,'player',options.spaceCap,options.valorCap)
   );
   const recent=options.currentEpochLogs.filter(l=>all.includes(l)).slice(-limit);
   const historical=all.filter(l=>!recent.includes(l));
-  const difficult=historical.filter(l=>l.winner==='player').sort((a,b)=>b.playerRemainingHpPct-a.playerRemainingHpPct).slice(0,limit);
+  const difficult=historical.filter(l=>isCurrentOutcome(l)&&l.winner==='player').sort((a,b)=>b.playerRemainingHpPct-a.playerRemainingHpPct).slice(0,limit);
   const diverse:YearLog[]=[]; const signatures=new Set<string>();
   for(const l of [...historical].reverse()) {
     const sig=[...new Set(l.playerFormation.map(u=>u.classId))].sort().join(',');
@@ -183,12 +185,13 @@ function buildOpponentArchive(options:GARunOptions, rng:SeededRNG, limit:number)
   return samples.slice(0,Math.max(1,limit));
 }
 
-function crossover(a:PlacedUnit[],b:PlacedUnit[],space:number,valor:number,rng:SeededRNG):PlacedUnit[] {
+export function crossoverFormations(a:PlacedUnit[],b:PlacedUnit[],space:number,valor:number,rng:SeededRNG):PlacedUnit[] {
   const mode=rng.next(); let units:PlacedUnit[];
   if(mode<0.4) {
-    units=[...a.filter(u=>u.r<=AI_FRONT_BACK_SPLIT),...b.filter(u=>u.r>AI_FRONT_BACK_SPLIT)];
+    const split = rng.int(0, 2);
+    units=[...a.filter(u=>deploymentDepth('ai',u)<=split),...b.filter(u=>deploymentDepth('ai',u)>split)];
   } else if(mode<0.65) {
-    units=[...a.filter(u=>u.q<=AI_FLANK_SPLIT),...b.filter(u=>u.q>AI_FLANK_SPLIT)];
+    units=[...a.filter(u=>u.r<=CENTER_ROW),...b.filter(u=>u.r>CENTER_ROW)];
   } else if(mode<0.9) {
     const tag=tags[rng.int(0,tags.length)];
     units=[...a.filter(u=>CLASS_DEFS[u.classId].tags.includes(tag)),...b.filter(u=>!CLASS_DEFS[u.classId].tags.includes(tag))];
@@ -201,11 +204,11 @@ function crossover(a:PlacedUnit[],b:PlacedUnit[],space:number,valor:number,rng:S
   return repairFormation([...unique.values()],space,valor,rng);
 }
 
-function mutate(input:PlacedUnit[],space:number,valor:number,rng:SeededRNG):PlacedUnit[] {
+export function mutateFormation(input:PlacedUnit[],space:number,valor:number,rng:SeededRNG):PlacedUnit[] {
   const a=input.map(u=>({...u})); if(!a.length)return randomFormation(space,valor,rng);
   const roll=rng.next(); const target=rng.pick(a);
   if(roll<.20) {
-    const used=new Set(a.filter(u=>u!==target).map(u=>hexKey(u.q,u.r))); const n=nearestFree(target.q,target.r,used,rng); if(n){target.q=n.q;target.r=n.r;}
+    const used=new Set(a.map(u=>hexKey(u.q,u.r))); const n=nearestFree(target,used); if(n){target.q=n.q;target.r=n.r;}
   } else if(roll<.35) {
     if(a.length>1){const other=rng.pick(a.filter(u=>u!==target));[target.q,other.q]=[other.q,target.q];[target.r,other.r]=[other.r,target.r];}
   } else if(roll<.50) {
@@ -232,7 +235,8 @@ function mutate(input:PlacedUnit[],space:number,valor:number,rng:SeededRNG):Plac
   return repairFormation(a,space,valor,rng);
 }
 
-export function runGeneticAlgorithm(options:GARunOptions):GAResultPayload {
+export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
+  const options = { ...input, spaceCap: Math.max(0, Math.min(input.spaceCap, aiHexes.length)) };
   const start=performance.now(); const params=getDifficultyParams(options.difficulty); const rng=new SeededRNG(options.seed);
   const opponents=buildOpponentArchive(options,rng,options.difficulty==='hard'?10:options.difficulty==='normal'?6:3);
   const classAppearances:Record<UnitClassId,number>={knight:0,barbarian:0,assassin:0,archer:0,mage:0};
@@ -250,7 +254,7 @@ export function runGeneticAlgorithm(options:GARunOptions):GAResultPayload {
       for(let si=0;si<seedsPerOpponent;si++) {
         if(performance.now()>=deadline){cutoff=true;return null;}
         const seed=seedSet[si]+oi*1009; evaluationRequests++;
-        const key=[ind.hash,hashFormation(opp.formation),JSON.stringify(opp.weights),JSON.stringify(options.aiWeights),seed,opp.isOverclock,COMBAT_RULES_VERSION].join('~');
+        const key=[ind.hash,hashFormation(opp.formation),JSON.stringify(opp.weights),JSON.stringify(options.aiWeights),seed,opp.isOverclock,BATTLEFIELD_CONFIG.version,COMBAT_RULES_VERSION].join('~');
         let outcome=cache.get(key);
         if(outcome){cacheHits++;}else{
           cacheMisses++;const result=runBattleSimulation({playerFormation:opp.formation,aiFormation:ind.units,playerWeights:opp.weights,aiWeights:options.aiWeights,seed,isOverclock:opp.isOverclock,recordSnapshots:false,recordLogs:false});
@@ -279,7 +283,9 @@ export function runGeneticAlgorithm(options:GARunOptions):GAResultPayload {
   const push=(units:PlacedUnit[])=>population.push({units,fitness:0,winRate:0,hash:hashFormation(units)});
   for(let i=0;i<nSynergy&&population.length<count;i++)push(synergyFormation(options.spaceCap,options.valorCap,rng,i));
   for(let i=0;i<nTemplate&&population.length<count;i++)push(placeClasses(TEMPLATES[i%TEMPLATES.length],options.spaceCap,options.valorCap,rng,i));
-  const elites=options.trainingHistory.filter(l=>l.rulesVersion===COMBAT_RULES_VERSION&&l.winner==='ai'&&isLegalFormation(l.aiFormation,'ai',options.spaceCap,options.valorCap))
+  const elites=options.trainingHistory.filter(l=>isCurrentOutcome(l)&&
+    l.formationBattlefieldVersion===BATTLEFIELD_CONFIG.version&&l.winner==='ai'&&
+    isLegalFormation(l.aiFormation,'ai',options.spaceCap,options.valorCap))
     .slice(-20).reverse();
   const usedElites=Math.min(nElite,elites.length);
   for(const log of elites.slice(0,usedElites))push(repairFormation(log.aiFormation,options.spaceCap,options.valorCap,rng));
@@ -322,7 +328,7 @@ export function runGeneticAlgorithm(options:GARunOptions):GAResultPayload {
     if(performance.now()>=deadline){cutoff=true;break;}
     const next:Individual[]=[...finalists.slice(0,2).map(c=>({...c,units:c.units.map(u=>({...u}))}))];
     const select=()=>{let chosen=parentPool[rng.int(0,parentPool.length)];for(let t=1;t<3;t++){const c=parentPool[rng.int(0,parentPool.length)];if(c.winRate>chosen.winRate||(c.winRate===chosen.winRate&&c.fitness>chosen.fitness))chosen=c;}return chosen;};
-    while(next.length<count){const a=select(),b=select();let units=rng.chance(.75)?crossover(a.units,b.units,options.spaceCap,options.valorCap,rng):a.units.map(u=>({...u}));if(rng.chance(.70))units=mutate(units,options.spaceCap,options.valorCap,rng);next.push({units,fitness:0,winRate:0,hash:hashFormation(units)});}
+    while(next.length<count){const a=select(),b=select();let units=rng.chance(.75)?crossoverFormations(a.units,b.units,options.spaceCap,options.valorCap,rng):a.units.map(u=>({...u}));if(rng.chance(.70))units=mutateFormation(units,options.spaceCap,options.valorCap,rng);next.push({units,fitness:0,winRate:0,hash:hashFormation(units)});}
     population.splice(0,population.length,...next);
   }
   // If no generation completed, return a legal fallback and mark that there was no comparable evaluation.
