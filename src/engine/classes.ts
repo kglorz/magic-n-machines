@@ -28,7 +28,7 @@ export interface ClassDefinition {
 }
 
 export type SynergyTag = 'vanguard' | 'dominion' | 'skirmisher' | 'precision' | 'artillery';
-export const COMBAT_RULES_VERSION = 3;
+export const COMBAT_RULES_VERSION = 4;
 
 export const UNIT_CLASS_IDS: UnitClassId[] = [
   'knight',
@@ -121,7 +121,7 @@ export const CLASS_DEFS: Record<UnitClassId, ClassDefinition> = {
     passiveTier2: 'Both invisibility timers last 2 seconds. Each activation grants a single +30% damage bonus for the next basic attack. A new activation refreshes any unused bonus.',
     superName: { player: 'Shadow Slash', ai: 'Shadow Slash' },
     superTier1: 'Teleports to the farthest reachable enemy within 4 hexes and deals 13 raw damage plus 10% of its missing HP.',
-    superTier3: 'Range increases to 5 hexes, targets the lowest-HP reachable enemy, and penetrates 3 DEF. Kill grants 1 total Mana.',
+    superTier3: 'Up to three shadow clones teleport next to the three furthest eligible enemies within 5 hexes. Each strikes once for 12 damage plus 10% of the target’s missing HP and ignores 3 DEF. The Assassin stays on the hex of the clone that removed the most HP. One or more kills trigger Vanish and refund 1 Mana total.',
   },
   archer: {
     id: 'archer',
@@ -205,7 +205,8 @@ export const CLASS_BALANCE = {
   assassinSuperRadiusT1: 4,
   assassinSuperRadiusT3: 5,
   assassinSuperRawT1: 13,
-  assassinSuperRawT3: 20,
+  assassinSuperRawT3: 12,
+  assassinSuperMaxClones: 3,
   assassinSuperMissingHpPct: 0.1,
   assassinSuperIgnoreDefT3: 3,
   archerRampIntervalT1: 3,

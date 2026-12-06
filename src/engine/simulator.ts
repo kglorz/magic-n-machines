@@ -1,4 +1,4 @@
-import { CLASS_BALANCE, CLASS_DEFS, SynergyTag, getDefaultPSOProfile, getUnitStatsForTier } from './classes';
+import { CLASS_BALANCE, CLASS_DEFS, COMBAT_RULES_VERSION, SynergyTag, getDefaultPSOProfile, getUnitStatsForTier } from './classes';
 import {
   BATTLEFIELD_CONFIG,
   CENTER_ROW,
@@ -17,6 +17,7 @@ import {
   hexNeighbors,
   isAttackFromRear,
   isAttackFromFront,
+  isHexInTeamZone,
   isValidHex,
   offsetToAxial,
 } from './hex';
@@ -32,6 +33,7 @@ import {
   CombatLogEntry,
   PSOWeights,
   PlacedUnit,
+  ShadowSlashTier3Event,
   Team,
   UnitClassId,
   VisualEffect,
@@ -77,6 +79,7 @@ const SUPER_WAIT_TICKS = Math.round((CLASS_BALANCE.superWaitFallbackSec * 1000) 
 const TICKS_PER_SECOND = 1000 / CLASS_BALANCE.tickMs;
 const VANISH_TICKS = Math.round(CLASS_BALANCE.assassinStealthSec * TICKS_PER_SECOND);
 const AMBUSH_MULTIPLIER = 1.3;
+const SHADOW_SLASH_EFFECT_TICKS = 8;
 
 function getMoveTicks(ctx: SimContext, unit: BattleUnitState): number {
   const frenzy = unit.frenzyTicks > 0
@@ -199,9 +202,9 @@ function unitLabel(u: BattleUnitState): string {
   return `${name} T${u.tier}`;
 }
 
-function addLog(ctx: SimContext, team: Team | 'system', type: CombatLogEntry['type'], message: string, sourceId?: string, targetId?: string) {
+function addLog(ctx: SimContext, team: Team | 'system', type: CombatLogEntry['type'], message: string, sourceId?: string, targetId?: string): CombatLogEntry | undefined {
   if (!ctx.recordLogs) return;
-  ctx.logs.push({
+  const entry = {
     tick: ctx.tick,
     timeSec: +(ctx.tick * (CLASS_BALANCE.tickMs / 1000)).toFixed(2),
     team,
@@ -209,7 +212,9 @@ function addLog(ctx: SimContext, team: Team | 'system', type: CombatLogEntry['ty
     message,
     sourceId,
     targetId,
-  });
+  } satisfies CombatLogEntry;
+  ctx.logs.push(entry);
+  return entry;
 }
 
 function addEffect(ctx: SimContext, eff: Omit<VisualEffect, 'id' | 'maxTtlTicks'>) {
@@ -465,10 +470,13 @@ function getMageSplashTargets(ctx: TargetingContext, unit: BattleUnitState, targ
   );
 }
 
-function getBasicDamageOutcomes(ctx: TargetingContext, attacker: BattleUnitState, target: BattleUnitState): { normal: number; critical: number; critChance: number } {
+function getEffectiveCritChance(ctx: TargetingContext, attacker: BattleUnitState): number {
   const precisionRank = CLASS_DEFS[attacker.classId].tags.includes('precision') ? ctx.synergyRanks[attacker.team].precision ?? 0 : 0;
   const critBonus = precisionRank === 3 ? 0.1 : precisionRank === 2 ? 0.05 : 0;
-  const critChance = Math.min(1, attacker.critRate + critBonus);
+  return Math.min(1, attacker.critRate + critBonus);
+}
+
+function getBasicDamageOutcomes(ctx: TargetingContext, attacker: BattleUnitState, target: BattleUnitState): { normal: number; critical: number; critChance: number } {
   const baseRaw = getEffectiveAtk(attacker);
   const ambushReady = attacker.classId === 'assassin' && attacker.vanishBonusReady;
   const damageMultiplier = ambushReady ? AMBUSH_MULTIPLIER : 1;
@@ -483,7 +491,7 @@ function getBasicDamageOutcomes(ctx: TargetingContext, attacker: BattleUnitState
   return {
     normal: adjustedDamage(normalRaw),
     critical: adjustedDamage(criticalRaw),
-    critChance,
+    critChance: getEffectiveCritChance(ctx, attacker),
   };
 }
 
@@ -655,6 +663,10 @@ export function selectOpeningTarget(
   return selectTarget({ units, synergyRanks }, unit, weights[unit.classId]);
 }
 
+function damageAfterDefense(defender: BattleUnitState, rawDamage: number, ignoreDef = 0): number {
+  return Math.max(1, rawDamage - Math.max(0, defender.def - ignoreDef));
+}
+
 function applyDamage(
   ctx: SimContext,
   attacker: BattleUnitState | null,
@@ -666,18 +678,16 @@ function applyDamage(
     ignoreDef?: number;
     label?: string;
     sourceHex?: AxialCoord;
+    batchedStrike?: boolean;
   }
-): { dealt: number; killed: boolean } {
-  if (!defender.alive) return { dealt: 0, killed: false };
+): { actualHPDamage: number; killed: boolean } {
+  if (!defender.alive) return { actualHPDamage: 0, killed: false };
 
-  const effectiveDef = Math.max(0, defender.def - (opts.ignoreDef ?? 0));
-  let dmg = Math.max(1, rawDamage - effectiveDef);
-
-  let totalHitValue = dmg;
-  let hpLoss = dmg;
+  const totalHitValue = damageAfterDefense(defender, rawDamage, opts.ignoreDef);
+  let hpLoss = totalHitValue;
 
   if (defender.shield > 0) {
-    const absorbed = Math.min(defender.shield, dmg);
+    const absorbed = Math.min(defender.shield, totalHitValue);
     defender.shield -= absorbed;
     hpLoss -= absorbed;
   }
@@ -703,20 +713,24 @@ function applyDamage(
 
   if (defender.classId === 'knight' && attacker && opts.label !== 'Freeze Shatter') applyProvocation(ctx, defender);
 
-  addEffect(ctx, {
-    type: 'damage',
-    team: attacker?.team ?? (defender.team === 'player' ? 'ai' : 'player'),
-    q: defender.q,
-    r: defender.r,
-    text: opts.isCrit ? `${totalHitValue}!` : `${totalHitValue}`,
-    isCrit: opts.isCrit,
-    ttlTicks: 14,
-  });
+  if (ctx.recordSnapshots && !opts.batchedStrike) {
+    addEffect(ctx, {
+      type: 'damage',
+      team: attacker?.team ?? (defender.team === 'player' ? 'ai' : 'player'),
+      q: defender.q,
+      r: defender.r,
+      text: opts.isCrit ? `${totalHitValue}!` : `${totalHitValue}`,
+      isCrit: opts.isCrit,
+      ttlTicks: 14,
+    });
+  }
 
-  if (opts.isCrit && attacker) {
-    addLog(ctx, attacker.team, 'crit', `${unitLabel(attacker)} crits ${unitLabel(defender)} for ${totalHitValue}`, attacker.id, defender.id);
-  } else if (opts.label && attacker) {
-    addLog(ctx, attacker.team, 'attack', `${unitLabel(attacker)} hits ${unitLabel(defender)} (${opts.label}) for ${totalHitValue}`, attacker.id, defender.id);
+  if (ctx.recordLogs && attacker) {
+    if (opts.isCrit) {
+      addLog(ctx, attacker.team, 'crit', `${unitLabel(attacker)} crits ${unitLabel(defender)} for ${totalHitValue}`, attacker.id, defender.id);
+    } else if (opts.label) {
+      addLog(ctx, attacker.team, 'attack', `${unitLabel(attacker)} hits ${unitLabel(defender)} (${opts.label}) for ${totalHitValue}`, attacker.id, defender.id);
+    }
   }
 
   let killed = false;
@@ -727,9 +741,9 @@ function applyDamage(
     if (defender.classId === 'assassin') clearVanish(defender);
     if (attacker && attacker.alive) {
       attacker.kills += 1;
-      gainEnergy(attacker, 1);
-      if (attacker.classId === 'assassin') {
-        activateKillVanish(ctx, attacker);
+      if (!opts.batchedStrike) {
+        gainEnergy(attacker, 1);
+        if (attacker.classId === 'assassin') activateKillVanish(ctx, attacker);
       }
       addLog(ctx, attacker.team, 'kill', `${unitLabel(attacker)} eliminated ${unitLabel(defender)}`, attacker.id, defender.id);
     } else {
@@ -737,12 +751,89 @@ function applyDamage(
     }
   }
 
-  return { dealt: totalHitValue, killed };
+  return { actualHPDamage: actualHpLost, killed };
 }
 
-function shadowSlashRadius(ctx: SimContext, unit: BattleUnitState): number {
-  const radius = unit.tier === 3 ? CLASS_BALANCE.assassinSuperRadiusT3 : CLASS_BALANCE.assassinSuperRadiusT1;
-  return radius + Number(ctx.assassinExperiment === 'teleport-reach');
+function singleShadowSlashRadius(ctx: SimContext): number {
+  return CLASS_BALANCE.assassinSuperRadiusT1 + Number(ctx.assassinExperiment === 'teleport-reach');
+}
+
+function getShadowSlashLandings(target: BattleUnitState, occupied: Set<string>): AxialCoord[] {
+  const free = hexNeighbors(target.q, target.r).filter((hex) => !occupied.has(hexKey(hex.q, hex.r)));
+  return free.sort((a, b) => Number(isAttackFromRear(target, target.facingDir, b)) - Number(isAttackFromRear(target, target.facingDir, a)));
+}
+
+function shadowSlashRawDamage(target: BattleUnitState, base: number): number {
+  return base + (target.maxHp - target.hp) * CLASS_BALANCE.assassinSuperMissingHpPct;
+}
+
+interface ShadowSlashCandidate {
+  target: BattleUnitState;
+  distance: number;
+  landings: AxialCoord[];
+}
+
+function planTier3ShadowSlash(ctx: SimContext, unit: BattleUnitState, origin: AxialCoord) {
+  // The caster occupies its origin until every strike resolves.
+  const occupied = getOccupiedSet(ctx);
+  const candidates: ShadowSlashCandidate[] = [];
+  for (const target of ctx.units) {
+    if (!target.alive || target.team === unit.team || isUnitInvisible(target)) continue;
+    const distance = hexDistance(origin, target);
+    if (distance > CLASS_BALANCE.assassinSuperRadiusT3) continue;
+    const landings = getShadowSlashLandings(target, occupied);
+    if (landings.length > 0) candidates.push({ target, distance, landings });
+  }
+  candidates.sort((a, b) => {
+    if (a.distance !== b.distance) return b.distance - a.distance;
+    if (a.target.id === b.target.id) return 0;
+    return a.target.id < b.target.id ? -1 : 1;
+  });
+
+  const assigned = new Map<ShadowSlashCandidate, AxialCoord>();
+  const reservations = new Map<string, ShadowSlashCandidate>();
+  function reserve(candidate: ShadowSlashCandidate, visited: Set<string>): boolean {
+    // Move an earlier reservation only when a new target has no free landing of its own.
+    for (const landing of candidate.landings) {
+      const key = hexKey(landing.q, landing.r);
+      if (visited.has(key) || reservations.has(key)) continue;
+      reservations.set(key, candidate);
+      assigned.set(candidate, landing);
+      return true;
+    }
+    for (const landing of candidate.landings) {
+      const key = hexKey(landing.q, landing.r);
+      if (visited.has(key)) continue;
+      visited.add(key);
+      const reservedBy = reservations.get(key);
+      if (reservedBy && reserve(reservedBy, visited)) {
+        reservations.set(key, candidate);
+        assigned.set(candidate, landing);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  const selected: ShadowSlashCandidate[] = [];
+  for (const candidate of candidates) {
+    if (reserve(candidate, new Set())) selected.push(candidate);
+    if (selected.length === CLASS_BALANCE.assassinSuperMaxClones) break;
+  }
+  return {
+    availableTargets: candidates.length,
+    clones: selected.map((candidate) => {
+      // A candidate enters selected only after a successful reservation.
+      const landing = assigned.get(candidate)!;
+      return {
+        target: candidate.target,
+        distance: candidate.distance,
+        landing,
+        facingDir: closestHexDir(landing, candidate.target, unit.facingDir),
+        rawDamage: shadowSlashRawDamage(candidate.target, CLASS_BALANCE.assassinSuperRawT3),
+      };
+    }),
+  };
 }
 
 function countPotentialSuperTargets(ctx: SimContext, unit: BattleUnitState, primaryTarget: BattleUnitState): number {
@@ -756,7 +847,7 @@ function countPotentialSuperTargets(ctx: SimContext, unit: BattleUnitState, prim
       return enemies.filter((e) => hexDistance(unit, e) === 1).length;
     }
     case 'assassin': {
-      const radius = shadowSlashRadius(ctx, unit);
+      const radius = singleShadowSlashRadius(ctx);
       const occupied = getOccupiedSet(ctx, unit.id);
       const candidates = enemies.filter((e) => {
         if (isUnitInvisible(e)) return false;
@@ -831,22 +922,17 @@ function getSuperUtility(ctx: SimContext, unit: BattleUnitState, target: BattleU
       return Math.max(0, Math.min(1, damage * 0.45 + collisions));
     }
     case 'assassin': {
-      const radius = shadowSlashRadius(ctx, unit);
+      const radius = singleShadowSlashRadius(ctx);
       const occupied = getOccupiedSet(ctx, unit.id);
       const candidates = enemies.filter((enemy) => !isUnitInvisible(enemy) && hexDistance(unit, enemy) <= radius &&
         hexNeighbors(enemy.q, enemy.r).some((hex) => !occupied.has(hexKey(hex.q, hex.r))));
-      candidates.sort((a, b) => unit.tier === 3
-        ? a.hp - b.hp || hexDistance(unit, b) - hexDistance(unit, a) || a.id.localeCompare(b.id)
-        : hexDistance(unit, b) - hexDistance(unit, a) || a.id.localeCompare(b.id));
+      candidates.sort((a, b) => hexDistance(unit, b) - hexDistance(unit, a) || a.id.localeCompare(b.id));
       const victim = candidates[0];
       if (!victim) return 0;
-      const raw = (unit.tier === 3 ? CLASS_BALANCE.assassinSuperRawT3 : CLASS_BALANCE.assassinSuperRawT1) +
-        (victim.maxHp - victim.hp) * CLASS_BALANCE.assassinSuperMissingHpPct;
-      const precisionRank = ctx.synergyRanks[unit.team].precision ?? 0;
-      const critChance = Math.min(1, unit.critRate + (precisionRank === 3 ? 0.1 : precisionRank === 2 ? 0.05 : 0));
-      const def = Math.max(0, victim.def - (unit.tier === 3 ? CLASS_BALANCE.assassinSuperIgnoreDefT3 : 0));
-      const normal = Math.max(1, raw - def);
-      const critical = Math.max(1, Math.ceil(raw * 1.5) - def);
+      const raw = shadowSlashRawDamage(victim, CLASS_BALANCE.assassinSuperRawT1);
+      const critChance = getEffectiveCritChance(ctx, unit);
+      const normal = damageAfterDefense(victim, raw);
+      const critical = damageAfterDefense(victim, Math.ceil(raw * 1.5));
       const killProbability = (1 - critChance) * Number(normal >= victim.hp + victim.shield) + critChance * Number(critical >= victim.hp + victim.shield);
       return Math.max(0, Math.min(1, 0.45 * killProbability + 0.35 * Math.min(1, (normal * (1 - critChance) + critical * critChance) / victim.maxHp) + 0.2));
     }
@@ -881,6 +967,110 @@ function getSuperThreshold(weights: PSOWeights, classId: UnitClassId): number {
       : classId === 'assassin' ? 'p_shadowSlash'
         : classId === 'archer' ? 'p_volley' : 'p_freeze';
   return 0.03 + preference(weights, key) * 0.15;
+}
+
+function tryCastTier3ShadowSlash(ctx: SimContext, unit: BattleUnitState, target: BattleUnitState, weights: PSOWeights): boolean {
+  const origin = { q: unit.q, r: unit.r };
+  const plan = planTier3ShadowSlash(ctx, unit, origin);
+  if (plan.clones.length === 0) return false;
+
+  const critChance = getEffectiveCritChance(ctx, unit);
+  const executionWeight = 0.2 + 0.25 * preference(weights, 'w_execute');
+  const backlineWeight = 0.03 + 0.09 * preference(weights, 'w_backline');
+  const ignoreDef = CLASS_BALANCE.assassinSuperIgnoreDefT3;
+  let utility = 0.12;
+  for (const { target: victim, rawDamage: raw } of plan.clones) {
+    const normal = Math.max(0, damageAfterDefense(victim, raw, ignoreDef) - victim.shield);
+    const critical = Math.max(0, damageAfterDefense(victim, Math.ceil(raw * 1.5), ignoreDef) - victim.shield);
+    const expectedDamage = Math.min(victim.hp, normal) * (1 - critChance) + Math.min(victim.hp, critical) * critChance;
+    const killChance = Number(normal >= victim.hp) * (1 - critChance) + Number(critical >= victim.hp) * critChance;
+    utility += 0.5 * expectedDamage / victim.maxHp + executionWeight * killChance;
+    if (victim.range > 1) utility += backlineWeight * expectedDamage / victim.hp;
+  }
+  const basicUtility = hexDistance(unit, target) <= unit.range ? getBasicActionUtility(ctx, unit, target) : 0;
+  const meetsThreshold = Math.min(1, utility) - basicUtility >= getSuperThreshold(weights, unit.classId);
+  if (!meetsThreshold && unit.superWaitTicks < SUPER_WAIT_TICKS) return false;
+
+  // The plan is fixed before any strike can change HP, occupancy, or visibility.
+  unit.energy -= unit.maxEnergy;
+  unit.superWaitTicks = 0;
+  cancelKillVanish(ctx, unit, 'Shadow Slash');
+  const castLog = ctx.recordLogs
+    ? addLog(ctx, unit.team, 'super', `${unitLabel(unit)} casts ${CLASS_DEFS.assassin.superName[unit.team]} with ${plan.clones.length} ${plan.clones.length === 1 ? 'clone' : 'clones'}!`, unit.id)
+    : undefined;
+  const originFacingDir = unit.facingDir;
+  const results: ShadowSlashTier3Event['clones'] | undefined = ctx.recordSnapshots || castLog ? [] : undefined;
+  let winningCloneIndex = 0;
+  let highestDamage = -Infinity;
+  let killedAny = false;
+
+  for (const [index, { target: victim, landing, distance, facingDir, rawDamage: raw }] of plan.clones.entries()) {
+    const critical = ctx.rng.chance(critChance);
+    const { actualHPDamage, killed } = applyDamage(ctx, unit, victim, critical ? Math.ceil(raw * 1.5) : raw, {
+      isRanged: false,
+      isCrit: critical,
+      ignoreDef,
+      label: 'Shadow Slash',
+      batchedStrike: true,
+    });
+    // The plan is already ordered by distance and ID. Keep the first result on a tie.
+    if (actualHPDamage > highestDamage + 1e-9) {
+      winningCloneIndex = index;
+      highestDamage = actualHPDamage;
+    }
+    killedAny ||= killed;
+    results?.push({
+      targetId: victim.id,
+      targetHex: { q: victim.q, r: victim.r },
+      landingHex: landing,
+      facingDir,
+      targetDistance: distance,
+      actualHPDamage,
+      critical,
+      killed,
+    });
+  }
+
+  const winner = plan.clones[winningCloneIndex];
+  unit.q = winner.landing.q;
+  unit.r = winner.landing.r;
+  unit.facingDir = winner.facingDir;
+  const energyBeforeRefund = unit.energy;
+  if (killedAny) {
+    gainEnergy(unit, 1);
+    activateKillVanish(ctx, unit);
+  }
+  // Occupancy and pathfinding read current unit coordinates. Refresh any targets displaced by the blink.
+  unit.targetId = selectTarget(ctx, unit, weights)?.id ?? null;
+  for (const enemy of ctx.units) {
+    if (enemy.alive && enemy.team !== unit.team && enemy.targetId === unit.id) {
+      enemy.targetId = selectTarget(ctx, enemy, getWeightsForUnit(ctx, enemy))?.id ?? null;
+    }
+  }
+
+  if (results) {
+    const opposingTeam = unit.team === 'player' ? 'ai' : 'player';
+    const shadowSlash: ShadowSlashTier3Event = {
+      assassinId: unit.id,
+      timestampMs: ctx.tick * CLASS_BALANCE.tickMs,
+      origin,
+      originFacingDir,
+      initialVanishActive: unit.initialVanishTicks > 0,
+      criticalChance: critChance,
+      availableTargets: plan.availableTargets,
+      clones: results,
+      winningCloneIndex,
+      finalPosition: winner.landing,
+      manaRefund: unit.energy - energyBeforeRefund,
+      vanishTriggered: killedAny,
+      activationReason: meetsThreshold ? 'utility' : 'patience',
+      superPatience: preference(weights, 'p_shadowSlash'),
+      backlineInfiltration: !isHexInTeamZone(origin.q, origin.r, opposingTeam) && isHexInTeamZone(unit.q, unit.r, opposingTeam),
+    };
+    if (castLog) castLog.shadowSlash = shadowSlash;
+    addEffect(ctx, { type: 'shadow_slash', team: unit.team, ...origin, shadowSlash, ttlTicks: SHADOW_SLASH_EFFECT_TICKS });
+  }
+  return true;
 }
 
 function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitState): boolean {
@@ -956,24 +1146,20 @@ function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitSta
       return true;
     }
     case 'assassin': {
-      const radius = shadowSlashRadius(ctx, unit);
+      const radius = singleShadowSlashRadius(ctx);
       const occupied = getOccupiedSet(ctx, unit.id);
       const sorted = enemies
         .filter((e) => !isUnitInvisible(e) && hexDistance(unit, e) <= radius)
-        .sort((a, b) => unit.tier === 3
-          ? a.hp - b.hp || hexDistance(unit, b) - hexDistance(unit, a) || a.id.localeCompare(b.id)
-          : hexDistance(unit, b) - hexDistance(unit, a) || a.id.localeCompare(b.id));
+        .sort((a, b) => hexDistance(unit, b) - hexDistance(unit, a) || a.id.localeCompare(b.id));
 
       let chosenEnemy: BattleUnitState | null = null;
       let destHex: AxialCoord | null = null;
 
       for (const cand of sorted) {
-        const freeAdj = hexNeighbors(cand.q, cand.r).filter((h) => !occupied.has(hexKey(h.q, h.r)));
+        const freeAdj = getShadowSlashLandings(cand, occupied);
         if (freeAdj.length > 0) {
-          // Prefer rear hex of target if available
-          const rearFree = freeAdj.filter((h) => isAttackFromRear(cand, cand.facingDir, h));
           chosenEnemy = cand;
-          destHex = rearFree.length > 0 ? rearFree[0] : freeAdj[0];
+          destHex = freeAdj[0];
           break;
         }
       }
@@ -999,14 +1185,9 @@ function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitSta
         ttlTicks: 10,
       });
 
-      const rawBase = unit.tier === 3 ? CLASS_BALANCE.assassinSuperRawT3 : CLASS_BALANCE.assassinSuperRawT1;
-      const missingHpBonus = (chosenEnemy.maxHp - chosenEnemy.hp) * CLASS_BALANCE.assassinSuperMissingHpPct;
-      const precisionRank = CLASS_DEFS[unit.classId].tags.includes('precision') ? ctx.synergyRanks[unit.team].precision ?? 0 : 0;
-      const critBonus = precisionRank === 3 ? 0.1 : precisionRank === 2 ? 0.05 : 0;
-      const isCrit = ctx.rng.chance(Math.min(1, unit.critRate + critBonus));
-      const uncritDamage = rawBase + missingHpBonus;
+      const isCrit = ctx.rng.chance(getEffectiveCritChance(ctx, unit));
+      const uncritDamage = shadowSlashRawDamage(chosenEnemy, CLASS_BALANCE.assassinSuperRawT1);
       const rawDamage = isCrit ? Math.ceil(uncritDamage * 1.5) : uncritDamage;
-      const ignoreDef = unit.tier === 3 ? CLASS_BALANCE.assassinSuperIgnoreDefT3 : 0;
 
       addEffect(ctx, {
         type: 'melee_swipe',
@@ -1023,7 +1204,6 @@ function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitSta
       applyDamage(ctx, unit, chosenEnemy, rawDamage, {
         isRanged: false,
         isCrit,
-        ignoreDef,
         sourceHex: { q: unit.q, r: unit.r },
       });
 
@@ -1143,11 +1323,7 @@ function performBasicAttack(ctx: SimContext, unit: BattleUnitState, target: Batt
   unit.attackCount += 1;
 
   const isRanged = unit.range > 1;
-  const precisionRank = CLASS_DEFS[unit.classId].tags.includes('precision') ? ctx.synergyRanks[unit.team].precision ?? 0 : 0;
-  const critBonus = precisionRank === 3 ? 0.1 : precisionRank === 2 ? 0.05 : 0;
-  const critChance = Math.min(1, unit.critRate + critBonus);
-
-  const isCrit = ctx.rng.chance(critChance);
+  const isCrit = ctx.rng.chance(getEffectiveCritChance(ctx, unit));
   const effectiveAtk = getEffectiveAtk(unit);
   let rawDamage = isCrit ? Math.ceil(effectiveAtk * 1.5) : effectiveAtk;
   if (unit.classId === 'assassin' && unit.vanishBonusReady) {
@@ -1624,15 +1800,20 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
       const distAfterMove = hexDistance(u, target);
       if (u.actionCooldownTicks <= 0) {
         if (u.energy >= u.maxEnergy && !(u.classId === 'archer' && u.overdriveTicks > 0)) {
-          const superUtility = getSuperUtility(ctx, u, target);
-          const normalUtility = getBasicActionUtility(ctx, u, target);
-          const canCastNow = superUtility > 0.02 && (
-            superUtility - normalUtility >= getSuperThreshold(weights, u.classId) ||
-            u.superWaitTicks >= SUPER_WAIT_TICKS
-          );
-          if (canCastNow && (u.classId === 'knight' || u.classId === 'assassin' || distAfterMove <= u.range || u.classId === 'archer')) {
-            const casted = castSuper(ctx, u, target);
-            if (casted) {
+          if (u.classId === 'assassin' && u.tier === 3) {
+            if (tryCastTier3ShadowSlash(ctx, u, target, weights)) {
+              u.actionCooldownTicks = getActionIntervalTicks(ctx, u);
+              continue;
+            }
+          } else {
+            const superUtility = getSuperUtility(ctx, u, target);
+            const normalUtility = getBasicActionUtility(ctx, u, target);
+            const canCastNow = superUtility > 0.02 && (
+              superUtility - normalUtility >= getSuperThreshold(weights, u.classId) ||
+              u.superWaitTicks >= SUPER_WAIT_TICKS
+            );
+            if (canCastNow && (u.classId === 'knight' || u.classId === 'assassin' || distAfterMove <= u.range || u.classId === 'archer') &&
+                castSuper(ctx, u, target)) {
               u.actionCooldownTicks = getActionIntervalTicks(ctx, u);
               continue;
             }
@@ -1684,6 +1865,7 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
 
   return {
     battlefieldVersion: BATTLEFIELD_CONFIG.version,
+    rulesVersion: COMBAT_RULES_VERSION,
     winner,
     ticks: ctx.tick,
     durationMs: ctx.tick * CLASS_BALANCE.tickMs,

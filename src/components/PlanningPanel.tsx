@@ -351,7 +351,7 @@ export function RightInspectorPanel({
                 </section>
                 <section>
                   <h4 className="prep-label">Super · {def.superName[team]} <span>{def.energyCost} Mana</span></h4>
-                  <p>{def.superTier1}</p>
+                  {(unit.classId !== 'assassin' || unit.tier < 3) && <p>{def.superTier1}</p>}
                   {unit.tier === 3 && <p>{def.superTier3}</p>}
                 </section>
               </div>

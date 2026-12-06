@@ -207,6 +207,7 @@ function drawUnitShape(
     superPulse?: number;
     spriteAnimation?: SpriteAnimation;
     spriteFrame?: number;
+    effectOpacity?: number;
     prepPortrait?: boolean;
   }
 ) {
@@ -229,6 +230,7 @@ function drawUnitShape(
   } else if (!alive) {
     ctx.globalAlpha = 0.2;
   }
+  ctx.globalAlpha *= opts.effectOpacity ?? 1;
 
   // Vanish shimmer ring for Assassin / .exe, including the initial battle state.
   if (opts.stealthed && alive && !opts.ghostOverlay && !opts.placementGhost) {
@@ -579,8 +581,59 @@ function drawVisualEffect(
   eff: VisualEffect,
   layout: BoardLayout,
   showDamageNumbers: boolean,
-  colorBlindMode: boolean
+  colorBlindMode: boolean,
+  reducedMotion = false
 ) {
+  if (eff.type === 'shadow_slash' && eff.shadowSlash) {
+    const cast = eff.shadowSlash;
+    const frame = eff.maxTtlTicks - eff.ttlTicks;
+    const origin = axialToPixel(cast.origin.q, cast.origin.r, layout.radius, layout.originX, layout.originY);
+    if (!reducedMotion && frame < 3) {
+      drawUnitShape(ctx, origin.x, origin.y, layout.radius, 'assassin', eff.team, 3, cast.originFacingDir, {
+        colorBlind: colorBlindMode, spriteAnimation: 'super', spriteFrame: frame, stealthed: cast.initialVanishActive,
+      });
+    }
+
+    for (const [index, clone] of cast.clones.entries()) {
+      const landing = axialToPixel(clone.landingHex.q, clone.landingHex.r, layout.radius, layout.originX, layout.originY);
+      if (!reducedMotion && frame === 2) {
+        const angle = Math.atan2(landing.y - origin.y, landing.x - origin.x);
+        const offset = layout.radius * 0.45;
+        drawUnitShape(ctx, origin.x + Math.cos(angle) * offset, origin.y + Math.sin(angle) * offset,
+          layout.radius, 'assassin', eff.team, 3, clone.facingDir, {
+            colorBlind: colorBlindMode, spriteAnimation: 'super', spriteFrame: frame, effectOpacity: 0.5,
+          });
+      }
+      if (!reducedMotion && frame >= 3 && frame <= 4) {
+        drawVisualEffect(ctx, {
+          ...eff, type: 'teleport', targetQ: clone.landingHex.q, targetR: clone.landingHex.r,
+          ttlTicks: 5 - frame, maxTtlTicks: 2,
+        }, layout, showDamageNumbers, colorBlindMode);
+      }
+      if (!reducedMotion && frame >= 4 && frame <= 6) {
+        drawUnitShape(ctx, landing.x, landing.y, layout.radius, 'assassin', eff.team, 3, clone.facingDir, {
+          colorBlind: colorBlindMode, spriteAnimation: 'super', spriteFrame: frame,
+          effectOpacity: frame === 6 && index !== cast.winningCloneIndex ? 0.3 : 0.72,
+        });
+      }
+      const strikeFrame = reducedMotion ? 0 : 5;
+      if (frame >= strikeFrame && frame < strikeFrame + 2) {
+        drawVisualEffect(ctx, {
+          ...eff, id: `${eff.id}_${index}`, type: 'melee_swipe', ...clone.landingHex,
+          targetQ: clone.targetHex.q, targetR: clone.targetHex.r, isCrit: clone.critical,
+          ttlTicks: strikeFrame + 4 - frame, maxTtlTicks: 4,
+        }, layout, showDamageNumbers, colorBlindMode);
+      }
+      if (frame >= strikeFrame) {
+        const damage = Number(clone.actualHPDamage.toFixed(2));
+        drawVisualEffect(ctx, {
+          ...eff, type: 'damage', ...clone.targetHex, text: clone.critical ? `${damage}!` : String(damage),
+          isCrit: clone.critical, ttlTicks: 8 + strikeFrame - frame, maxTtlTicks: 8,
+        }, layout, showDamageNumbers, colorBlindMode);
+      }
+    }
+    return;
+  }
   const progress = 1 - eff.ttlTicks / Math.max(1, eff.maxTtlTicks);
   const alpha = Math.max(0, 1 - progress * 0.85);
   const pos = axialToPixel(eff.q, eff.r, layout.radius, layout.originX, layout.originY);
@@ -1186,7 +1239,10 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
         curR = prev.fromR + (prev.toR - prev.fromR) * mt;
       }
 
-      if (!reduced && (u.q !== prev.toQ || u.r !== prev.toR)) {
+      const shadowSlashCast = u.classId === 'assassin' && u.tier === 3 && battleSnapshot.effects.some(({ shadowSlash }) =>
+        shadowSlash?.assassinId === u.id && shadowSlash.timestampMs === battleSnapshot.elapsedMs);
+      if (shadowSlashCast) prev.lungeStartMs = undefined;
+      if (!reduced && !shadowSlashCast && (u.q !== prev.toQ || u.r !== prev.toR)) {
         const stepDist = hexDistance({ q: prev.toQ, r: prev.toR }, { q: u.q, r: u.r });
         prev.fromQ = curQ;
         prev.fromR = curR;
@@ -1194,7 +1250,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
         prev.toR = u.r;
         prev.moveStartMs = now;
         prev.moveDurationMs = stepDist > 1 ? 95 : 155;
-      } else if (reduced) {
+      } else if (reduced || shadowSlashCast) {
         prev.fromQ = u.q;
         prev.fromR = u.r;
         prev.toQ = u.q;
@@ -1238,7 +1294,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
       }
 
       // Super cast halo burst when energy drains to 0 from full
-      if (!reduced && u.alive && prev.lastEnergy >= u.maxEnergy && u.energy === 0) {
+      if (!reduced && !shadowSlashCast && u.alive && prev.lastEnergy >= u.maxEnergy && u.energy === 0) {
         anim.superBursts.push({
           unitId: u.id,
           q: u.q,
@@ -1593,6 +1649,11 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
       // Draw only living units so hexes vacated by dead units appear unoccupied
       for (const u of battleSnapshot.units) {
         if (!u.alive) continue;
+        const shadowSlash = u.classId === 'assassin' && u.tier === 3
+          ? battleSnapshot.effects.find(({ shadowSlash: cast }) =>
+              cast?.assassinId === u.id && cast.finalPosition.q === u.q && cast.finalPosition.r === u.r)
+          : undefined;
+        if (!reduced && shadowSlash && shadowSlash.ttlTicks > 1) continue;
         const vis = unitPixelPos.get(u.id) ?? {
           ...axialToPixel(u.q, u.r, layout.radius, layout.originX, layout.originY),
           hpGhost: undefined,
@@ -1606,7 +1667,10 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
         const hopElapsed = now - (tween?.moveStartMs ?? -Infinity);
         let spriteAnimation: SpriteAnimation = 'idle';
         let spriteFrame = Math.floor(battleSnapshot.tick / 2) % 8;
-        if (burst) {
+        if (!reduced && shadowSlash?.ttlTicks === 1) {
+          spriteAnimation = 'super';
+          spriteFrame = 7;
+        } else if (burst) {
           spriteAnimation = 'super';
           spriteFrame = 8 * (now - burst.startMs) / burst.durationMs;
         } else if (attackElapsed < 150) {
@@ -1716,7 +1780,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
       }
 
       for (const eff of battleSnapshot.effects) {
-        drawVisualEffect(ctx, eff, layout, settings.showDamageNumbers, settings.colorBlindMode);
+        drawVisualEffect(ctx, eff, layout, settings.showDamageNumbers, settings.colorBlindMode, reduced);
       }
     } else {
       // Planning / AI Preparing / PSO Tuning view

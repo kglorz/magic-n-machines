@@ -4,7 +4,7 @@ This file documents the unit rules currently implemented in the game engine. Uni
 
 ## Global combat rules
 
-- Humanity deploys in columns 0–2 of the 7-row × 9-column battlefield. H.I.M. deploys in columns 6–8. Once combat starts, movement and abilities can use all 63 hexes. [Battlefield rules](battlefield.md)
+- Humanity deploys in columns 0–2 of the 7-row × 9-column battlefield. H.I.M. deploys in columns 6–8. Once combat starts, movement and abilities can use all 63 hexes.
 - Each unit uses 1 Army Space and has exactly two synergy tags. Duplicate units count separately.
 - Combat runs for 30 seconds at 50 ms per simulation tick (600 ticks). If both teams still have units, combat enters sudden death.
 - At 30 seconds, units stop moving, attacking, casting, healing, gaining Mana, and triggering passives. Every following 50 ms, each living unit loses 1 actual HP. This ignores DEF and shields. The last team with a survivor wins. If both teams lose their last units on the same tick, the existing player-win tie rule applies.
@@ -117,14 +117,20 @@ Battle playback shows the Vanish effect from its opening frame, with independent
 
 ### Super - Shadow Slash
 
-Costs 3 Mana. Teleports to an available hex next to a reachable enemy within range, then deals raw damage equal to its tier's base plus 10% of the target's missing HP. This Super can critically hit at the Assassin's normal critical chance; it is not a guaranteed critical hit.
+Shadow Slash costs 3 Mana at every tier. Each strike can critically hit at the Assassin's critical chance, including Precision, and adds 10% of the target's missing HP to its base raw damage.
 
-| Tier | Base raw damage | Range | Target priority | DEF penetration | Kill Mana |
+| Tier | Base raw damage per strike | Range | Target priority | DEF ignored | Mana refunded on a kill |
 | --- | ---: | ---: | --- | ---: | ---: |
-| T1-T2 | 13 | 4 hexes | Farthest reachable | 0 | 1 total |
-| T3 | 20 | 5 hexes | Lowest-HP reachable | 3 | 1 total |
+| T1-T2 | 13 | 4 hexes | Furthest eligible enemy | 0 | 0 |
+| T3 | 12 | 5 hexes | Up to three furthest eligible enemies | 3 | 1 per cast |
 
-The ordinary kill reward is the Assassin Super's single Mana on a kill; there is no additional refund.
+At T1-T2 the Assassin teleports to a free hex next to its target. At T3, the Assassin ranks living, directly targetable enemies by hex distance from the cast position, furthest first. Equal distances use ascending unit ID. Each clone reserves a different free hex next to its target and faces that target. Blocked enemies are skipped. The cast uses any of the battlefield's 63 hexes for landings, including the neutral zone and enemy deployment area. If no clone can land, the Assassin keeps its Mana and continues normal combat.
+
+The clone strikes resolve together as one action. Each deals 12 raw damage plus 10% of the target's missing HP, ignores up to 3 DEF, and rolls its own critical hit. The original Assassin receives all kill and damage credit. It permanently moves to the landing hex of the clone that removed the most HP after shields, DEF, and the target's remaining HP limit. Equal damage, including all-zero results, follows the same distance and unit ID priority. The Assassin keeps its unit ID, stats and combat state and resumes normal target selection from the new position.
+
+Casting clears kill-triggered Vanish and preserves the opening timer. One or more clone kills activate kill-triggered Vanish once and refund 1 Mana total. Clone strikes leave any Ambush bonus ready for the next basic attack and grant no basic-attack Mana.
+
+Battle playback records the cast origin, each target and landing, actual HP lost, critical hits, kills, the winning destination, Vanish and the Mana refund. It animates the clones as temporary effects using the caster's faction and the existing 8-direction, 8-frame sprite sheets or faction-colored placeholders. The effect can finish after the last combat snapshot. GA and PSO use the same combat rules without recording playback.
 
 **Strength:** High immediate basic-attack damage and execution pressure. **Weakness:** Durable targets, shields, and securing the first kill.
 

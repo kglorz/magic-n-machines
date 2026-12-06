@@ -19,12 +19,11 @@ A single-player tactical autobattler on a 7-row × 9-column hex grid. Humanity d
 
 ## Gameplay documentation
 
-- Unit stats, tier upgrades, and the current rules for Vanish and Sudden Death. [Epoch Unit Codex](docs/codex.md)
-- Board dimensions, formation migration, sprite sheets, and benchmark reproduction. [Battlefield](docs/battlefield.md)
-- Comparative combat and optimizer measurements. [Battlefield Balance Report](docs/battlefield-balance.md)
+- Unit stats, tier upgrades, and the current rules for Shadow Slash, Vanish and Sudden Death. [Epoch Unit Codex](docs/codex.md)
 - Target selection, AI difficulty, and seeded evaluation. [How the Machines learn](docs/algorithm.md)
+- Seeded matchups and simulation timings for the Tier 3 Shadow Slash rework. [Shadow Slash balance](docs/shadow-slash-balance.md)
 - The original gameplay design brief. [Core Gameplay Mechanics](public/assets/aistudio/core-mechanics_d52a08cf.md)
 
 ## Verification
 
-Run `npm run lint` for TypeScript checking, `npm test` for seeded combat and optimizer regressions, and `npm run build` for the production bundle. Run `npm run benchmark:battlefield` to reproduce the old-board comparison and the three Assassin experiments.
+Run `npm run lint` for TypeScript checking, `npm test` for seeded combat and optimizer regressions, and `npm run build` for the production bundle.

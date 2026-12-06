@@ -1,5 +1,7 @@
 # Epoch: Core Gameplay Mechanics & AI Architecture
 
+This is the original design brief. The current unit and battlefield rules are maintained in the [Epoch Unit Codex](../../../docs/codex.md).
+
 ## 1. Campaign & Match Hierarchy (`Epoch` -> `Year 1-5`)
 **Epoch** uses a two-tier temporal progression structure that mirrors a machine learning training pipeline:
 
@@ -83,9 +85,8 @@ Both factions share identical base stats, Army Space costs, and kit mechanics.
    * **Passive (*Frenzy* / *Redline*):** Gains **+2 ATK** when below **50% HP** and heals **2 HP** on every 3rd basic attack. *(Tier 2 / Gen 2:* Basic attacks cleave the **2 hexes adjacent** to the primary target for **3 damage**.)
    * **Super (*Seismic Cleave* / *Gyro Slam* - 4 Pips):** Deals **9 raw damage** to all **6 surrounding hexes**. *(Tier 3 / Gen 3:* Knocks hit enemies back **1 hex** radially, stunning them for **1 second** on collision with a board edge or another unit.)
 
-3. **Assassin / Glitch (Burst Diver - 1 Space)**
-   * **Passive (*Backstabber* / *Backdoor*):** Gains **+40% Crit Chance** (75% total) when attacking an enemy from any of their **3 rear hexes**. *(Tier 2 / Gen 2:* Rear-hex attacks have **100% Crit Chance** and ignore **1 DEF**.)
-   * **Super (*Shadow Slash* / *Zero-Day* - 3 Pips):** Teleports to an empty hex adjacent to the lowest-HP enemy within a **3-hex radius** and strikes for **guaranteed critical damage** (**11 raw damage** at Tier 1). *(Tier 3 / Gen 3:* Teleport radius increases to **4 hexes**, and killing the target refunds **2 Energy Pips**.)
+3. **Assassin / .exe (Burst Diver - 1 Space)**
+   * The current Assassin uses **Vanish** and **Shadow Slash** on both factions. At Tier 3, Shadow Slash sends up to three clones to the furthest eligible enemies within five hexes and moves the Assassin to the landing that produced the most actual HP damage. [Assassin rules](../../../docs/codex.md#super---shadow-slash)
 
 4. **Archer / Bolt (Line DPS - 1 Space)**
    * **Passive (*Rapid Rhythm* / *Overclock*):** Every **4th basic attack** increases Attack Speed by **+15%** for the rest of the Year (stacking up to 3x). *(Tier 2 / Gen 2:* Triggers every **3rd attack** and stacks up to 4x.)

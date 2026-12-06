@@ -63,6 +63,36 @@ export interface CombatLogEntry {
   message: string;
   sourceId?: string;
   targetId?: string;
+  shadowSlash?: ShadowSlashTier3Event;
+}
+
+export interface ShadowSlashCloneResult {
+  targetId: string;
+  targetHex: AxialCoord;
+  landingHex: AxialCoord;
+  facingDir: number;
+  targetDistance: number;
+  actualHPDamage: number;
+  critical: boolean;
+  killed: boolean;
+}
+
+export interface ShadowSlashTier3Event {
+  assassinId: string;
+  timestampMs: number;
+  origin: AxialCoord;
+  originFacingDir: number;
+  initialVanishActive: boolean;
+  criticalChance: number;
+  availableTargets: number;
+  clones: ShadowSlashCloneResult[];
+  winningCloneIndex: number;
+  finalPosition: AxialCoord;
+  manaRefund: number;
+  vanishTriggered: boolean;
+  activationReason: 'utility' | 'patience';
+  superPatience: number;
+  backlineInfiltration: boolean;
 }
 
 export type VisualEffectType =
@@ -72,6 +102,7 @@ export type VisualEffectType =
   | 'flower_aoe'
   | 'cone_rays'
   | 'teleport'
+  | 'shadow_slash'
   | 'taunt_ring'
   | 'shatter'
   | 'projectile'
@@ -93,6 +124,7 @@ export interface VisualEffect {
   projectileStyle?: 'arrow' | 'orb' | 'super_orb';
   text?: string;
   isCrit?: boolean;
+  shadowSlash?: ShadowSlashTier3Event;
   ttlTicks: number;
   maxTtlTicks: number;
 }
@@ -158,6 +190,7 @@ export interface BattleSnapshot {
 
 export interface BattleResult {
   battlefieldVersion?: number;
+  rulesVersion?: number;
   winner: Team;
   ticks: number;
   durationMs: number;

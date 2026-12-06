@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { computeBoardLayout } from '../components/battlefieldLayout';
 import { getSpriteFrame } from '../components/unitSprites';
-import { COMBAT_RULES_VERSION, getDefaultPSOProfile, getUnitStatsForTier, UNIT_CLASS_IDS } from './classes';
+import { CLASS_BALANCE, COMBAT_RULES_VERSION, getDefaultPSOProfile, getUnitStatsForTier, UNIT_CLASS_IDS } from './classes';
 import { autoFillFormation, getInvestedValor, validateFormation, YEAR_SCHEDULE } from './economy';
 import { crossoverFormations, mutateFormation, repairFormation, runGeneticAlgorithm } from './ga';
 import {
@@ -133,9 +133,11 @@ test('mixed supers keep all recorded positions inside the battlefield', () => {
   const player = UNIT_CLASS_IDS.map((classId, index) => placed(`p${index}`, classId, 3, 2, [3, 2, 6, 5, 0][index]));
   const ai = UNIT_CLASS_IDS.map((classId, index) => placed(`a${index}`, classId, 3, 6, [0, 2, 1, 6, 5][index]));
   const observed = new Set<string>();
-  for (const seed of [1, 6, 14, 17, 61]) {
+  const cloneFactions = new Set<Team>();
+  const cloneZones = new Set<Team | null>();
+  for (const seed of [1, 2, 6, 14, 17, 61]) {
     const result = runBattleSimulation({
-      playerFormation: player, aiFormation: ai, seed, isOverclock: false, recordSnapshots: true,
+      playerFormation: player, aiFormation: ai, seed, isOverclock: seed === 2, recordSnapshots: true,
     });
     for (const snapshot of result.snapshots!) {
       assert.ok(snapshot.units.every((unit) => isValidHex(unit.q, unit.r)));
@@ -145,12 +147,27 @@ test('mixed supers keep all recorded positions inside the battlefield', () => {
         if (effect.targetQ !== undefined && effect.targetR !== undefined) {
           assert.ok(isValidHex(effect.targetQ, effect.targetR));
         }
+        const cast = effect.shadowSlash;
+        if (!cast) continue;
+        assert.ok(cast.timestampMs <= CLASS_BALANCE.maxBattleSec * 1000);
+        const assassin = snapshot.units.find((unit) => unit.id === cast.assassinId);
+        assert.equal(effect.team, assassin?.team);
+        cloneFactions.add(effect.team);
+        for (const clone of cast.clones) {
+          assert.ok(isValidHex(clone.landingHex.q, clone.landingHex.r));
+          assert.equal(hexDistance(clone.landingHex, clone.targetHex), 1);
+          assert.equal(hexDistance(cast.origin, clone.targetHex), clone.targetDistance);
+          assert.ok(clone.targetDistance <= 5);
+          cloneZones.add(getZoneForHex(clone.landingHex.q, clone.landingHex.r));
+        }
       }
     }
   }
-  for (const type of ['teleport', 'barbarian_cleave', 'cone_rays', 'flower_aoe']) {
+  for (const type of ['shadow_slash', 'barbarian_cleave', 'cone_rays', 'flower_aoe']) {
     assert.ok(observed.has(type), `expected at least one ${type} effect`);
   }
+  assert.deepEqual(cloneFactions, new Set(['player', 'ai']));
+  assert.deepEqual(cloneZones, new Set(['player', null, 'ai']));
 });
 
 test('promotion stats match the codex on the new board', () => {

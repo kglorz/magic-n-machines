@@ -182,7 +182,9 @@ export const UnitTooltip: React.FC<UnitTooltipProps> = ({ info }) => {
               {liveStatus ? liveStatus.superStatus : `${def.energyCost} Mana`}
             </span>
           </div>
-          <div className="text-[11px] text-[var(--text-secondary)] leading-snug">{def.superTier1}</div>
+          {(info.classId !== 'assassin' || info.tier < 3) && (
+            <div className="text-[11px] text-[var(--text-secondary)] leading-snug">{def.superTier1}</div>
+          )}
           <div
             className="text-[11px] leading-snug"
             style={{ color: info.tier >= 3 ? 'var(--gold)' : 'var(--text-muted)' }}

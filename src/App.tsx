@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BattlePanel } from './components/BattlePanel';
+import { getPlaybackEndIndex, getPlaybackSnapshot } from './components/battlePlayback';
 import { EpochSummaryScreen } from './components/EpochSummaryScreen';
 import { HexBoardCanvas, HoverUnitInfo } from './components/HexBoardCanvas';
 import {
@@ -670,12 +671,15 @@ export default function App() {
     settings.autoTunePlayer,
   ]);
 
-  // Battle playback loop (crisp 50ms base tick / speed, with a brief opening beat at tick 0)
+  const playbackEndIndex = activeBattle?.snapshots
+    ? getPlaybackEndIndex(activeBattle.snapshots, window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    : -1;
+
+  // Playback may finish a visual effect after the last combat snapshot.
   useEffect(() => {
     if (campaign.phase !== 'BATTLE' || !isPlaying || !activeBattle?.snapshots) return;
 
-    const total = activeBattle.snapshots.length;
-    if (tickIndex >= total - 1) {
+    if (tickIndex >= playbackEndIndex) {
       setIsPlaying(false);
       if (!isReplayMode) {
         finalizeBattleResult(activeBattle, campaign, campaign.lastPsoStats);
@@ -688,7 +692,7 @@ export default function App() {
         ? Math.max(90, Math.round(320 / battleSpeed))
         : Math.max(12, Math.round(50 / battleSpeed));
     const id = window.setTimeout(() => {
-      setTickIndex((prev) => Math.min(total - 1, prev + 1));
+      setTickIndex((prev) => Math.min(playbackEndIndex, prev + 1));
     }, delayMs);
 
     return () => window.clearTimeout(id);
@@ -697,49 +701,20 @@ export default function App() {
     isPlaying,
     activeBattle,
     tickIndex,
+    playbackEndIndex,
     battleSpeed,
     isReplayMode,
     finalizeBattleResult,
   ]);
 
-  // Trigger result when playback hits last frame
-  useEffect(() => {
-    if (
-      campaign.phase === 'BATTLE' &&
-      !isReplayMode &&
-      activeBattle?.snapshots &&
-      tickIndex >= activeBattle.snapshots.length - 1 &&
-      !isPlaying
-    ) {
-      // Wait slightly for final hit number readability or finalize immediately if reached via loop
-    }
-  }, [campaign.phase, isReplayMode, activeBattle, tickIndex, isPlaying]);
-
-  // Auto-finalize when reaching the final tick during live playback
-  const prevTickRef = useRef(0);
-  useEffect(() => {
-    const total = activeBattle?.snapshots?.length ?? 0;
-    if (
-      campaign.phase === 'BATTLE' &&
-      !isReplayMode &&
-      total > 0 &&
-      tickIndex === total - 1 &&
-      prevTickRef.current < total - 1
-    ) {
-      setIsPlaying(false);
-      finalizeBattleResult(activeBattle!, campaign, campaign.lastPsoStats);
-    }
-    prevTickRef.current = tickIndex;
-  }, [tickIndex, activeBattle, campaign, isReplayMode, finalizeBattleResult]);
-
   const handleSkipToResult = useCallback(() => {
     if (!activeBattle?.snapshots) return;
     setIsPlaying(false);
-    setTickIndex(activeBattle.snapshots.length - 1);
+    setTickIndex(playbackEndIndex);
     if (!isReplayMode) {
       finalizeBattleResult(activeBattle, campaign, campaign.lastPsoStats);
     }
-  }, [activeBattle, isReplayMode, finalizeBattleResult, campaign]);
+  }, [activeBattle, playbackEndIndex, isReplayMode, finalizeBattleResult, campaign]);
 
   const handleRestartBattle = useCallback(
     (newSeed?: number) => {
@@ -763,9 +738,10 @@ export default function App() {
   );
 
   const handleWatchAgain = useCallback(() => {
-    if (campaign.lastBattleResult?.battlefieldVersion !== BATTLEFIELD_CONFIG.version) return;
+    if (campaign.lastBattleResult?.battlefieldVersion !== BATTLEFIELD_CONFIG.version ||
+        campaign.lastBattleResult.rulesVersion !== COMBAT_RULES_VERSION) return;
     let sim = activeBattle;
-    if (!sim || !sim.snapshots || sim.seed !== campaign.lastBattleResult.seed) {
+    if (!sim?.snapshots || sim.rulesVersion !== COMBAT_RULES_VERSION || sim.seed !== campaign.lastBattleResult.seed) {
       sim = runBattleSimulation({
         playerFormation: campaign.playerFormation,
         aiFormation: campaign.aiFormation,
@@ -1121,9 +1097,7 @@ export default function App() {
   ]);
 
   const currentBattleSnapshot: BattleSnapshot | null = useMemo(() => {
-    if (!activeBattle?.snapshots || activeBattle.snapshots.length === 0) return null;
-    const clamped = Math.min(tickIndex, activeBattle.snapshots.length - 1);
-    return activeBattle.snapshots[clamped];
+    return activeBattle?.snapshots ? getPlaybackSnapshot(activeBattle.snapshots, tickIndex) : null;
   }, [activeBattle, tickIndex]);
 
   const handleExportSave = () => {
@@ -1304,7 +1278,7 @@ export default function App() {
               <BattlePanel
                 snapshot={currentBattleSnapshot}
                 totalTicks={activeBattle?.snapshots?.length ?? 0}
-                currentTickIndex={tickIndex}
+                currentTickIndex={Math.min(tickIndex, (activeBattle?.snapshots?.length ?? 1) - 1)}
                 isPlaying={isPlaying}
                 speed={battleSpeed}
                 seed={campaign.battleSeed}
@@ -1319,7 +1293,7 @@ export default function App() {
                 onChangeSpeed={setBattleSpeed}
                 onStepTick={() => {
                   if (!isPlaying && activeBattle?.snapshots) {
-                    setTickIndex((t) => Math.min(activeBattle.snapshots!.length - 1, t + 1));
+                    setTickIndex((t) => Math.min(playbackEndIndex, t + 1));
                   }
                 }}
                 onSkipToResult={handleSkipToResult}

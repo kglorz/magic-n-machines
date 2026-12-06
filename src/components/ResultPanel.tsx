@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowRight, ChevronDown, ChevronUp, Eye, RotateCcw, Shield, Trophy } from 'lucide-react';
-import { CLASS_DEFS } from '../engine/classes';
+import { CLASS_DEFS, COMBAT_RULES_VERSION } from '../engine/classes';
 import { BATTLEFIELD_CONFIG } from '../engine/hex';
 import {
   BattleExplanation,
@@ -246,13 +246,13 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
         </button>
 
         <div className="grid grid-cols-2 gap-2">
-          {result.battlefieldVersion === BATTLEFIELD_CONFIG.version ? (
+          {result.battlefieldVersion === BATTLEFIELD_CONFIG.version && result.rulesVersion === COMBAT_RULES_VERSION ? (
             <button onClick={onWatchAgain} className="btn-secondary px-3 py-2 text-xs">
               <Eye className="w-3.5 h-3.5" />
               Watch Again
             </button>
           ) : (
-            <span className="self-center text-xs text-[var(--text-muted)]">Archived battlefield result</span>
+            <span className="self-center text-xs text-[var(--text-muted)]">Archived battle result</span>
           )}
 
           <button

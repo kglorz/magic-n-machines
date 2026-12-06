@@ -134,7 +134,7 @@ There is one shared particle swarm for each tuned side, not a separate swarm per
 | Barbarian | `w_cluster` | Influence of nearby enemy clustering |
 |  | `w_nearest` | Influence of favoring nearer targets |
 |  | `p_cleave` | Selectivity threshold for Seismic Cleave |
-| Assassin | `w_execute` | Influence of estimated basic-attack kill probability |
+| Assassin | `w_execute` | Influence of estimated kill probability in targeting and Tier 3 cast evaluation |
 |  | `w_backline` | Influence of ranged/backline target preference |
 |  | `p_shadowSlash` | Selectivity threshold for Shadow Slash |
 | Archer | `w_effectiveDamage` | Influence of expected useful damage after target durability |
@@ -148,7 +148,9 @@ All parameter values are clamped to `[0,1]`, with role defaults at `0.5`. Target
 
 Both opening and kill-triggered Vanish lower the weight of distance in an Assassin's target scoring. During the opening window, the Assassin can choose beyond the nearest target even before its first attack. Reachable backline targets are evaluated using `w_execute` and `w_backline`. Occupied hexes still block paths. The planning preview uses the same selection rules on the initial board. Direct-target selection excludes invisible Assassins, and area effects can hit them.
 
-Super utility is computed from the current simulator state, not from nested simulations. The present utility estimates are lightweight approximations: shield need and nearby danger for Knight; adjacent effective damage and collision opportunities for Barbarian; legal victim, damage, and kill opportunity for Assassin; volley hits and Tier 3 Overdrive value for Archer; and legal cluster damage/control for Mage. A class-specific `p_*` value sets a normalized selectivity threshold. The existing Mana requirement, cast legality, and bounded wait fallback remain in force. The estimates are not future battle predictions.
+Super utility uses lightweight estimates from the current simulator state. It evaluates shield need and nearby danger for Knight, damage and collision opportunities for Barbarian, legal damage and kill opportunities for Assassin, volley hits and Tier 3 Overdrive value for Archer, and cluster damage and control for Mage. A class-specific `p_*` value sets a normalized selectivity threshold. Mana requirements, cast legality and the bounded wait apply.
+
+Tier 3 Shadow Slash evaluates the clones with legal reserved landings. It estimates HP damage and execution probability after DEF, shields, remaining HP and Precision, and values damage to ranged targets through `w_backline`. `p_shadowSlash` controls how much better the cast must score than an available basic attack. Every cast selects the furthest eligible enemies and relocates to the clone that removed the most HP. GA formation fitness uses the simulated outcome, including real synergy effects. GA and PSO trial caches include the combat rules version, so the new Shadow Slash uses fresh evaluations.
 
 ### Swarm setup and updates
 

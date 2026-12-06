@@ -9,7 +9,6 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "test": "vite build --bypass-lock --ssr src/engine/battlefield.test.ts --outDir build/engine-tests && node --test build/engine-tests/battlefield.test.js",
-    "benchmark:battlefield": "node scripts/run-battlefield-balance.mjs",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

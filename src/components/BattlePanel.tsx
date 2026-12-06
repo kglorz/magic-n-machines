@@ -451,6 +451,9 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
                     {skillStatus.superReady ? ' · READY' : ''}
                   </span>
                 </div>
+                {followed.classId === 'assassin' && skillStatus.superTier3Unlocked && (
+                  <p className="text-[var(--text-secondary)]">{skillStatus.superTier3Text}</p>
+                )}
                 <div className="flex gap-1">
                   {Array.from({ length: followed.maxEnergy }).map((_, i) => (
                     <div
