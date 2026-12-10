@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MainMenuMasthead } from '../components/MainMenuMasthead';
 import { PixelUiIcon } from '../components/PixelUiIcons';
 import { PrologueAudioController } from './prologueAudio';
 import { PrologueRenderer } from './prologueRenderer';
@@ -64,6 +65,8 @@ export const ProloguePlayer: React.FC<ProloguePlayerProps> = ({
     return () => mq.removeEventListener?.('change', handler);
   }, []);
 
+  const initialMutedRef = useRef(!initialSoundEnabled);
+
   // Initialize renderer + audio controller & preload Scene I + II
   useEffect(() => {
     completedRef.current = false;
@@ -72,7 +75,7 @@ export const ProloguePlayer: React.FC<ProloguePlayerProps> = ({
     renderer.preloadScene(1);
     rendererRef.current = renderer;
 
-    const audio = new PrologueAudioController(!initialSoundEnabled);
+    const audio = new PrologueAudioController(initialMutedRef.current);
     audioRef.current = audio;
 
     return () => {
@@ -85,7 +88,7 @@ export const ProloguePlayer: React.FC<ProloguePlayerProps> = ({
       renderer.disposeAll();
       rendererRef.current = null;
     };
-  }, [initialSoundEnabled]);
+  }, []);
 
   useEffect(() => {
     audioRef.current?.setMuted(muted);
@@ -134,7 +137,7 @@ export const ProloguePlayer: React.FC<ProloguePlayerProps> = ({
     const drawAt = (ms: number) => {
       const canvas = canvasRef.current;
       const renderer = rendererRef.current;
-      if (!canvas || !renderer) return;
+      if (!canvas || !renderer || canvas.width <= 0 || canvas.height <= 0) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
@@ -318,11 +321,36 @@ export const ProloguePlayer: React.FC<ProloguePlayerProps> = ({
         <div className="prologue-stage relative w-full max-w-[1160px] aspect-video border-2 border-[#232A36] bg-[#05070B] shadow-[0_18px_48px_rgba(0,0,0,0.85)] overflow-hidden">
           <canvas
             ref={canvasRef}
-            width={PROLOGUE_LOGICAL_W}
-            height={PROLOGUE_LOGICAL_H}
+            width={PROLOGUE_LOGICAL_W * 2}
+            height={PROLOGUE_LOGICAL_H * 2}
             style={{ imageRendering: 'pixelated' }}
             className="w-full h-full block"
           />
+
+          {/* Main Menu Masthead reveal at Scene 8 ending (5.1s -> 8.0s) */}
+          {playback.scene.id === 'scene-08-finale' && playback.sceneLocalMs >= 5100 && (() => {
+            const reveal = Math.max(0, Math.min(1, (playback.sceneLocalMs - 5100) / 1000));
+            const subReveal = Math.max(0, Math.min(1, (reveal - 0.35) / 0.55));
+            const shiftY = reducedMotion ? 0 : Math.round((1 - reveal) * 14);
+            return (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center px-4 pb-6"
+                style={{ opacity: reveal, transform: `translateY(${shiftY}px)` }}
+              >
+                <MainMenuMasthead
+                  className="block w-[min(64vw,460px)] h-auto overflow-visible drop-shadow-[0_10px_28px_rgba(0,0,0,0.85)]"
+                  measureActive={!paused}
+                />
+                <div
+                  className="mt-3 sm:mt-4 font-display text-center text-xs sm:text-base tracking-[0.22em] text-[#E4BC78] drop-shadow-[0_2px_0_#090B0F]"
+                  style={{ opacity: subReveal }}
+                >
+                  THE WAR ACROSS TIME BEGINS
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Subtle Paused Overlay (keeps Skip Intro available in header and here) */}
           {paused && (

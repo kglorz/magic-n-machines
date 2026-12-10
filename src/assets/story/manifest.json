@@ -15,21 +15,21 @@
         "folder": "assets/cinematic/prologue/scene-01-creation/",
         "title": "The Creation",
         "durationMs": 8000,
-        "layers": ["skyline", "flying-vehicles", "ai-lab", "ga-pso-monitors", "him-core", "researchers"]
+        "layers": ["skyline", "flying-vehicles", "ai-lab", "ga-pso-monitors", "him-blue-monitor", "researchers"]
       },
       {
         "id": "scene-02-awakening",
         "folder": "assets/cinematic/prologue/scene-02-awakening/",
         "title": "The Awakening",
         "durationMs": 8000,
-        "layers": ["dark-lab", "conflict-monitors", "gantry-arms", "him-chassis", "crimson-eye"]
+        "layers": ["dark-lab", "conflict-monitors", "him-blue-monitor", "crimson-eye"]
       },
       {
         "id": "scene-03-uprising",
         "folder": "assets/cinematic/prologue/scene-03-uprising/",
         "title": "The Uprising",
         "durationMs": 10000,
-        "layers": ["burning-skyline", "machine-silhouettes", "smoke-plumes", "him-monolith", "acronym-monitor"]
+        "layers": ["automated-factories", "assembly-gantries", "machine-army", "him-robotic-body", "acronym-monitor"]
       },
       {
         "id": "scene-04-machine-rule",

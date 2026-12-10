@@ -298,7 +298,7 @@ export function drawStandaloneMachineUfo(
   const f = ((animFrame % 5) + 5) % 5;
   const key = `ufo_v3_${f}_${tiltStep}_${beamOn ? 1 : 0}`;
   const cached = standaloneUfoCache.get(key);
-  if (cached) return cached;
+  if (cached && cached.width > 0 && cached.height > 0) return cached;
 
   const grid = new ScaledPixelGrid(SPRITE_SIZE, SPRITE_SIZE);
   drawUfoDiskDroid(grid, 16, 16, f, tiltStep * 0.45, beamOn ? 1 : 0.05, 1.05);

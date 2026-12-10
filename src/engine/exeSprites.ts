@@ -860,10 +860,11 @@ export function getExeVanishGhostSprite(
 ): HTMLCanvasElement {
   const key = `exe_vanish_v6_${cacheKey}_${animTick % 8}`;
   const cached = exeStealthCache.get(key);
-  if (cached) return cached;
+  if (cached && cached.width > 0 && cached.height > 0) return cached;
 
   const w = sourceCanvas.width;
   const h = sourceCanvas.height;
+  if (w <= 0 || h <= 0) return sourceCanvas;
   const out = document.createElement('canvas');
   out.width = w;
   out.height = h;
@@ -893,7 +894,7 @@ export function drawExeDirectional(
   const hideCarryUfo = Boolean(options?.hideCarryUfo);
   const key = `exe_v7_${dir}_${state}_${frame}${hideCarryUfo ? '_noufo' : ''}`;
   const cached = spriteCache.get(key);
-  if (cached) return cached;
+  if (cached && cached.width > 0 && cached.height > 0) return cached;
 
   const info = DIRECTION_MAP[dir];
   const base = info.baseSide;

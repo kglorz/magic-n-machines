@@ -1183,7 +1183,7 @@ export function drawZ4pDirectional(
   const hideUfo = Boolean(options?.hideCarryUfo);
   const key = `z4p_v9_${dir}_${state}_${frame}${hideUfo ? '_noufo' : ''}`;
   const cached = z4pCache.get(key);
-  if (cached) return cached;
+  if (cached && cached.width > 0 && cached.height > 0) return cached;
 
   const info = DIRECTION_MAP[dir];
   const rad = (info.degrees * Math.PI) / 180;

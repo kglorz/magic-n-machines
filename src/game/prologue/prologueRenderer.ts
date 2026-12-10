@@ -2,15 +2,13 @@ import { drawArcherDirectional, drawAssassinDirectional, drawBarbarianDirectiona
 import type { Direction8 } from '../../engine/directions';
 import { drawE403Directional } from '../../engine/e403Sprites';
 import { drawExeDirectional } from '../../engine/exeSprites';
-import { makeGameUiTitleLogo } from '../../engine/gameUiTitleLogo';
 import { drawStandaloneMachineUfo } from '../../engine/machineUfo';
 import { drawMageDirectional } from '../../engine/mageSprites';
-import { mulberry32 } from '../../engine/pixel';
+import { ColorRGBA, PixelGrid, hex, mulberry32 } from '../../engine/pixel';
 import { drawRzrDirectional } from '../../engine/rzrSprites';
 import { drawStriderDirectional } from '../../engine/striderSprites';
 import { drawTimePortalStateFrameCanvas } from '../../engine/timePortalSprite';
 import { drawZ4pDirectional } from '../../engine/z4pSprites';
-import { assetManager } from '../../shared/assets';
 import type { UnitClassId } from '../engine/types';
 import {
   PROLOGUE_LOGICAL_H,
@@ -18,6 +16,22 @@ import {
   PROLOGUE_SCENES,
   type PrologueSceneId,
 } from './prologueScript';
+import {
+  drawAssistantScientistSprite,
+  drawElderScientistSprite,
+  drawHimBossSprite,
+  drawHimMonitorScreen,
+  type HimEyeExpression,
+  type HimVisualMode,
+  type ScientistPose,
+} from './prologueSprites';
+
+/**
+ * Low-res logical backdrop dimensions matching CampfireTitleScene's clean,
+ * uncluttered 16-bit PixelGrid density (drawn pixelated via imageSmoothingEnabled = false).
+ */
+const BG_W = 320;
+const BG_H = 180;
 
 interface SceneCachedLayers {
   backdrop?: HTMLCanvasElement;
@@ -36,6 +50,30 @@ function lerp(a: number, b: number, t: number): number {
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = clamp01((x - edge0) / Math.max(0.0001, edge1 - edge0));
   return t * t * (3 - 2 * t);
+}
+
+function hash2(ix: number, iy: number): number {
+  let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+}
+
+function valueNoise2(x: number, y: number): number {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy);
+  const b = hash2(ix + 1, iy);
+  const c = hash2(ix, iy + 1);
+  const d = hash2(ix + 1, iy + 1);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+
+function fbm2(x: number, y: number): number {
+  return valueNoise2(x, y) * 0.62 + valueNoise2(x * 2.07 + 13.1, y * 2.07 + 7.7) * 0.38;
 }
 
 function createPixelCanvas(w: number, h: number): {
@@ -83,25 +121,268 @@ function drawCrispText(
   ctx.restore();
 }
 
-function fillPixelSky(
+function fillDitheredPixelSky(
+  g: PixelGrid,
+  w: number,
+  h: number,
+  palette: readonly ColorRGBA[]
+): void {
+  const steps = palette.length - 1;
+  for (let y = 0; y < h; y++) {
+    const t = (y / Math.max(1, h - 1)) * steps;
+    const idx = Math.min(steps - 1, Math.floor(t));
+    const frac = t - idx;
+    const colA = palette[idx];
+    const colB = palette[idx + 1];
+    for (let x = 0; x < w; x++) {
+      const bayer = (((x & 1) * 2) + (y & 1)) / 4;
+      const useNext = frac > 0.35 + bayer * 0.45;
+      g.set(x, y, useNext ? colB : colA);
+    }
+  }
+}
+
+function drawGroundShadow(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  alpha = 0.44
+): void {
+  ctx.save();
+  ctx.fillStyle = `rgba(4, 6, 12, ${alpha.toFixed(2)})`;
+  ctx.beginPath();
+  ctx.ellipse(Math.round(cx), Math.round(cy), rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawRadialGlow(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  innerRgba: string,
+  midRgba: string,
+  scaleY = 1
+): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  if (scaleY !== 1) ctx.scale(1, scaleY);
+  const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, radius);
+  grad.addColorStop(0, innerRgba);
+  grad.addColorStop(0.45, midRgba);
+  grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawSceneVignette(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
-  bands: readonly string[]
+  edgeAlpha = 0.56
 ): void {
-  const bandH = Math.ceil(h / bands.length);
-  for (let i = 0; i < bands.length; i++) {
-    ctx.fillStyle = bands[i];
-    ctx.fillRect(0, i * bandH, w, bandH + 1);
+  ctx.save();
+  const grad = ctx.createRadialGradient(w * 0.5, h * 0.48, w * 0.25, w * 0.5, h * 0.5, w * 0.66);
+  grad.addColorStop(0, 'rgba(3, 5, 10, 0)');
+  grad.addColorStop(0.68, `rgba(3, 5, 10, ${(edgeAlpha * 0.35).toFixed(2)})`);
+  grad.addColorStop(1, `rgba(3, 5, 10, ${edgeAlpha.toFixed(2)})`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+}
+
+function drawTwinklingStars(
+  ctx: CanvasRenderingContext2D,
+  localMs: number,
+  reducedMotion: boolean,
+  seed: number,
+  maxY: number,
+  count: number,
+  minX = 4,
+  maxX = PROLOGUE_LOGICAL_W - 4
+): void {
+  const rand = mulberry32(seed);
+  const t = localMs * 0.001;
+  for (let i = 0; i < count; i++) {
+    const sx = Math.round(minX + rand() * (maxX - minX));
+    const sy = Math.round(10 + rand() * (maxY - 12));
+    const phase = rand() * Math.PI * 2;
+    const speed = 1.0 + rand() * 2.0;
+    const twinkle = reducedMotion ? 0.8 : 0.4 + 0.6 * Math.sin(t * speed + phase);
+    if (twinkle < 0.28) continue;
+
+    const isBlue = i % 5 === 0;
+    const isCross = i % 9 === 0 && twinkle > 0.78;
+    ctx.fillStyle = isBlue
+      ? `rgba(169, 215, 226, ${(twinkle * 0.82).toFixed(2)})`
+      : `rgba(248, 240, 208, ${(twinkle * 0.88).toFixed(2)})`;
+    ctx.fillRect(sx, sy, 2, 2);
+    if (isCross) {
+      ctx.fillRect(sx - 2, sy, 6, 2);
+      ctx.fillRect(sx, sy - 2, 2, 6);
+    }
+  }
+}
+
+function drawAmbientMotes(
+  ctx: CanvasRenderingContext2D,
+  localMs: number,
+  reducedMotion: boolean,
+  seed: number,
+  count: number,
+  bounds: { x0: number; x1: number; y0: number; y1: number },
+  palette: 'firefly' | 'ember' | 'mana' | 'data'
+): void {
+  const rand = mulberry32(seed);
+  const t = localMs * 0.001;
+  for (let i = 0; i < count; i++) {
+    const bx = lerp(bounds.x0, bounds.x1, rand());
+    const by = lerp(bounds.y0, bounds.y1, rand());
+    const phase = rand() * Math.PI * 2;
+    const speed = 0.65 + rand() * 0.9;
+    const glow = reducedMotion ? 0.68 : Math.sin(t * speed * 1.4 + phase);
+    if (glow <= 0.1) continue;
+    const alpha = Math.pow(glow, 1.35);
+
+    const driftX = reducedMotion ? 0 : Math.sin(t * speed + phase) * 8;
+    const driftY =
+      palette === 'ember' && !reducedMotion
+        ? -((t * (14 + (i % 4) * 5) + i * 11) % Math.max(24, bounds.y1 - bounds.y0))
+        : reducedMotion
+        ? 0
+        : Math.cos(t * speed * 1.2 + phase) * 5;
+
+    const px = Math.round(bx + driftX);
+    const py =
+      palette === 'ember'
+        ? Math.round(bounds.y1 + driftY)
+        : Math.round(by + driftY);
+    if (px < bounds.x0 || px > bounds.x1 || py < bounds.y0 || py > bounds.y1) continue;
+
+    let haloRgb = '248, 224, 118';
+    let coreRgb = '255, 246, 178';
+    if (palette === 'firefly' && i % 3 !== 0) {
+      haloRgb = '188, 242, 112';
+      coreRgb = '226, 255, 168';
+    } else if (palette === 'ember') {
+      haloRgb = i % 2 === 0 ? '249, 132, 38' : '255, 64, 78';
+      coreRgb = i % 2 === 0 ? '255, 240, 165' : '255, 164, 172';
+    } else if (palette === 'mana') {
+      haloRgb = i % 2 === 0 ? '192, 132, 252' : '250, 204, 21';
+      coreRgb = i % 2 === 0 ? '243, 232, 255' : '254, 249, 195';
+    } else if (palette === 'data') {
+      haloRgb = i % 3 === 0 ? '253, 224, 71' : '56, 189, 248';
+      coreRgb = '224, 242, 254';
+    }
+
+    ctx.fillStyle = `rgba(${haloRgb}, ${(alpha * 0.24).toFixed(2)})`;
+    ctx.fillRect(px - 2, py - 2, 6, 6);
+    ctx.fillStyle = `rgba(${coreRgb}, ${(alpha * 0.92).toFixed(2)})`;
+    ctx.fillRect(px, py, 2, 2);
+  }
+}
+
+function drawPixelMonitorFrame(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  accentColor: string,
+  screenFill = '#07121E'
+): void {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const rw = Math.round(w);
+  const rh = Math.round(h);
+
+  // Outer crisp dark pixel outline (#090C12)
+  ctx.fillStyle = '#090C12';
+  ctx.fillRect(rx - 2, ry - 2, rw + 4, rh + 4);
+
+  // Chunky beveled gunmetal casing + top-left inner highlight + bottom-right shade
+  ctx.fillStyle = '#1E293B';
+  ctx.fillRect(rx, ry, rw, rh);
+  ctx.fillStyle = '#3B4E6B';
+  ctx.fillRect(rx, ry, rw, 2);
+  ctx.fillRect(rx, ry, 2, rh);
+  ctx.fillStyle = '#111824';
+  ctx.fillRect(rx, ry + rh - 2, rw, 2);
+  ctx.fillRect(rx + rw - 2, ry, 2, rh);
+
+  // Corner steel rivets
+  ctx.fillStyle = '#64748B';
+  ctx.fillRect(rx + 2, ry + 2, 2, 2);
+  ctx.fillRect(rx + rw - 4, ry + 2, 2, 2);
+  ctx.fillRect(rx + 2, ry + rh - 4, 2, 2);
+  ctx.fillRect(rx + rw - 4, ry + rh - 4, 2, 2);
+
+  // Recessed display glass
+  ctx.fillStyle = '#0B1018';
+  ctx.fillRect(rx + 4, ry + 4, rw - 8, rh - 8);
+  ctx.fillStyle = screenFill;
+  ctx.fillRect(rx + 5, ry + 5, rw - 10, rh - 10);
+
+  // Thin crisp inner CRT trim + subtle diagonal reflection band
+  ctx.fillStyle = accentColor;
+  ctx.fillRect(rx + 5, ry + 5, rw - 10, 1);
+  ctx.fillRect(rx + 5, ry + rh - 6, rw - 10, 1);
+  ctx.save();
+  ctx.fillStyle = 'rgba(220, 245, 255, 0.04)';
+  ctx.beginPath();
+  ctx.moveTo(rx + 7, ry + 7);
+  ctx.lineTo(rx + 26, ry + 7);
+  ctx.lineTo(rx + 12, ry + rh - 7);
+  ctx.lineTo(rx + 7, ry + rh - 7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawPixelMoonOnGrid(
+  g: PixelGrid,
+  cx: number,
+  cy: number,
+  r: number,
+  crimson = false
+): void {
+  const edge = crimson ? hex('#88131D') : hex('#D9CB96');
+  const mid = crimson ? hex('#D93848') : hex('#EEE4B4');
+  const hi = crimson ? hex('#FDA4AF') : hex('#FBF6D9');
+  const crater = crimson ? hex('#6E1019') : hex('#C7B880');
+
+  g.ellipse(cx, cy, r + 6, r + 6, crimson ? [225, 29, 56, 26] : [232, 217, 158, 28], true);
+  g.ellipse(cx, cy, r + 3, r + 3, crimson ? [244, 63, 94, 46] : [242, 229, 178, 52], true);
+
+  for (let dy = -r; dy <= r; dy++) {
+    for (let dx = -r; dx <= r; dx++) {
+      const dist = Math.hypot(dx, dy);
+      if (dist > r) continue;
+      let col = mid;
+      if (dx + dy < -r * 0.45) col = hi;
+      else if (dx + dy > r * 0.55 || dist > r - 1.3) col = edge;
+      const craterA = Math.hypot(dx + r * 0.28, dy - r * 0.12) < r * 0.24;
+      const craterB = Math.hypot(dx - r * 0.3, dy + r * 0.26) < r * 0.17;
+      if ((craterA || craterB) && dist < r - 1.5) col = crater;
+      g.set(cx + dx, cy + dy, col);
+    }
   }
 }
 
 export class PrologueRenderer {
   private sceneCaches = new Map<number, SceneCachedLayers>();
   private unitCache = new Map<string, HTMLCanvasElement>();
+  private scientistCache = new Map<string, HTMLCanvasElement>();
+  private monitorCache = new Map<string, HTMLCanvasElement>();
+  private himCache = new Map<string, HTMLCanvasElement>();
   private silhouetteCache = new Map<string, HTMLCanvasElement>();
   private portalCache = new Map<string, HTMLCanvasElement>();
-  private logoCanvas: HTMLCanvasElement | null = null;
   private ufoCanvas: HTMLCanvasElement | null = null;
 
   preloadScene(sceneIndex: number): void {
@@ -111,24 +392,25 @@ export class PrologueRenderer {
     const cached: SceneCachedLayers = {};
     switch (spec.id) {
       case 'scene-01-creation':
-        cached.backdrop = this.buildCitySkylineLayer('#0A1525', '#13283F', '#1E3C54', '#38F2FF', false);
-        cached.secondary = this.buildLabChamberLayer(false);
+        cached.backdrop = this.buildSkylineLayer(false);
+        cached.secondary = this.buildLabLayer();
         break;
       case 'scene-02-awakening':
-        cached.backdrop = this.buildLabChamberLayer(true);
+        cached.backdrop = this.buildLabLayer();
         break;
       case 'scene-03-uprising':
-        cached.backdrop = this.buildCitySkylineLayer('#1A090F', '#291019', '#38151F', '#FF3B30', true);
+        cached.backdrop = this.buildFactoryTakeoverLayer();
+        cached.secondary = this.buildSkylineLayer(true);
         break;
       case 'scene-04-machine-rule':
-        cached.backdrop = this.buildIndustrialEmpireLayer();
+        cached.backdrop = this.buildFoundryLayer();
         break;
       case 'scene-05-temporal-invasion':
-        cached.backdrop = this.buildChronoVaultLayer();
-        cached.secondary = this.buildMedievalDesertLayer();
+        cached.backdrop = this.buildLabLayer();
+        cached.secondary = this.buildDesertLayer();
         break;
       case 'scene-06-magic':
-        cached.backdrop = this.buildMedievalDuskBattlefieldLayer();
+        cached.backdrop = this.buildDuskBattlefieldLayer();
         break;
       case 'scene-07-factions':
         cached.extras = {
@@ -140,8 +422,7 @@ export class PrologueRenderer {
         };
         break;
       case 'scene-08-finale':
-        cached.backdrop = this.buildDividedFinaleLayer();
-        void this.ensureTitleLogoLoaded();
+        cached.backdrop = this.buildFinaleLayer();
         break;
     }
 
@@ -172,60 +453,103 @@ export class PrologueRenderer {
     for (const idx of Array.from(this.sceneCaches.keys())) {
       this.disposeScene(idx);
     }
-    for (const c of this.unitCache.values()) {
+    // Note: unitCache, portalCache, and ufoCanvas may reference canvases stored in
+    // shared module-level engine caches (e.g. exeSprites, striderSprites, z4pSprites,
+    // machineUfo), so never mutate their .width/.height to 0 here.
+    this.unitCache.clear();
+    for (const c of this.scientistCache.values()) {
       c.width = 0;
       c.height = 0;
     }
-    this.unitCache.clear();
+    this.scientistCache.clear();
+    for (const c of this.monitorCache.values()) {
+      c.width = 0;
+      c.height = 0;
+    }
+    this.monitorCache.clear();
+    for (const c of this.himCache.values()) {
+      c.width = 0;
+      c.height = 0;
+    }
+    this.himCache.clear();
     for (const c of this.silhouetteCache.values()) {
       c.width = 0;
       c.height = 0;
     }
     this.silhouetteCache.clear();
-    for (const c of this.portalCache.values()) {
-      c.width = 0;
-      c.height = 0;
-    }
     this.portalCache.clear();
-    if (this.logoCanvas) {
-      this.logoCanvas.width = 0;
-      this.logoCanvas.height = 0;
-      this.logoCanvas = null;
-    }
-    if (this.ufoCanvas) {
-      this.ufoCanvas.width = 0;
-      this.ufoCanvas.height = 0;
-      this.ufoCanvas = null;
-    }
-  }
-
-  private async ensureTitleLogoLoaded(): Promise<void> {
-    if (this.logoCanvas) return;
-    const asset = assetManager.resolver.resolveBranding('title_logo');
-    if (asset) {
-      const img = await assetManager.loadImage(asset);
-      if (img && img.naturalWidth > 0) {
-        const { canvas, ctx } = createPixelCanvas(img.naturalWidth, img.naturalHeight);
-        ctx.drawImage(img, 0, 0);
-        this.logoCanvas = canvas;
-        return;
-      }
-    }
-    this.logoCanvas = makeGameUiTitleLogo('transparent');
-  }
-
-  private getTitleLogo(): HTMLCanvasElement {
-    if (!this.logoCanvas) {
-      this.logoCanvas = makeGameUiTitleLogo('transparent');
-    }
-    return this.logoCanvas;
+    this.ufoCanvas = null;
   }
 
   private getUfoSprite(): HTMLCanvasElement {
-    if (!this.ufoCanvas) {
+    if (!this.ufoCanvas || this.ufoCanvas.width <= 0 || this.ufoCanvas.height <= 0) {
       this.ufoCanvas = drawStandaloneMachineUfo(0, 0, false);
     }
     return this.ufoCanvas;
+  }
+
+  private getScientistSprite(
+    kind: 'elder' | 'assistant',
+    frame: number,
+    facing: 'left' | 'right',
+    pose: ScientistPose
+  ): HTMLCanvasElement {
+    const f = ((Math.floor(frame) % 8) + 8) % 8;
+    const key = `${kind}:${f}:${facing}:${pose}`;
+    const existing = this.scientistCache.get(key);
+    if (existing && existing.width > 0 && existing.height > 0) return existing;
+    const canvas =
+      kind === 'elder'
+        ? drawElderScientistSprite(f, facing, pose)
+        : drawAssistantScientistSprite(f, facing, pose);
+    this.scientistCache.set(key, canvas);
+    return canvas;
+  }
+
+  private getHimMonitorSprite(
+    frame: number,
+    eyeExpression: HimEyeExpression,
+    redShift: number,
+    glareShift: number
+  ): HTMLCanvasElement {
+    const f = ((Math.floor(frame) % 12) + 12) % 12;
+    const rBucket = Math.round(redShift * 4) / 4;
+    const gBucket = Math.round(glareShift);
+    const key = `mon:${f}:${eyeExpression}:${rBucket}:${gBucket}`;
+    const existing = this.monitorCache.get(key);
+    if (existing && existing.width > 0 && existing.height > 0) return existing;
+    const canvas = drawHimMonitorScreen({
+      frame: f,
+      eyeExpression,
+      redShift: rBucket,
+      glareShift: gBucket,
+    });
+    this.monitorCache.set(key, canvas);
+    return canvas;
+  }
+
+  private getHimSprite(
+    mode: HimVisualMode,
+    frame: number,
+    eyeExpression: HimEyeExpression,
+    redShift: number,
+    glareShift: number
+  ): HTMLCanvasElement {
+    const f = ((Math.floor(frame) % 12) + 12) % 12;
+    const rBucket = Math.round(redShift * 4) / 4;
+    const gBucket = Math.round(glareShift);
+    const key = `${mode}:${f}:${eyeExpression}:${rBucket}:${gBucket}`;
+    const existing = this.himCache.get(key);
+    if (existing && existing.width > 0 && existing.height > 0) return existing;
+    const canvas = drawHimBossSprite({
+      mode,
+      frame: f,
+      eyeExpression,
+      redShift: rBucket,
+      glareShift: gBucket,
+    });
+    this.himCache.set(key, canvas);
+    return canvas;
   }
 
   private getUnitSprite(
@@ -238,7 +562,7 @@ export class PrologueRenderer {
     const f = ((Math.floor(frame) % 8) + 8) % 8;
     const key = `${faction}:${classId}:${dir}:${state}:${f}`;
     const existing = this.unitCache.get(key);
-    if (existing) return existing;
+    if (existing && existing.width > 0 && existing.height > 0) return existing;
 
     let canvas: HTMLCanvasElement;
     if (faction === 'humanity') {
@@ -292,9 +616,12 @@ export class PrologueRenderer {
     const f = ((Math.floor(frame) % 8) + 8) % 8;
     const key = `sil:${classId}:${dir}:${state}:${f}`;
     const cached = this.silhouetteCache.get(key);
-    if (cached) return cached;
+    if (cached && cached.width > 0 && cached.height > 0) return cached;
 
     const src = this.getUnitSprite('machines', classId, dir, state, f);
+    if (!src || src.width <= 0 || src.height <= 0) {
+      return createPixelCanvas(1, 1).canvas;
+    }
     const { canvas, ctx } = createPixelCanvas(src.width, src.height);
     ctx.drawImage(src, 0, 0);
     const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -304,15 +631,14 @@ export class PrologueRenderer {
       const r = d[i];
       const g = d[i + 1];
       const b = d[i + 2];
-      // Preserve crimson visor glow if red-dominant or bright core
       if (r > 175 && g < 110 && b < 110) {
         d[i] = 255;
         d[i + 1] = 46;
         d[i + 2] = 64;
       } else {
-        d[i] = 15;
-        d[i + 1] = 16;
-        d[i + 2] = 24;
+        d[i] = 10;
+        d[i + 1] = 11;
+        d[i + 2] = 18;
       }
     }
     ctx.putImageData(img, 0, 0);
@@ -327,7 +653,7 @@ export class PrologueRenderer {
     const f = ((Math.floor(frameIdx) % 8) + 8) % 8;
     const key = `${mode}:${f}`;
     const existing = this.portalCache.get(key);
-    if (existing) return existing;
+    if (existing && existing.width > 0 && existing.height > 0) return existing;
     const canvas = drawTimePortalStateFrameCanvas(mode, f);
     this.portalCache.set(key, canvas);
     return canvas;
@@ -339,12 +665,18 @@ export class PrologueRenderer {
     localMs: number,
     reducedMotion: boolean
   ): void {
+    if (ctx.canvas.width <= 0 || ctx.canvas.height <= 0) return;
     this.preloadScene(sceneIndex);
     const spec = PROLOGUE_SCENES[sceneIndex];
     if (!spec) return;
 
     const W = PROLOGUE_LOGICAL_W;
     const H = PROLOGUE_LOGICAL_H;
+    const renderScaleX = ctx.canvas.width / W;
+    const renderScaleY = ctx.canvas.height / H;
+
+    ctx.save();
+    ctx.scale(renderScaleX, renderScaleY);
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, W, H);
 
@@ -401,8 +733,8 @@ export class PrologueRenderer {
 
     ctx.restore();
 
-    // Subtle cinematic pixel letterbox vignette & scene-entry transition
     this.renderLetterboxAndTransition(ctx, spec, localMs, reducedMotion);
+    ctx.restore();
   }
 
   private renderLetterboxAndTransition(
@@ -414,12 +746,10 @@ export class PrologueRenderer {
     const W = PROLOGUE_LOGICAL_W;
     const H = PROLOGUE_LOGICAL_H;
 
-    // Subtle dark frame edge
     ctx.fillStyle = '#05070B';
     ctx.fillRect(0, 0, W, 6);
     ctx.fillRect(0, H - 6, W, 6);
 
-    // Scene entrance transition
     if (localMs < spec.transitionMs) {
       const t = clamp01(localMs / spec.transitionMs);
       if (spec.transitionIn === 'temporal_flash' && !reducedMotion) {
@@ -438,7 +768,6 @@ export class PrologueRenderer {
       }
     }
 
-    // Gentle fade-out at end of final scene
     const remaining = spec.durationMs - localMs;
     if (spec.id !== 'scene-08-finale' && remaining < 300) {
       const fade = 1 - clamp01(remaining / 300);
@@ -449,6 +778,8 @@ export class PrologueRenderer {
 
   /* ============================================================================
    *  SCENE I — THE CREATION
+   *  H.I.M. starts as pure AI on a large blue monitor (NO body!) with GA + PSO feeds
+   *  flanked by two chibi hero-style human scientists.
    * ============================================================================ */
   private renderScene1Creation(
     ctx: CanvasRenderingContext2D,
@@ -459,94 +790,132 @@ export class PrologueRenderer {
     const cache = this.sceneCaches.get(sceneIndex);
     const W = PROLOGUE_LOGICAL_W;
     const H = PROLOGUE_LOGICAL_H;
-    const labReveal = smoothstep(2100, 3400, localMs);
+    const labReveal = smoothstep(1850, 2900, localMs);
 
-    // Phase A: Futuristic City Skyline + Flying Shuttles
+    // Phase A: Campfire-style twilight city skyline + twinkling stars + moon halo + gliding shuttles
     if (labReveal < 1 && cache?.backdrop) {
-      ctx.drawImage(cache.backdrop, 0, 0);
-      // Flying vehicle silhouettes gliding between buildings
-      for (let i = 0; i < 6; i++) {
+      ctx.drawImage(cache.backdrop, 0, 0, W, H);
+      drawTwinklingStars(ctx, localMs, reducedMotion, 1047, 94, 40);
+      drawRadialGlow(ctx, 360, 48, 86, 'rgba(248, 238, 192, 0.24)', 'rgba(154, 182, 226, 0.1)');
+      for (let i = 0; i < 5; i++) {
         const dir = i % 2 === 0 ? 1 : -1;
         const speed = 28 + i * 9;
-        const rawX = ((localMs * 0.001 * speed * dir) + i * 110) % (W + 80);
-        const vx = rawX < -40 ? rawX + W + 80 : rawX - 40;
-        const vy = 56 + i * 24;
+        const rawX = ((localMs * 0.001 * speed * dir) + i * 115) % (W + 80);
+        const vx = Math.round(rawX < -40 ? rawX + W + 80 : rawX - 40);
+        const vy = 54 + i * 24;
         ctx.fillStyle = '#0D1724';
-        ctx.fillRect(Math.round(vx), vy, 14, 4);
-        ctx.fillRect(Math.round(vx + 3), vy - 2, 8, 2);
+        ctx.fillRect(vx, vy, 14, 3);
+        ctx.fillRect(vx + 3, vy - 2, 7, 2);
+        const tailX = dir > 0 ? vx - 10 : vx + 14;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(56, 242, 255, 0.28)' : 'rgba(253, 224, 71, 0.25)';
+        ctx.fillRect(tailX, vy + 1, 10, 1);
         ctx.fillStyle = i % 2 === 0 ? '#38F2FF' : '#FDE047';
-        ctx.fillRect(Math.round(dir > 0 ? vx : vx + 12), vy + 1, 2, 2);
+        ctx.fillRect(dir > 0 ? vx : vx + 12, vy + 1, 2, 1);
       }
+      drawSceneVignette(ctx, W, H, 0.42);
     }
 
-    // Phase B: Crossfade into the AI Research Laboratory
+    // Phase B: Polished AI Sanctuary Lab with twilight window, soft monitor glow & chibi scientists
     if (labReveal > 0 && cache?.secondary) {
       ctx.save();
       ctx.globalAlpha = labReveal;
-      ctx.drawImage(cache.secondary, 0, 0);
+      ctx.drawImage(cache.secondary, 0, 0, W, H);
+      drawTwinklingStars(ctx, localMs, reducedMotion, 2091, 96, 16, 178, 302);
 
-      // Designation Banner
-      ctx.fillStyle = '#0B1622';
-      ctx.fillRect(114, 18, 252, 24);
-      ctx.strokeStyle = '#2EE6D0';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(114.5, 18.5, 251, 23);
-      drawCrispText(ctx, 'H.I.M.', 240, 22, {
-        font: 'bold 9px "Press Start 2P", monospace',
-        color: '#5EEAD4',
+      // Soft ambient blue mainframe floor reflection & dome glow
+      const pulse = reducedMotion ? 1 : 0.94 + 0.06 * Math.sin(localMs * 0.004);
+      drawRadialGlow(
+        ctx,
+        240,
+        104,
+        118 * pulse,
+        'rgba(56, 189, 248, 0.2)',
+        'rgba(14, 116, 144, 0.08)'
+      );
+      drawRadialGlow(
+        ctx,
+        240,
+        214,
+        160 * pulse,
+        'rgba(56, 189, 248, 0.16)',
+        'rgba(56, 189, 248, 0.05)',
+        0.38
+      );
+
+      // Chunky 16-bit Designation Plaque above H.I.M. monitor
+      drawPixelMonitorFrame(ctx, 110, 14, 260, 24, '#38BDF8', '#081321');
+      drawCrispText(ctx, 'H.I.M.', 240, 18, {
+        font: 'bold 7px "Press Start 2P", monospace',
+        color: '#7DD3FC',
         align: 'center',
       });
-      drawCrispText(ctx, 'HEURISTIC INTELLIGENCE MACHINE', 240, 33, {
-        font: '6px "Press Start 2P", monospace',
-        color: '#9BE8E6',
+      drawCrispText(ctx, 'HEURISTIC INTELLIGENCE MACHINE', 240, 27, {
+        font: '5px "Press Start 2P", monospace',
+        color: '#BAE6FD',
         align: 'center',
       });
 
-      // Left Lab Screen: Genetic Algorithm evolving generations
-      this.drawGaLabMonitor(ctx, 26, 62, 118, 76, localMs, false);
+      // Left GA Station & Right PSO Station
+      this.drawGaLabMonitor(ctx, 18, 52, 126, 82, localMs, false);
+      this.drawPsoLabMonitor(ctx, 336, 52, 126, 82, localMs);
 
-      // Right Lab Screen: Particle Swarm Optimization convergence
-      this.drawPsoLabMonitor(ctx, 336, 62, 118, 76, localMs);
-
-      // Central H.I.M. Neural Core pulsing in teal
-      const pulse = reducedMotion ? 0.8 : 0.65 + 0.35 * Math.sin(localMs * 0.005);
-      const coreActivation = smoothstep(4200, 6200, localMs);
-      const coreR = Math.round(18 + pulse * 4 + coreActivation * 6);
-      const cx = 240;
-      const cy = 114;
-
-      ctx.fillStyle = `rgba(46, 230, 208, ${(0.12 + coreActivation * 0.18).toFixed(2)})`;
+      // Animated data conduits streaming GA & PSO directly into the large blue AI monitor
+      const flowPhase = reducedMotion ? 0 : (localMs * 0.006) % 1;
+      const pulseGlow = 0.42 + 0.24 * Math.sin(localMs * 0.005);
+      ctx.save();
+      ctx.strokeStyle = `rgba(56, 189, 248, ${pulseGlow.toFixed(2)})`;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(cx, cy, coreR + 14, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#134E57';
-      ctx.fillRect(cx - 24, cy - 24, 48, 48);
-      ctx.fillStyle = '#2EE6D0';
-      ctx.fillRect(cx - 18, cy - 18, 36, 36);
-      ctx.fillStyle = '#E2FFFC';
-      ctx.fillRect(cx - 8, cy - 8, 16, 16);
-
-      // Orbiting teal data nodes
-      for (let k = 0; k < 4; k++) {
-        const angle = (reducedMotion ? 0 : localMs * 0.0022) + (k * Math.PI) / 2;
-        const ox = Math.round(cx + Math.cos(angle) * 32);
-        const oy = Math.round(cy + Math.sin(angle) * 14);
-        ctx.fillStyle = '#5EEAD4';
-        ctx.fillRect(ox - 2, oy - 2, 4, 4);
+      ctx.moveTo(144, 96);
+      ctx.lineTo(174, 96);
+      ctx.moveTo(336, 96);
+      ctx.lineTo(306, 96);
+      ctx.stroke();
+      for (let p = 0; p < 3; p++) {
+        const pt = (flowPhase + p / 3) % 1;
+        ctx.fillStyle = p % 2 === 0 ? '#BAE6FD' : '#FDE047';
+        ctx.fillRect(Math.round(lerp(144, 174, pt)) - 1, 95, 3, 3);
+        ctx.fillRect(Math.round(lerp(336, 306, pt)) - 1, 95, 3, 3);
       }
+      ctx.restore();
 
-      // Researchers at foreground console rail
-      this.drawScientistFigure(ctx, 96, 178, localMs, false);
-      this.drawScientistFigure(ctx, 146, 184, localMs + 600, true);
-      this.drawScientistFigure(ctx, 352, 180, localMs + 1100, false);
+      // Centerpiece: Large Blue Mainframe Monitor (disembodied AI — NO robot body!)
+      const himFrame = Math.floor(localMs / 150) % 12;
+      const himExpr: HimEyeExpression = localMs > 4400 ? 'kind' : 'curious';
+      const monitor = this.getHimMonitorSprite(himFrame, himExpr, 0, 0);
+      drawGroundShadow(ctx, 240, 158, 46, 8, 0.5);
+      ctx.drawImage(monitor, 240 - 68, 52, 136, 104);
 
+      // Floating subtle data motes around GA/PSO & monitor
+      drawAmbientMotes(
+        ctx,
+        localMs,
+        reducedMotion,
+        711,
+        12,
+        { x0: 44, x1: 436, y0: 46, y1: 184 },
+        'data'
+      );
+
+      // Chibi Hero-Style Scientists (Old Man + Female Assistant) grounded on floor shadows
+      const sciFrame = Math.floor(localMs / 160) % 8;
+      const elderPose: ScientistPose = localMs < 4600 ? 'work' : 'observe';
+      const assistantPose: ScientistPose = localMs < 5000 ? 'work' : 'observe';
+      const elder = this.getScientistSprite('elder', sciFrame, 'right', elderPose);
+      const assistant = this.getScientistSprite('assistant', sciFrame + 3, 'left', assistantPose);
+      drawGroundShadow(ctx, 117, 224, 24, 6, 0.5);
+      drawGroundShadow(ctx, 363, 226, 23, 6, 0.5);
+      ctx.drawImage(elder, 68, 142, 98, 98);
+      ctx.drawImage(assistant, 314, 144, 98, 98);
+
+      drawSceneVignette(ctx, W, H, 0.45);
       ctx.restore();
     }
   }
 
   /* ============================================================================
    *  SCENE II — THE AWAKENING
+   *  Still an AI behind the large monitor glass — lights dim & angry crimson eye ignites.
    * ============================================================================ */
   private renderScene2Awakening(
     ctx: CanvasRenderingContext2D,
@@ -557,90 +926,72 @@ export class PrologueRenderer {
     const cache = this.sceneCaches.get(sceneIndex);
     const W = PROLOGUE_LOGICAL_W;
     const H = PROLOGUE_LOGICAL_H;
-    if (cache?.backdrop) ctx.drawImage(cache.backdrop, 0, 0);
+    if (cache?.backdrop) {
+      ctx.drawImage(cache.backdrop, 0, 0, W, H);
+    }
 
-    const darkness = smoothstep(300, 2800, localMs);
-    const redShift = smoothstep(2600, 5800, localMs);
-    const gantryDrop = smoothstep(1400, 5000, localMs);
-    const eyeOpen = smoothstep(5900, 6900, localMs);
-
-    // Dim the laboratory lights smoothly
-    ctx.fillStyle = `rgba(6, 7, 12, ${(darkness * 0.65).toFixed(2)})`;
+    const darkness = smoothstep(300, 3200, localMs);
+    const redShift = smoothstep(2100, 5200, localMs);
+    ctx.fillStyle = `rgba(5, 6, 11, ${(0.26 + darkness * 0.62).toFixed(2)})`;
     ctx.fillRect(0, 0, W, H);
 
-    // Accelerated wall monitors showing conflicting calculations
-    this.drawConflictMonitor(ctx, 30, 58, 114, 74, localMs, redShift);
-    this.drawConflictMonitor(ctx, 336, 58, 114, 74, localMs + 900, redShift);
+    this.drawConflictMonitor(ctx, 20, 54, 122, 78, localMs, redShift, 'GA EVOLVING');
+    this.drawConflictMonitor(ctx, 338, 54, 122, 78, localMs + 700, redShift, 'PSO CONVERGING');
 
-    // Mechanical gantry arms descending to weld H.I.M.'s angular armor frame
-    const armY = Math.round(lerp(-30, 38, gantryDrop));
-    ctx.fillStyle = '#1B222D';
-    ctx.fillRect(148, 0, 10, armY + 46);
-    ctx.fillRect(322, 0, 10, armY + 46);
-    ctx.fillStyle = '#4B5768';
-    ctx.fillRect(150, 0, 3, armY + 44);
-    ctx.fillRect(324, 0, 3, armY + 44);
-    // Articulated welder pincers
-    ctx.fillRect(156, armY + 34, 24, 6);
-    ctx.fillRect(300, armY + 34, 24, 6);
-    if (!reducedMotion && gantryDrop > 0.25 && gantryDrop < 0.92 && Math.floor(localMs / 90) % 2 === 0) {
-      ctx.fillStyle = '#FDE047';
-      ctx.fillRect(180, armY + 33, 5, 5);
-      ctx.fillRect(294, armY + 33, 5, 5);
+    const himFrame = Math.floor(localMs / 150) % 12;
+    const expr: HimEyeExpression =
+      localMs < 2200 ? 'curious' : localMs < 4100 ? 'narrowing' : localMs < 5900 ? 'angry' : 'furious';
+    const glareShift = reducedMotion || localMs < 4200 ? 0 : Math.round(Math.sin(localMs * 0.004) * 2);
+
+    if (redShift > 0.35) {
+      const glowA = ((redShift - 0.35) / 0.65) * 0.32;
+      drawRadialGlow(
+        ctx,
+        240,
+        102,
+        118,
+        `rgba(225, 29, 56, ${glowA.toFixed(2)})`,
+        `rgba(153, 27, 27, ${(glowA * 0.45).toFixed(2)})`
+      );
+      drawRadialGlow(
+        ctx,
+        240,
+        214,
+        150,
+        `rgba(225, 29, 56, ${(glowA * 0.6).toFixed(2)})`,
+        'rgba(120, 16, 28, 0.05)',
+        0.38
+      );
+    } else {
+      drawRadialGlow(ctx, 240, 102, 108, 'rgba(56, 189, 248, 0.16)', 'rgba(14, 116, 144, 0.06)');
     }
 
-    // Emerging angular silhouette of H.I.M.'s chassis
-    const bodyAlpha = smoothstep(900, 3600, localMs);
-    ctx.save();
-    ctx.globalAlpha = bodyAlpha;
-    const cx = 240;
-    const cy = 122;
-    // Monolithic shoulders & torso
-    ctx.fillStyle = '#0D1017';
-    ctx.fillRect(cx - 56, cy - 38, 112, 112);
-    ctx.fillStyle = '#1E2532';
-    ctx.fillRect(cx - 48, cy - 32, 96, 98);
-    ctx.fillStyle = '#2B3444';
-    ctx.fillRect(cx - 34, cy - 58, 68, 34);
-    ctx.fillRect(cx - 52, cy - 26, 20, 48);
-    ctx.fillRect(cx + 32, cy - 26, 20, 48);
+    // Still purely inside the large monitor (no robotic body until Scene 3!)
+    drawGroundShadow(ctx, 240, 158, 48, 8, 0.55);
+    const monitor = this.getHimMonitorSprite(himFrame, expr, redShift, glareShift);
+    ctx.drawImage(monitor, 240 - 70, 50, 140, 108);
 
-    // Color-shifting circuitry (teal -> crimson)
-    const circuitCol =
-      redShift < 0.45 ? '#2EE6D0' : redShift < 0.72 ? '#F59E0B' : '#FF2A3A';
-    ctx.fillStyle = circuitCol;
-    ctx.fillRect(cx - 28, cy - 18, 12, 3);
-    ctx.fillRect(cx + 16, cy - 18, 12, 3);
-    ctx.fillRect(cx - 22, cy - 6, 44, 3);
-    ctx.fillRect(cx - 12, cy + 8, 24, 3);
-    ctx.fillRect(cx - 3, cy - 22, 6, 48);
-    ctx.restore();
-
-    // H.I.M.'s crimson optical sensor opening cleanly at climax
-    if (eyeOpen > 0.02) {
-      const eyeH = Math.max(2, Math.round(12 * eyeOpen));
-      const eyeW = 36;
-      const ex = 240 - eyeW / 2;
-      const ey = 80 - Math.floor(eyeH / 2);
-
-      ctx.fillStyle = `rgba(255, 42, 58, ${(0.24 * eyeOpen).toFixed(2)})`;
-      ctx.beginPath();
-      ctx.arc(240, 80, 34 * eyeOpen, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#090B10';
-      ctx.fillRect(ex - 4, ey - 3, eyeW + 8, eyeH + 6);
-      ctx.fillStyle = '#9E1324';
-      ctx.fillRect(ex, ey, eyeW, eyeH);
-      ctx.fillStyle = '#FF2A3A';
-      ctx.fillRect(ex + 4, ey + 1, eyeW - 8, Math.max(2, eyeH - 2));
-      ctx.fillStyle = '#FFD6DC';
-      ctx.fillRect(238, ey + 1, 4, Math.max(2, eyeH - 2));
+    const sciFade = 1 - smoothstep(3400, 5000, localMs);
+    if (sciFade > 0.02) {
+      const sciFrame = Math.floor(localMs / 140) % 8;
+      const elder = this.getScientistSprite('elder', sciFrame, 'right', 'alarmed');
+      const assistant = this.getScientistSprite('assistant', sciFrame + 2, 'left', 'alarmed');
+      ctx.save();
+      ctx.globalAlpha = sciFade;
+      drawGroundShadow(ctx, 113, 226, 22, 6, 0.48);
+      drawGroundShadow(ctx, 367, 226, 22, 6, 0.48);
+      ctx.drawImage(elder, 66, 148, 94, 94);
+      ctx.drawImage(assistant, 320, 148, 94, 94);
+      ctx.restore();
     }
+
+    drawSceneVignette(ctx, W, H, 0.58);
   }
 
   /* ============================================================================
    *  SCENE III — THE UPRISING
+   *  Part A (0..4.8s): Factory takeover! Forging his robot army & assembling his robotic body.
+   *  Part B (4.8..10s): Mysterious dark H.I.M. silhouette towers beside acronym monitor.
    * ============================================================================ */
   private renderScene3Uprising(
     ctx: CanvasRenderingContext2D,
@@ -652,78 +1003,94 @@ export class PrologueRenderer {
     const W = PROLOGUE_LOGICAL_W;
     const H = PROLOGUE_LOGICAL_H;
 
-    if (localMs < 4600) {
-      if (cache?.backdrop) ctx.drawImage(cache.backdrop, 0, 0);
+    if (localMs < 4800) {
+      if (cache?.backdrop) {
+        ctx.drawImage(cache.backdrop, 0, 0, W, H);
+      }
 
-      // Flashing crimson warning strobes
-      const strobe = reducedMotion ? 0.35 : 0.2 + 0.3 * Math.abs(Math.sin(localMs * 0.008));
+      // Crimson factory takeover alarm wash + central forge radial furnace glow
+      const strobe = reducedMotion ? 0.2 : 0.12 + 0.2 * Math.abs(Math.sin(localMs * 0.008));
       ctx.fillStyle = `rgba(255, 42, 58, ${strobe.toFixed(2)})`;
       ctx.fillRect(0, 0, W, 62);
+      drawRadialGlow(ctx, 240, 152, 134, 'rgba(255, 58, 72, 0.26)', 'rgba(234, 88, 12, 0.08)', 0.72);
 
-      // Rising dark smoke plumes behind ruined skyscrapers
-      for (let i = 0; i < 8; i++) {
-        const sx = 35 + i * 58;
-        const drift = (localMs * 0.02 + i * 31) % 90;
-        const sy = Math.round(150 - drift);
-        const r = 14 + Math.floor(drift * 0.25);
-        ctx.fillStyle = 'rgba(18, 12, 18, 0.72)';
-        ctx.beginPath();
-        ctx.arc(sx, sy, r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Ground boulevard + collapsing defense pylon
-      ctx.fillStyle = '#0D0E14';
-      ctx.fillRect(0, 186, W, H - 186);
-      ctx.fillStyle = '#2B323D';
-      ctx.fillRect(36, 134, 18, 56);
-      if (localMs < 2400) {
-        ctx.fillStyle = '#38F2FF';
-        ctx.fillRect(41, 130, 8, 4);
-      } else {
-        ctx.fillStyle = '#642F32';
-        ctx.fillRect(41, 136, 8, 4);
-      }
-
-      // Marching silhouette army of Machine units!
-      const marchClasses: readonly UnitClassId[] = ['knight', 'barbarian', 'assassin', 'archer', 'mage'];
       const frame = Math.floor(localMs / 120) % 8;
-      marchClasses.forEach((cls, idx) => {
-        const mx = Math.round(80 + idx * 72 + (localMs * 0.015));
-        const sil = this.getCrimsonSilhouetteSprite(cls, 'E', 'move', frame + idx * 2);
-        ctx.drawImage(sil, mx, 118 + (idx % 2) * 8, 86, 86);
+      const forgeProgress = smoothstep(300, 4100, localMs);
+
+      // Left & Right Conveyor Assembly Lines producing the Robot Army
+      const leftArmy: readonly UnitClassId[] = ['knight', 'barbarian', 'assassin'];
+      leftArmy.forEach((cls, idx) => {
+        const mx = Math.round(14 + idx * 54 + (localMs * 0.012) % 24);
+        const sil = this.getCrimsonSilhouetteSprite(cls, 'E', 'move', frame + idx);
+        drawGroundShadow(ctx, mx + 35, 202, 16, 4, 0.45);
+        ctx.drawImage(sil, mx, 142, 70, 70);
       });
+      const rightArmy: readonly UnitClassId[] = ['archer', 'mage'];
+      rightArmy.forEach((cls, idx) => {
+        const mx = Math.round(326 + idx * 54 - ((localMs * 0.012) % 24));
+        const sil = this.getCrimsonSilhouetteSprite(cls, 'W', 'move', frame + idx + 2);
+        drawGroundShadow(ctx, mx + 35, 202, 16, 4, 0.45);
+        ctx.drawImage(sil, mx, 142, 70, 70);
+      });
+
+      // Center Assembly Forge Bay constructing H.I.M.'s robotic body!
+      const craneDrop = Math.round(lerp(-18, 22, forgeProgress));
+      ctx.fillStyle = '#181E2C';
+      ctx.fillRect(194, 0, 8, 52 + craneDrop);
+      ctx.fillRect(278, 0, 8, 52 + craneDrop);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(202, 42 + craneDrop, 14, 4);
+      ctx.fillRect(264, 42 + craneDrop, 14, 4);
+
+      // Reveal H.I.M.'s mysterious robotic silhouette bottom-to-top inside the forge bay
+      const himFrame = Math.floor(localMs / 150) % 12;
+      const himBuild = this.getHimSprite('evil_silhouette', himFrame, 'angry', 1, 0);
+      const visH = Math.round(144 * clamp01(0.32 + forgeProgress * 0.68));
+      const drawY = 196 - visH;
+      drawGroundShadow(ctx, 240, 198, 42, 8, 0.56);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(180, drawY, 120, visH);
+      ctx.clip();
+      ctx.drawImage(himBuild, 240 - 60, 52, 120, 144);
+      ctx.restore();
+
+      // Welding sparks & rising foundry embers
+      drawAmbientMotes(
+        ctx,
+        localMs,
+        reducedMotion,
+        303,
+        14,
+        { x0: 170, x1: 310, y0: 54, y1: 196 },
+        'ember'
+      );
+      drawSceneVignette(ctx, W, H, 0.54);
     } else {
-      // Transition to H.I.M. standing over defeated skyline + acronym transformation monitor
-      fillPixelSky(ctx, W, H, ['#12080E', '#1E0E17', '#2B131E', '#120C14']);
-      if (cache?.backdrop) {
-        ctx.save();
-        ctx.globalAlpha = 0.45;
-        ctx.drawImage(cache.backdrop, 0, 24);
-        ctx.restore();
+      // Newly embodied mysterious dark H.I.M. silhouette beside the acronym transformation monitor
+      if (cache?.secondary) {
+        ctx.drawImage(cache.secondary, 0, 0, W, H);
       }
+      drawTwinklingStars(ctx, localMs, reducedMotion, 9031, 90, 26);
+      ctx.fillStyle = 'rgba(12, 6, 12, 0.72)';
+      ctx.fillRect(0, 0, W, H);
+      drawRadialGlow(ctx, 116, 102, 112, 'rgba(225, 29, 56, 0.24)', 'rgba(136, 19, 29, 0.08)');
 
-      // Towering H.I.M. monolith on left half
-      this.drawGiantHimSilhouette(ctx, 124, 152, localMs, true);
+      const himFrame = Math.floor(localMs / 150) % 12;
+      const glare = reducedMotion ? 0 : Math.round(Math.sin(localMs * 0.003) * 2);
+      const himSil = this.getHimSprite('evil_silhouette', himFrame, 'furious', 1, glare);
+      drawGroundShadow(ctx, 116, 232, 48, 9, 0.6);
+      ctx.drawImage(himSil, 34, 48, 164, 196);
 
-      // Damaged monitor on right half showing acronym transformation
       const mx = 216;
       const my = 52;
       const mw = 236;
       const mh = 152;
-      ctx.fillStyle = '#090C12';
-      ctx.fillRect(mx, my, mw, mh);
-      ctx.strokeStyle = localMs >= 6400 ? '#FF2A3A' : '#2EE6D0';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(mx, my, mw, mh);
-      // Cracked corner shards
-      ctx.fillStyle = '#05070B';
-      ctx.fillRect(mx + mw - 18, my, 18, 12);
-      ctx.fillRect(mx, my + mh - 14, 14, 14);
-
       const isGlitching = !reducedMotion && localMs >= 5650 && localMs <= 6700;
       const transformed = localMs >= 6500;
       const gx = isGlitching ? Math.round(Math.sin(localMs * 0.14) * 5) : 0;
+
+      drawPixelMonitorFrame(ctx, mx, my, mw, mh, transformed ? '#FF2A3A' : '#2EE6D0', '#080C14');
 
       drawCrispText(ctx, 'SYSTEM DESIGNATION:', mx + 16, my + 18, {
         font: '6px "Press Start 2P", monospace',
@@ -772,6 +1139,7 @@ export class PrologueRenderer {
           color: '#FFD6DC',
         });
       }
+      drawSceneVignette(ctx, W, H, 0.56);
     }
   }
 
@@ -808,9 +1176,11 @@ export class PrologueRenderer {
       return;
     }
 
-    if (cache?.backdrop) ctx.drawImage(cache.backdrop, 0, 0);
+    if (cache?.backdrop) {
+      ctx.drawImage(cache.backdrop, 0, 0, W, H);
+    }
+    drawRadialGlow(ctx, 380, 108, 124, 'rgba(225, 29, 56, 0.24)', 'rgba(136, 19, 29, 0.08)');
 
-    // Animated red searchlight sweeping across foundry catwalks
     const sweepAngle = reducedMotion ? 0.35 : Math.sin(localMs * 0.0018) * 0.48;
     ctx.save();
     ctx.fillStyle = 'rgba(255, 42, 58, 0.14)';
@@ -822,44 +1192,43 @@ export class PrologueRenderer {
     ctx.fill();
     ctx.restore();
 
-    // Overhead animated conveyor carrying chassis blocks
-    ctx.fillStyle = '#141922';
-    ctx.fillRect(0, 126, 290, 8);
-    for (let i = 0; i < 8; i++) {
-      const bx = ((i * 44) + Math.floor(localMs * 0.03)) % 310 - 20;
-      ctx.fillStyle = '#2A3342';
-      ctx.fillRect(bx, 114, 16, 12);
-      ctx.fillStyle = '#FF2A3A';
-      ctx.fillRect(bx + 10, 118, 3, 2);
-    }
-
-    // Chained human captive silhouettes working along lower foundry bridge
-    ctx.fillStyle = '#11141B';
-    ctx.fillRect(0, 214, W, H - 214);
     for (let i = 0; i < 6; i++) {
       const lx = 34 + i * 38;
-      ctx.fillStyle = '#1D222E';
-      ctx.fillRect(lx, 196, 8, 18);
-      ctx.fillRect(lx + 1, 188, 6, 7);
-      // Connecting chain pixels
+      ctx.fillStyle = '#0B0D13';
+      ctx.fillRect(lx, 198, 8, 18);
+      ctx.fillRect(lx + 1, 190, 6, 7);
       if (i < 5) {
         ctx.fillStyle = '#4B5668';
-        ctx.fillRect(lx + 8, 206, 30, 2);
+        ctx.fillRect(lx + 8, 208, 30, 2);
       }
     }
 
-    // Hovering surveillance drone
     const ufo = this.getUfoSprite();
     const ufoX = Math.round(130 + Math.sin(localMs * 0.002) * 38);
     ctx.drawImage(ufo, ufoX, 66, 38, 38);
 
-    // Towering Machine throne monolith on right side with giant glowing crimson eye
-    this.drawGiantHimSilhouette(ctx, 376, 144, localMs, false);
+    const himFrame = Math.floor(localMs / 160) % 12;
+    const glare = reducedMotion ? -1 : Math.round(Math.sin(localMs * 0.0022) * 3);
+    const expr: HimEyeExpression = Math.floor(localMs / 1400) % 2 === 0 ? 'furious' : 'angry';
+    const himSil = this.getHimSprite('evil_silhouette', himFrame, expr, 1, glare);
+    drawGroundShadow(ctx, 380, 218, 46, 9, 0.56);
+    ctx.drawImage(himSil, 304, 46, 152, 182);
 
-    // Foreground patrolling Machine sentinel
-    const patrolX = Math.round(170 + ((localMs * 0.025) % 140));
+    const patrolX = Math.round(166 + ((localMs * 0.025) % 130));
     const rzr = this.getCrimsonSilhouetteSprite('barbarian', 'E', 'move', Math.floor(localMs / 130));
-    ctx.drawImage(rzr, patrolX, 152, 74, 74);
+    drawGroundShadow(ctx, patrolX + 36, 218, 16, 4, 0.5);
+    ctx.drawImage(rzr, patrolX, 156, 72, 72);
+
+    drawAmbientMotes(
+      ctx,
+      localMs,
+      reducedMotion,
+      404,
+      14,
+      { x0: 16, x1: W - 16, y0: 44, y1: 224 },
+      'ember'
+    );
+    drawSceneVignette(ctx, W, H, 0.56);
   }
 
   /* ============================================================================
@@ -872,16 +1241,21 @@ export class PrologueRenderer {
     reducedMotion: boolean
   ): void {
     const cache = this.sceneCaches.get(sceneIndex);
+    const W = PROLOGUE_LOGICAL_W;
+    const H = PROLOGUE_LOGICAL_H;
 
     if (localMs < 5200) {
-      // Part 1: Chrono-Vault with experimental spinning Time Portal
-      if (cache?.backdrop) ctx.drawImage(cache.backdrop, 0, 0);
+      if (cache?.backdrop) {
+        ctx.drawImage(cache.backdrop, 0, 0, W, H);
+      }
+      ctx.fillStyle = 'rgba(4, 18, 28, 0.58)';
+      ctx.fillRect(0, 0, W, H);
+      drawRadialGlow(ctx, 240, 124, 128, 'rgba(46, 230, 208, 0.24)', 'rgba(14, 116, 144, 0.08)');
 
       const portalFrameIdx = Math.floor(localMs / 100) % 8;
       const mode = localMs > 4100 ? 'misfire' : 'active';
       const portal = this.getPortalFrame(mode, portalFrameIdx);
 
-      // Rotating outer mechanical rings around portal center (240, 124)
       const angle = reducedMotion ? 0 : localMs * 0.0025;
       ctx.save();
       ctx.translate(240, 124);
@@ -897,23 +1271,21 @@ export class PrologueRenderer {
 
       ctx.drawImage(portal, 240 - 64, 124 - 64, 128, 128);
 
-      // Temporal reverse year monitors
       const yearTarget = Math.max(940, Math.round(lerp(2240, 940, localMs / 4800)));
-      ctx.fillStyle = '#091118';
-      ctx.fillRect(24, 48, 108, 42);
-      ctx.strokeStyle = '#2EE6D0';
-      ctx.strokeRect(24, 48, 108, 42);
+      drawPixelMonitorFrame(ctx, 24, 48, 116, 42, '#2EE6D0', '#07121A');
       drawCrispText(ctx, 'TEMPORAL LOCK', 32, 56, { font: '6px "Press Start 2P", monospace', color: '#64BFC5' });
       drawCrispText(ctx, `T: YEAR ${yearTarget}`, 32, 70, { font: '7px "Press Start 2P", monospace', color: '#E2FFFC' });
 
-      // Marching Machine soldiers entering the portal
       const frame = Math.floor(localMs / 110) % 8;
       const e403 = this.getUnitSprite('machines', 'knight', 'E', 'move', frame);
       const z4p = this.getUnitSprite('machines', 'mage', 'W', 'move', frame + 2);
-      ctx.drawImage(e403, Math.round(62 + (localMs * 0.02)), 138, 72, 72);
-      ctx.drawImage(z4p, Math.round(350 - (localMs * 0.02)), 138, 72, 72);
+      const e4x = Math.round(62 + localMs * 0.02);
+      const z4x = Math.round(350 - localMs * 0.02);
+      drawGroundShadow(ctx, e4x + 36, 202, 18, 5, 0.5);
+      drawGroundShadow(ctx, z4x + 36, 202, 18, 5, 0.5);
+      ctx.drawImage(e403, e4x, 140, 72, 72);
+      ctx.drawImage(z4p, z4x, 140, 72, 72);
 
-      // Pixel distortion ripples as portal destabilizes
       if (!reducedMotion && localMs > 3400) {
         const amp = Math.round(((localMs - 3400) / 1800) * 6);
         ctx.fillStyle = 'rgba(94, 234, 212, 0.22)';
@@ -922,21 +1294,24 @@ export class PrologueRenderer {
           ctx.fillRect(150 + offset, y, 180, 2);
         }
       }
+      drawSceneVignette(ctx, W, H, 0.52);
     } else {
-      // Part 2: Abrupt crash into Medieval Southern Desert with spreading teal corruption
-      if (cache?.secondary) ctx.drawImage(cache.secondary, 0, 0);
+      if (cache?.secondary) {
+        ctx.drawImage(cache.secondary, 0, 0, W, H);
+      }
+      drawTwinklingStars(ctx, localMs, reducedMotion, 4419, 86, 30);
       const afterCrashMs = localMs - 5200;
       const spread = smoothstep(100, 3800, afterCrashMs);
+      drawRadialGlow(ctx, 315, 149, 108, 'rgba(46, 230, 208, 0.22)', 'rgba(13, 148, 136, 0.06)');
 
-      // Spreading corrupted teal ground veins radiating from crater at (310, 178)
       ctx.save();
       ctx.strokeStyle = '#2EE6D0';
       ctx.lineWidth = 2;
       const veins = [
-        [310, 184, 230, 198, 160, 218],
-        [310, 188, 250, 224, 188, 248],
-        [324, 184, 392, 206, 448, 222],
-        [296, 178, 212, 174, 128, 182],
+        [314, 184, 230, 198, 152, 218],
+        [314, 188, 250, 224, 188, 248],
+        [328, 184, 392, 206, 448, 222],
+        [300, 178, 212, 174, 128, 182],
       ];
       for (const v of veins) {
         ctx.beginPath();
@@ -952,16 +1327,30 @@ export class PrologueRenderer {
       }
       ctx.restore();
 
-      // Crashed, smoking Time Portal with H.I.M. eyes pulsing inside
       const pFrame = Math.floor(afterCrashMs / 130) % 8;
       const crashedPortal = this.getPortalFrame(afterCrashMs > 1800 ? 'him_eyes' : 'misfire', pFrame);
-      ctx.drawImage(crashedPortal, 256, 86, 112, 112);
+      drawGroundShadow(ctx, 315, 196, 42, 8, 0.45);
+      ctx.drawImage(crashedPortal, 258, 92, 114, 114);
 
-      // Machine units deploying from the crash site
       const e403 = this.getUnitSprite('machines', 'knight', 'W', 'idle', pFrame);
       const strider = this.getUnitSprite('machines', 'archer', 'W', 'attack', pFrame);
-      ctx.drawImage(e403, Math.round(234 - spread * 46), 146, 72, 72);
-      ctx.drawImage(strider, Math.round(326 + spread * 18), 152, 68, 68);
+      const ex = Math.round(234 - spread * 46);
+      const sx = Math.round(328 + spread * 18);
+      drawGroundShadow(ctx, ex + 36, 208, 18, 5, 0.48);
+      drawGroundShadow(ctx, sx + 34, 210, 17, 5, 0.48);
+      ctx.drawImage(e403, ex, 146, 72, 72);
+      ctx.drawImage(strider, sx, 152, 68, 68);
+
+      drawAmbientMotes(
+        ctx,
+        localMs,
+        reducedMotion,
+        555,
+        12,
+        { x0: 80, x1: 440, y0: 112, y1: 236 },
+        'data'
+      );
+      drawSceneVignette(ctx, W, H, 0.46);
     }
   }
 
@@ -978,11 +1367,17 @@ export class PrologueRenderer {
     const W = PROLOGUE_LOGICAL_W;
     const H = PROLOGUE_LOGICAL_H;
 
-    // Brief cut to H.I.M.'s diagnostic interface (5.1s - 7.3s)
     if (localMs >= 5100 && localMs < 7350) {
       ctx.fillStyle = '#070A10';
       ctx.fillRect(0, 0, W, H);
-      // Crimson scan grid
+      drawRadialGlow(ctx, W - 98, 136, 98, 'rgba(255, 42, 58, 0.16)', 'rgba(136, 19, 29, 0.04)');
+
+      ctx.save();
+      ctx.globalAlpha = 0.25;
+      const himWatch = this.getHimSprite('evil_silhouette', Math.floor(localMs / 160), 'furious', 1, 0);
+      ctx.drawImage(himWatch, W - 170, 50, 144, 172);
+      ctx.restore();
+
       ctx.strokeStyle = 'rgba(218, 69, 75, 0.16)';
       ctx.lineWidth = 1;
       for (let gx = 0; gx < W; gx += 24) {
@@ -998,9 +1393,7 @@ export class PrologueRenderer {
         ctx.stroke();
       }
 
-      ctx.strokeStyle = '#FF2A3A';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(44, 34, W - 88, H - 78);
+      drawPixelMonitorFrame(ctx, 44, 34, W - 88, H - 78, '#FF2A3A', 'rgba(9, 12, 18, 0.85)');
 
       const tDiag = localMs - 5100;
       const lines = [
@@ -1017,78 +1410,101 @@ export class PrologueRenderer {
           });
         }
       });
+      drawSceneVignette(ctx, W, H, 0.54);
       return;
     }
 
-    if (cache?.backdrop) ctx.drawImage(cache.backdrop, 0, 0);
+    if (cache?.backdrop) {
+      ctx.drawImage(cache.backdrop, 0, 0, W, H);
+    }
+    drawTwinklingStars(ctx, localMs, reducedMotion, 7331, 90, 32);
 
     const frame = Math.floor(localMs / 115) % 8;
     const castPhase = smoothstep(2600, 4400, localMs);
     const beamHit = localMs >= 4200 && localMs < 5100;
     const magicSurge = localMs >= 7350;
 
-    // Knights raising shields & steel on left
     const knight1 = this.getUnitSprite('humanity', 'knight', 'E', 'attack', frame);
     const knight2 = this.getUnitSprite('humanity', 'knight', 'E', 'idle', frame + 3);
-    ctx.drawImage(knight1, 134, 128, 76, 76);
-    ctx.drawImage(knight2, 106, 144, 72, 72);
+    drawGroundShadow(ctx, 172, 198, 19, 5, 0.52);
+    drawGroundShadow(ctx, 142, 210, 18, 5, 0.52);
+    ctx.drawImage(knight1, 134, 132, 76, 76);
+    ctx.drawImage(knight2, 106, 148, 72, 72);
 
-    // Mage stepping forward with glowing staff & ancient runes beneath boots
     const mageState = castPhase > 0.3 || magicSurge ? 'super' : 'idle';
     const mage = this.getUnitSprite('humanity', 'mage', 'E', mageState, frame);
+    drawGroundShadow(ctx, 100, 198, 22, 6, 0.5);
     if (castPhase > 0.1 || magicSurge) {
+      drawRadialGlow(
+        ctx,
+        100,
+        172,
+        66,
+        magicSurge ? 'rgba(245, 194, 107, 0.24)' : 'rgba(192, 132, 252, 0.24)',
+        'rgba(168, 85, 247, 0.06)'
+      );
       ctx.strokeStyle = magicSurge ? '#F5C26B' : '#C084FC';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.ellipse(98, 198, 28, 10, 0, 0, Math.PI * 2);
+      ctx.ellipse(98, 202, 28, 10, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.fillStyle = 'rgba(192, 132, 252, 0.25)';
       ctx.fill();
     }
-    ctx.drawImage(mage, 60, 124, 80, 80);
+    ctx.drawImage(mage, 60, 128, 80, 80);
 
-    // Advancing Machines on right
     const e403State = beamHit || magicSurge ? 'idle' : 'attack';
     const e403 = this.getUnitSprite('machines', 'knight', 'W', e403State, frame);
     const z4p = this.getUnitSprite('machines', 'mage', 'W', 'attack', frame + 2);
-    ctx.drawImage(e403, 292, 130, 78, 78);
-    ctx.drawImage(z4p, 354, 124, 76, 76);
+    drawGroundShadow(ctx, 331, 202, 20, 5, 0.52);
+    drawGroundShadow(ctx, 392, 196, 19, 5, 0.52);
+    ctx.drawImage(e403, 292, 134, 78, 78);
+    ctx.drawImage(z4p, 354, 128, 76, 76);
 
-    // Arcane strike beam disabling Machine circuitry
     if (beamHit || magicSurge) {
+      drawRadialGlow(ctx, 326, 164, 56, 'rgba(192, 132, 252, 0.34)', 'rgba(250, 204, 21, 0.1)');
       ctx.save();
       ctx.strokeStyle = '#C084FC';
       ctx.lineWidth = beamHit ? 8 : 5;
       ctx.beginPath();
-      ctx.moveTo(116, 154);
-      ctx.lineTo(328, 162);
+      ctx.moveTo(116, 158);
+      ctx.lineTo(328, 166);
       ctx.stroke();
       ctx.strokeStyle = '#FFF4D2';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(116, 154);
-      ctx.lineTo(328, 162);
+      ctx.moveTo(116, 158);
+      ctx.lineTo(328, 166);
       ctx.stroke();
 
-      // Malfunction sparks on E-403
       if (!reducedMotion || magicSurge) {
-        const sparkOffsets = [
+        [
           [-12, -16],
           [14, -10],
           [-6, 12],
           [18, 6],
-        ];
-        sparkOffsets.forEach(([ox, oy], idx) => {
+        ].forEach(([ox, oy], idx) => {
           ctx.fillStyle = idx % 2 === 0 ? '#FDE047' : '#2EE6D0';
-          ctx.fillRect(326 + ox, 160 + oy, 5, 5);
+          ctx.fillRect(326 + ox, 164 + oy, 5, 5);
         });
       }
       ctx.restore();
     }
+
+    drawAmbientMotes(
+      ctx,
+      localMs,
+      reducedMotion,
+      606,
+      14,
+      { x0: 24, x1: W - 24, y0: 94, y1: 226 },
+      magicSurge || castPhase > 0.2 ? 'mana' : 'firefly'
+    );
+    drawSceneVignette(ctx, W, H, 0.46);
   }
 
   /* ============================================================================
-   *  SCENE VII — THE FIVE FACTIONS (Animated Comic Panels)
+   *  SCENE VII — THE FIVE FACTIONS
    * ============================================================================ */
   private renderScene7Factions(
     ctx: CanvasRenderingContext2D,
@@ -1142,41 +1558,35 @@ export class PrologueRenderer {
         ctx.drawImage(bg, px, panelY, panelW, panelH);
       }
 
-      // Faction-specific animated weather / atmosphere
       if (!reducedMotion) {
         if (p.id === 'knights') {
-          // Fluttering castle banner
           const wave = Math.round(Math.sin(localMs * 0.008) * 2);
           ctx.fillStyle = '#B91C1C';
-          ctx.fillRect(px + 14, panelY + 26, 16 + wave, 10);
+          ctx.fillRect(px + 14, panelY + 34, 14 + wave, 8);
           ctx.fillStyle = '#F5C26B';
-          ctx.fillRect(px + 14, panelY + 26, 4, 10);
+          ctx.fillRect(px + 14, panelY + 34, 3, 8);
         } else if (p.id === 'barbarians') {
-          // Falling snow pixels
           ctx.fillStyle = '#E0F2FE';
           for (let s = 0; s < 14; s++) {
             const sx = px + ((s * 19 + Math.floor(localMs * 0.02)) % panelW);
             const sy = panelY + ((s * 31 + Math.floor(localMs * 0.05)) % panelH);
-            ctx.fillRect(sx, sy, 2, 2);
+            ctx.fillRect(sx, sy, 1, 2);
           }
         } else if (p.id === 'archers') {
-          // Drifting leaves
           for (let l = 0; l < 10; l++) {
             ctx.fillStyle = l % 2 === 0 ? '#86EFAC' : '#FDE047';
             const lx = px + ((l * 23 + Math.floor(localMs * 0.025)) % panelW);
             const ly = panelY + ((l * 29 + Math.floor(localMs * 0.03)) % panelH);
-            ctx.fillRect(lx, ly, 3, 2);
+            ctx.fillRect(lx, ly, 2, 1);
           }
         } else if (p.id === 'assassins') {
-          // Desert wind streaks
           ctx.fillStyle = 'rgba(244, 206, 134, 0.35)';
           for (let w = 0; w < 6; w++) {
             const wx = px + ((w * 29 + Math.floor(localMs * 0.06)) % panelW);
             const wy = panelY + 42 + w * 24;
-            ctx.fillRect(wx, wy, 12, 1);
+            ctx.fillRect(wx, wy, 10, 1);
           }
         } else if (p.id === 'mages') {
-          // Arcane floating motes
           for (let m = 0; m < 10; m++) {
             ctx.fillStyle = m % 2 === 0 ? '#D8B4FE' : '#FDE047';
             const mx = px + 10 + ((m * 17) % (panelW - 20));
@@ -1186,13 +1596,12 @@ export class PrologueRenderer {
         }
       }
 
-      // Representative warrior animated cleanly in comic panel
       const poseState = unified > 0.3 ? 'attack' : 'idle';
       const sprite = this.getUnitSprite('humanity', p.cls, 'S', poseState, frame + idx);
+      drawGroundShadow(ctx, px + 44, panelY + 174, 22, 6, 0.52);
       ctx.drawImage(sprite, px - 6, panelY + 86, 100, 100);
 
-      // Panel title banner at top of panel
-      ctx.fillStyle = 'rgba(9, 11, 15, 0.86)';
+      ctx.fillStyle = 'rgba(9, 11, 15, 0.88)';
       ctx.fillRect(px, panelY, panelW, 18);
       drawCrispText(ctx, p.label, px + panelW / 2, panelY + 6, {
         font: '6px "Press Start 2P", monospace',
@@ -1202,8 +1611,11 @@ export class PrologueRenderer {
 
       ctx.restore();
 
-      // Comic panel border (fades softly as they unify)
-      ctx.strokeStyle = unified > 0.5 ? '#F5C26B' : p.accent;
+      const borderCol = unified > 0.5 ? '#F5C26B' : p.accent;
+      ctx.strokeStyle = '#090C12';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(px, panelY, panelW, clipH);
+      ctx.strokeStyle = borderCol;
       ctx.lineWidth = 2;
       ctx.strokeRect(px, panelY, panelW, clipH);
     });
@@ -1212,10 +1624,11 @@ export class PrologueRenderer {
       ctx.fillStyle = `rgba(245, 194, 107, ${(unified * 0.14).toFixed(2)})`;
       ctx.fillRect(startX, panelY, W - 20, panelH);
     }
+    drawSceneVignette(ctx, W, H, 0.44);
   }
 
   /* ============================================================================
-   *  SCENE VIII — MAGIC & MACHINES (Finale & Title Reveal)
+   *  SCENE VIII — MAGIC & MACHINES (Divided Battlefield + Main Menu Masthead Scrim)
    * ============================================================================ */
   private renderScene8Finale(
     ctx: CanvasRenderingContext2D,
@@ -1227,12 +1640,19 @@ export class PrologueRenderer {
     const W = PROLOGUE_LOGICAL_W;
     const H = PROLOGUE_LOGICAL_H;
 
-    if (cache?.backdrop) ctx.drawImage(cache.backdrop, 0, 0);
+    if (cache?.backdrop) {
+      ctx.drawImage(cache.backdrop, 0, 0, W, H);
+    }
+    drawTwinklingStars(ctx, localMs, reducedMotion, 8888, 92, 34);
+    drawRadialGlow(ctx, 110, 158, 120, 'rgba(245, 158, 11, 0.18)', 'rgba(180, 83, 9, 0.05)');
+    drawRadialGlow(ctx, 372, 112, 134, 'rgba(225, 29, 56, 0.24)', 'rgba(56, 189, 248, 0.06)');
 
-    // Colossal looming H.I.M. silhouette rising behind the right-side Machine legion
-    this.drawGiantHimSilhouette(ctx, 378, 128, localMs, false);
+    const himFrame = Math.floor(localMs / 150) % 12;
+    const glare = reducedMotion ? 0 : Math.round(Math.sin(localMs * 0.003) * 2);
+    const himFinale = this.getHimSprite('evil_silhouette', himFrame, 'furious', 1, glare);
+    drawGroundShadow(ctx, 372, 206, 46, 9, 0.56);
+    ctx.drawImage(himFinale, 294, 24, 158, 190);
 
-    // Five Human representatives standing united on left side
     const frame = Math.floor(localMs / 130) % 8;
     const heroes: Array<{ cls: UnitClassId; x: number; y: number }> = [
       { cls: 'mage', x: 16, y: 120 },
@@ -1243,10 +1663,10 @@ export class PrologueRenderer {
     ];
     heroes.forEach((h, i) => {
       const sp = this.getUnitSprite('humanity', h.cls, 'E', 'attack', frame + i);
+      drawGroundShadow(ctx, h.x + 37, h.y + 64, 17, 4, 0.52);
       ctx.drawImage(sp, h.x, h.y, 74, 74);
     });
 
-    // Opposing Machine legion on right side
     const machines: Array<{ cls: UnitClassId; x: number; y: number }> = [
       { cls: 'knight', x: 254, y: 130 },
       { cls: 'barbarian', x: 292, y: 136 },
@@ -1256,322 +1676,629 @@ export class PrologueRenderer {
     ];
     machines.forEach((m, i) => {
       const sp = this.getUnitSprite('machines', m.cls, 'W', 'attack', frame + i + 2);
+      drawGroundShadow(ctx, m.x + 37, m.y + 64, 17, 4, 0.52);
       ctx.drawImage(sp, m.x, m.y, 74, 74);
     });
 
-    // Wind-blown gold arcane sparks & red/teal machine sparks between armies
-    if (!reducedMotion) {
-      for (let i = 0; i < 16; i++) {
-        const isMagic = i % 2 === 0;
-        ctx.fillStyle = isMagic ? '#FDE047' : '#2EE6D0';
-        const px = isMagic
-          ? 70 + ((i * 27 + Math.floor(localMs * 0.04)) % 170)
-          : 410 - ((i * 27 + Math.floor(localMs * 0.04)) % 170);
-        const py = 110 + ((i * 19 + Math.floor(Math.sin(localMs * 0.004 + i) * 18)) % 95);
-        ctx.fillRect(px, py, 2, 2);
-      }
-    }
+    drawAmbientMotes(
+      ctx,
+      localMs,
+      reducedMotion,
+      808,
+      14,
+      { x0: 24, x1: 230, y0: 98, y1: 214 },
+      'mana'
+    );
+    drawAmbientMotes(
+      ctx,
+      localMs,
+      reducedMotion,
+      809,
+      12,
+      { x0: 250, x1: W - 24, y0: 98, y1: 214 },
+      'ember'
+    );
+    drawSceneVignette(ctx, W, H, 0.48);
 
-    // Final Logo Reveal (5.1s -> 8.0s)
+    // Dark scrim during final Main Menu Masthead reveal (rendered via SVG overlay in ProloguePlayer)
     const reveal = smoothstep(5100, 6100, localMs);
     if (reveal > 0.01) {
-      ctx.fillStyle = `rgba(8, 10, 15, ${(reveal * 0.82).toFixed(2)})`;
+      ctx.fillStyle = `rgba(8, 10, 15, ${(reveal * 0.84).toFixed(2)})`;
       ctx.fillRect(0, 0, W, H);
-
-      const logo = this.getTitleLogo();
-      const targetW = 280;
-      const targetH = Math.round((logo.height / Math.max(1, logo.width)) * targetW);
-      const lx = Math.round((W - targetW) / 2);
-      const ly = Math.round(52 + (1 - reveal) * 14);
-
-      ctx.save();
-      ctx.globalAlpha = reveal;
-      ctx.drawImage(logo, lx, ly, targetW, targetH);
-
-      if (reveal > 0.45) {
-        const subAlpha = smoothstep(0.45, 0.9, reveal);
-        ctx.globalAlpha = subAlpha;
-        drawCrispText(ctx, 'THE WAR ACROSS TIME BEGINS', 240, ly + targetH + 16, {
-          font: 'bold 9px "Press Start 2P", monospace',
-          color: '#E4BC78',
-          align: 'center',
-        });
-      }
-      ctx.restore();
     }
   }
 
   /* ============================================================================
-   *  CACHED LAYER & PROP BUILDERS (100% Pixel-Buffer Construction)
+   *  MAIN-MENU STYLE PROCEDURAL 16-BIT PIXELGRID BACKDROPS (320 x 180)
    * ============================================================================ */
-  private buildCitySkylineLayer(
-    skyTop: string,
-    skyMid: string,
-    skyLow: string,
-    accent: string,
-    ruined: boolean
-  ): HTMLCanvasElement {
-    const W = PROLOGUE_LOGICAL_W;
-    const H = PROLOGUE_LOGICAL_H;
-    const { canvas, ctx } = createPixelCanvas(W, H);
+  private buildSkylineLayer(ruined: boolean): HTMLCanvasElement {
+    const g = new PixelGrid(BG_W, BG_H);
+    const groundY = 132;
     const rand = mulberry32(ruined ? 9031 : 1047);
 
-    fillPixelSky(ctx, W, H, [skyTop, skyMid, skyLow, '#0E1520']);
+    // 1. Stepped dithered night/crimson sky matching CampfireTitleScene
+    fillDitheredPixelSky(
+      g,
+      BG_W,
+      groundY,
+      ruined
+        ? [hex('#0B0509'), hex('#1B0B13'), hex('#31121A'), hex('#4A1C20')]
+        : [hex('#080712'), hex('#0E0B1D'), hex('#16122C'), hex('#211B3B')]
+    );
 
-    // Distant horizon towers
-    for (let x = 0; x < W; x += 22) {
-      const bw = 14 + Math.floor(rand() * 14);
-      const bh = 60 + Math.floor(rand() * 110);
-      const topY = H - 36 - bh;
-      ctx.fillStyle = ruined ? '#18131A' : '#0F2235';
-      ctx.fillRect(x, topY, bw, bh + 36);
-      if (ruined && rand() > 0.5) {
-        ctx.fillStyle = skyLow;
-        ctx.fillRect(x + 2, topY, Math.floor(bw * 0.4), 10);
+    // 2. Crisp 1px stars + luminous moon
+    for (let s = 0; s < 52; s++) {
+      const sx = Math.floor(rand() * BG_W);
+      const sy = Math.floor(4 + rand() * 78);
+      g.set(sx, sy, s % 4 === 0 ? [169, 215, 226, 200] : [248, 240, 208, 210]);
+    }
+    drawPixelMoonOnGrid(g, 240, 32, 14, ruined);
+
+    // 3. Faceted fbm2 mountain ridge silhouette behind skyline (matching CampfireTitleScene mountains)
+    for (let x = 0; x < BG_W; x++) {
+      const crag = (fbm2(x * 0.14, 1.5) - 0.5) * 6;
+      const ridge = Math.round(98 - Math.sin(x * 0.024) * 14 + crag);
+      for (let y = ridge; y < groundY; y++) {
+        const relY = y - ridge;
+        const facet = fbm2(x * 0.12, y * 0.14);
+        const col =
+          relY === 0
+            ? ruined
+              ? hex('#5E2430')
+              : hex('#433B66')
+            : facet > 0.56
+            ? ruined
+              ? hex('#3A1722')
+              : hex('#2D274B')
+            : ruined
+            ? hex('#1B0C14')
+            : hex('#18132B');
+        g.set(x, y, col);
       }
-      // Lit skyscraper pixel windows
-      for (let wy = topY + 8; wy < H - 46; wy += 6) {
-        for (let wx = x + 3; wx < x + bw - 3; wx += 4) {
-          if (rand() > (ruined ? 0.72 : 0.42)) {
-            ctx.fillStyle = ruined ? '#FF3B30' : rand() > 0.8 ? '#FDE047' : accent;
-            ctx.fillRect(wx, wy, 2, 2);
-          }
+    }
+
+    // 4. Low misty haze band along valley
+    for (let y = 104; y < groundY; y++) {
+      const bell = Math.sin(((y - 104) / (groundY - 104)) * Math.PI);
+      for (let x = 0; x < BG_W; x++) {
+        if (fbm2(x * 0.05, y * 0.1) + bell * 0.35 > 0.72) {
+          g.blend(x, y, ruined ? [74, 24, 34, 65] : [36, 30, 62, 72]);
         }
       }
     }
 
-    ctx.fillStyle = '#090D14';
-    ctx.fillRect(0, H - 38, W, 38);
-    return canvas;
-  }
-
-  private buildLabChamberLayer(darkMode: boolean): HTMLCanvasElement {
-    const W = PROLOGUE_LOGICAL_W;
-    const H = PROLOGUE_LOGICAL_H;
-    const { canvas, ctx } = createPixelCanvas(W, H);
-
-    ctx.fillStyle = darkMode ? '#090D14' : '#0F1C2B';
-    ctx.fillRect(0, 0, W, H);
-
-    // Ceiling rafters & clean sci-fi pylons
-    ctx.fillStyle = darkMode ? '#141A24' : '#1B3246';
-    ctx.fillRect(0, 0, W, 16);
-    ctx.fillRect(160, 16, 18, 178);
-    ctx.fillRect(302, 16, 18, 178);
-
-    // Overhead light fixtures
-    if (!darkMode) {
-      ctx.fillStyle = '#5EEAD4';
-      ctx.fillRect(72, 14, 48, 3);
-      ctx.fillRect(216, 14, 48, 3);
-      ctx.fillRect(360, 14, 48, 3);
+    // 5. Clean geometric city building silhouettes with spires & sparse simple pixel windows
+    let bx = 6;
+    while (bx < BG_W - 10) {
+      const bw = 12 + Math.floor(rand() * 14);
+      const bh = 28 + Math.floor(rand() * 52);
+      const topY = groundY - bh;
+      const bodyCol = ruined ? hex('#120911') : hex('#101524');
+      const shadeCol = ruined ? hex('#0A050A') : hex('#0B0F1B');
+      const rimCol = ruined ? hex('#4F202A') : hex('#2A3A59');
+      g.rect(bx, topY, bw, bh, bodyCol);
+      g.rect(bx + Math.floor(bw * 0.6), topY, Math.ceil(bw * 0.4), bh, shadeCol);
+      g.rect(bx, topY, bw, 1, rimCol);
+      g.rect(bx + bw - 1, topY, 1, bh, rimCol);
+      if (bh > 52) {
+        g.rect(bx + Math.floor(bw / 2), topY - 7, 1, 7, rimCol);
+        g.set(bx + Math.floor(bw / 2), topY - 8, ruined ? hex('#FF2A3A') : hex('#38BDF8'));
+      }
+      for (let wy = topY + 6; wy < groundY - 8; wy += 6) {
+        for (let wx = bx + 3; wx < bx + bw - 4; wx += 5) {
+          if (rand() > 0.54) {
+            g.set(wx, wy, ruined ? hex('#FF4D5E') : rand() > 0.42 ? hex('#FDE047') : hex('#38BDF8'));
+          }
+        }
+      }
+      bx += bw + 4 + Math.floor(rand() * 7);
     }
 
-    // Floor & containment pedestal
-    ctx.fillStyle = darkMode ? '#0E1219' : '#162638';
-    ctx.fillRect(0, 194, W, H - 194);
-    ctx.fillStyle = darkMode ? '#1D2533' : '#26465C';
-    ctx.fillRect(184, 174, 112, 22);
-    ctx.fillStyle = darkMode ? '#293240' : '#2EE6D0';
-    ctx.fillRect(194, 176, 92, 3);
-    return canvas;
+    // 6. Simple shadowed foreground ground band
+    for (let y = groundY; y < BG_H; y++) {
+      for (let x = 0; x < BG_W; x++) {
+        const n = fbm2(x * 0.06, y * 0.18);
+        g.set(x, y, ruined ? (n > 0.5 ? hex('#170B11') : hex('#0D070B')) : n > 0.5 ? hex('#101722') : hex('#090D15'));
+      }
+    }
+    return g.toCanvas();
   }
 
-  private buildIndustrialEmpireLayer(): HTMLCanvasElement {
-    const W = PROLOGUE_LOGICAL_W;
-    const H = PROLOGUE_LOGICAL_H;
-    const { canvas, ctx } = createPixelCanvas(W, H);
-    fillPixelSky(ctx, W, H, ['#0D0B10', '#1A1116', '#2B161B', '#18141A']);
+  private buildLabLayer(): HTMLCanvasElement {
+    const g = new PixelGrid(BG_W, BG_H);
+    const floorY = 124;
+    const rand = mulberry32(2091);
 
-    // Smokestacks & colossal foundry halls
-    const stacks = [28, 74, 146, 222, 286];
+    // 1. Deep slate-navy laboratory wall
+    fillDitheredPixelSky(g, BG_W, floorY, [hex('#060C16'), hex('#0A1524'), hex('#0F1F33'), hex('#13283F')]);
+
+    // 2. Central observatory skylight arch looking out at twilight sky, stars & crescent moon
+    const winX = 114;
+    const winW = 92;
+    for (let y = 16; y < 104; y++) {
+      const archDx = y < 44 ? Math.round(Math.sqrt(Math.max(0, 1 - Math.pow((44 - y) / 28, 2))) * (winW / 2)) : winW / 2;
+      for (let x = 160 - archDx; x <= 160 + archDx; x++) {
+        const skyT = (y - 16) / 88;
+        const skyCol = skyT < 0.35 ? hex('#080712') : skyT < 0.7 ? hex('#120E24') : hex('#1D1938');
+        g.set(x, y, skyCol);
+      }
+    }
+    for (let s = 0; s < 16; s++) {
+      g.set(122 + Math.floor(rand() * 76), 24 + Math.floor(rand() * 44), [248, 240, 208, 195]);
+    }
+    drawPixelMoonOnGrid(g, 190, 38, 7, false);
+    // Window frame mullions
+    g.rect(winX, 44, 2, 60, hex('#1B3049'));
+    g.rect(winX + winW - 2, 44, 2, 60, hex('#1B3049'));
+    g.rect(winX, 102, winW, 3, hex('#2E557A'));
+
+    // 3. Stepped architectural pillars with bevel highlights & subtle console bays
+    for (const px of [24, 98, 210, 284]) {
+      g.rect(px, 8, 12, floorY - 8, hex('#0B1422'));
+      g.rect(px, 8, 2, floorY - 8, hex('#1D3550'));
+      g.rect(px + 11, 8, 1, floorY - 8, hex('#060B12'));
+      g.rect(px - 1, floorY - 7, 14, 7, hex('#14253B'));
+    }
+    g.rect(0, 8, BG_W, 4, hex('#1A2D45'));
+    g.rect(0, 12, BG_W, 1, hex('#2E557A'));
+
+    // 4. Center stone-steel pedestal base for H.I.M.'s large blue monitor
+    g.rect(122, 104, 76, 20, hex('#0E1928'));
+    g.rect(122, 104, 76, 2, hex('#38BDF8'));
+    g.rect(126, 108, 68, 14, hex('#0A121D'));
+
+    // 5. Reflective laboratory floor with subtle monitor bounce light
+    for (let y = floorY; y < BG_H; y++) {
+      const t = (y - floorY) / (BG_H - floorY);
+      const base = t < 0.35 ? hex('#101B2B') : t < 0.72 ? hex('#0D1623') : hex('#091019');
+      const reflection = t < 0.55;
+      for (let x = 0; x < BG_W; x++) {
+        const distCenter = Math.abs(x - 160);
+        const tileEdge = (x % 24 === 0 && (y - floorY) > 3) || ((y - floorY) % 13 === 0);
+        let col = tileEdge ? hex('#1A2D42') : base;
+        if (!tileEdge && reflection && distCenter < 48 && ((x + y) & 1) === 0) {
+          col = hex('#152940');
+        }
+        g.set(x, y, col);
+      }
+    }
+    return g.toCanvas();
+  }
+
+  private buildFactoryTakeoverLayer(): HTMLCanvasElement {
+    const g = new PixelGrid(BG_W, BG_H);
+    const floorY = 126;
+
+    // 1. Dark crimson industrial skylight atmosphere
+    fillDitheredPixelSky(g, BG_W, floorY, [hex('#0B060D'), hex('#180B14'), hex('#291019'), hex('#3A161C')]);
+
+    // 2. Angled crimson skylight shafts & roof girders
+    for (let y = 18; y < floorY; y++) {
+      const beamShift = Math.round((y - 18) * 0.25);
+      for (const bx of [54, 152, 246]) {
+        for (let dx = -10; dx <= 10; dx++) {
+          g.blend(bx + beamShift + dx, y, [225, 29, 56, 18]);
+        }
+      }
+    }
+    g.rect(0, 12, BG_W, 5, hex('#141722'));
+    g.rect(0, 17, BG_W, 1, hex('#333B4D'));
+    for (const cx of [18, 86, 224, 292]) {
+      g.rect(cx, 17, 10, floorY - 17, hex('#131722'));
+      g.rect(cx, 17, 1, floorY - 17, hex('#2B3345'));
+      g.rect(cx + 9, 17, 1, floorY - 17, hex('#090B12'));
+      g.rect(cx + 3, 24, 4, 2, hex('#FF2A3A'));
+    }
+
+    // 3. Central glowing molten forge bay alcove
+    g.rect(116, 28, 88, 98, hex('#190910'));
+    g.rect(116, 28, 88, 2, hex('#6B2130'));
+    g.rect(126, 40, 68, 76, hex('#2D0F18'));
+    g.rect(134, 96, 52, 18, hex('#7F1D1D'));
+    g.rect(138, 102, 44, 8, hex('#EA580C'));
+
+    // 4. Conveyor deck floor with glowing forge bounce
+    for (let y = floorY; y < BG_H; y++) {
+      const isRail = y === floorY || y === floorY + 2 || y === BG_H - 12;
+      for (let x = 0; x < BG_W; x++) {
+        const tread = y > floorY + 4 && y < floorY + 14 && (x % 8 === 0);
+        const forgeBounce = Math.abs(x - 160) < 44 && y < floorY + 24 && ((x + y) & 1) === 0;
+        g.set(
+          x,
+          y,
+          isRail ? hex('#3A4357') : tread ? hex('#242A38') : forgeBounce ? hex('#241218') : hex('#12161F')
+        );
+      }
+    }
+    return g.toCanvas();
+  }
+
+  private buildFoundryLayer(): HTMLCanvasElement {
+    const g = new PixelGrid(BG_W, BG_H);
+    const groundY = 124;
+    const rand = mulberry32(4141);
+
+    // 1. Polluted crimson night sky + eerie red haze moon
+    fillDitheredPixelSky(g, BG_W, groundY, [hex('#09060E'), hex('#1A0C16'), hex('#30121B'), hex('#4A1C21')]);
+    for (let s = 0; s < 22; s++) {
+      g.set(Math.floor(rand() * BG_W), Math.floor(5 + rand() * 52), [248, 200, 210, 130]);
+    }
+    drawPixelMoonOnGrid(g, 82, 34, 11, true);
+
+    // 2. Faceted craggy slag-mountain horizon matching CampfireTitleScene mountains
+    for (let x = 0; x < BG_W; x++) {
+      const crag = (fbm2(x * 0.14, 4.1) - 0.5) * 7;
+      const ridge = Math.round(92 - Math.sin(x * 0.025 + 0.5) * 14 + crag);
+      for (let y = ridge; y < groundY; y++) {
+        const n = fbm2(x * 0.14, y * 0.14);
+        g.set(
+          x,
+          y,
+          y === ridge ? hex('#5E2430') : n > 0.55 ? hex('#31141E') : hex('#1B0D14')
+        );
+      }
+    }
+
+    // 3. Industrial monolith spires & smokestacks with billowing multi-tone smoke plumes
+    const stacks = [28, 66, 132, 248, 286];
     for (const sx of stacks) {
-      ctx.fillStyle = '#141720';
-      ctx.fillRect(sx, 48, 18, 168);
-      ctx.fillStyle = '#2B313E';
-      ctx.fillRect(sx, 48, 4, 168);
-      ctx.fillStyle = '#FF2A3A';
-      ctx.fillRect(sx + 6, 56, 6, 3);
+      const topY = 48 + (sx % 15);
+      g.rect(sx, topY, 14, groundY - topY, hex('#0E1018'));
+      g.rect(sx + 13, topY, 1, groundY - topY, hex('#40242F'));
+      g.rect(sx + 4, topY + 12, 5, 2, hex('#FF2A3A'));
+      g.ellipse(sx + 7, topY - 9, 8, 4, hex('#1B1622'));
+      g.ellipse(sx + 13, topY - 17, 11, 5, [30, 22, 34, 185]);
+      g.ellipse(sx + 19, topY - 24, 9, 4, [24, 18, 28, 120]);
     }
 
-    // Iron fortress silhouette on right
-    ctx.fillStyle = '#12151E';
-    ctx.fillRect(310, 44, 150, 172);
-    ctx.fillStyle = '#252B38';
-    ctx.fillRect(310, 44, 150, 6);
-    return canvas;
+    // 4. Valley red mist & grounded industrial foundry floor
+    for (let y = 100; y < groundY; y++) {
+      for (let x = 0; x < BG_W; x++) {
+        if (fbm2(x * 0.05, y * 0.12) > 0.56) {
+          g.blend(x, y, [110, 24, 38, 64]);
+        }
+      }
+    }
+    g.rect(0, groundY - 12, BG_W, 3, hex('#1F2330'));
+    for (let y = groundY; y < BG_H; y++) {
+      for (let x = 0; x < BG_W; x++) {
+        const n = fbm2(x * 0.06, y * 0.16);
+        g.set(x, y, n > 0.54 ? hex('#151722') : hex('#0C0E14'));
+      }
+    }
+    return g.toCanvas();
   }
 
-  private buildChronoVaultLayer(): HTMLCanvasElement {
-    const W = PROLOGUE_LOGICAL_W;
-    const H = PROLOGUE_LOGICAL_H;
-    const { canvas, ctx } = createPixelCanvas(W, H);
-    ctx.fillStyle = '#081118';
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#11222E';
-    ctx.fillRect(0, 200, W, H - 200);
-    ctx.fillStyle = '#1A3442';
-    ctx.fillRect(140, 22, 16, 178);
-    ctx.fillRect(324, 22, 16, 178);
-    return canvas;
-  }
+  private buildDesertLayer(): HTMLCanvasElement {
+    const g = new PixelGrid(BG_W, BG_H);
+    const groundY = 108;
+    const rand = mulberry32(4419);
 
-  private buildMedievalDesertLayer(): HTMLCanvasElement {
-    const W = PROLOGUE_LOGICAL_W;
-    const H = PROLOGUE_LOGICAL_H;
-    const { canvas, ctx } = createPixelCanvas(W, H);
-    fillPixelSky(ctx, W, H, ['#0D0B1E', '#191432', '#2E203C', '#523442']);
-
-    // Stars
-    const rand = mulberry32(4411);
-    for (let i = 0; i < 42; i++) {
-      ctx.fillStyle = rand() > 0.6 ? '#FFF2B2' : '#93C5FD';
-      ctx.fillRect(Math.floor(rand() * W), Math.floor(rand() * 110), 1, 1);
+    // Main-Menu-style stepped dusk sky + twinkling pixel stars
+    fillDitheredPixelSky(g, BG_W, groundY, [hex('#0A091B'), hex('#181330'), hex('#36223A'), hex('#663D38')]);
+    for (let s = 0; s < 36; s++) {
+      g.set(Math.floor(rand() * BG_W), Math.floor(4 + rand() * 58), [248, 240, 208, 200]);
     }
 
-    // Distant mesas & warm golden desert dunes
-    ctx.fillStyle = '#523626';
-    ctx.beginPath();
-    ctx.moveTo(0, 152);
-    ctx.lineTo(95, 134);
-    ctx.lineTo(220, 156);
-    ctx.lineTo(360, 138);
-    ctx.lineTo(W, 154);
-    ctx.lineTo(W, H);
-    ctx.lineTo(0, H);
-    ctx.closePath();
-    ctx.fill();
+    // Faceted dusk mesa ridges with sunlit rim highlights
+    for (let x = 0; x < BG_W; x++) {
+      const crag = (fbm2(x * 0.14, 2.1) - 0.5) * 6;
+      const mY = Math.round(90 - Math.sin(x * 0.03) * 11 + crag);
+      for (let y = mY; y < groundY; y++) {
+        const n = fbm2(x * 0.15, y * 0.18);
+        g.set(x, y, y === mY ? hex('#7A4C48') : n > 0.55 ? hex('#442A3D') : hex('#2A1B31'));
+      }
+    }
 
-    ctx.fillStyle = '#8F6239';
-    ctx.fillRect(0, 168, W, H - 168);
-    ctx.fillStyle = '#B8824B';
-    ctx.fillRect(0, 186, W, 16);
-
-    // Impact crater in right-center dunes
-    ctx.fillStyle = '#1A2D34';
-    ctx.beginPath();
-    ctx.ellipse(312, 184, 62, 18, 0, 0, Math.PI * 2);
-    ctx.fill();
-    return canvas;
+    // Wind-rippled dithered sand dunes
+    for (let x = 0; x < BG_W; x++) {
+      const dune = Math.round(groundY + Math.sin(x * 0.025) * 6);
+      for (let y = dune; y < BG_H; y++) {
+        const relY = y - dune;
+        const n = fbm2(x * 0.07, y * 0.14);
+        const col =
+          relY <= 1
+            ? hex('#C08A58')
+            : n > 0.56
+            ? hex('#A47144')
+            : n > 0.38
+            ? hex('#825432')
+            : hex('#5C3922');
+        g.set(x, y, col);
+      }
+    }
+    return g.toCanvas();
   }
 
-  private buildMedievalDuskBattlefieldLayer(): HTMLCanvasElement {
-    const W = PROLOGUE_LOGICAL_W;
-    const H = PROLOGUE_LOGICAL_H;
-    const { canvas, ctx } = createPixelCanvas(W, H);
-    fillPixelSky(ctx, W, H, ['#161124', '#2A1B33', '#52303A', '#7A463B']);
+  private buildDuskBattlefieldLayer(): HTMLCanvasElement {
+    const g = new PixelGrid(BG_W, BG_H);
+    const groundY = 114;
+    const rand = mulberry32(7331);
 
-    // Medieval settlement cottages & timber palisade on left
-    ctx.fillStyle = '#2B201B';
-    ctx.fillRect(14, 128, 56, 46);
-    ctx.fillStyle = '#4A3122';
-    ctx.fillRect(8, 114, 68, 16);
-    ctx.fillStyle = '#F59E0B';
-    ctx.fillRect(34, 144, 10, 10);
+    // 1. Direct CampfireTitleScene twilight sky + stars + soft crescent moon
+    fillDitheredPixelSky(g, BG_W, groundY, [hex('#0D0B1E'), hex('#1B1633'), hex('#3A243C'), hex('#5D383A')]);
+    for (let s = 0; s < 42; s++) {
+      g.set(Math.floor(rand() * BG_W), Math.floor(4 + rand() * 56), [248, 240, 208, 210]);
+    }
+    drawPixelMoonOnGrid(g, 88, 30, 12, false);
 
-    // Grassy/earthen plains
-    ctx.fillStyle = '#273124';
-    ctx.fillRect(0, 174, W, H - 174);
-    ctx.fillStyle = '#38462E';
-    ctx.fillRect(0, 174, W, 14);
-    return canvas;
+    // 2. Faceted fbm2 mountain horizon matching CampfireTitleScene + distant castle keep silhouette!
+    for (let x = 0; x < BG_W; x++) {
+      const crag = (fbm2(x * 0.16, 3.0) - 0.5) * 7;
+      const ridge = Math.round(90 - Math.sin(x * 0.028 + 1.0) * 14 + crag);
+      for (let y = ridge; y < groundY; y++) {
+        const n = fbm2(x * 0.14, y * 0.14);
+        g.set(
+          x,
+          y,
+          y <= ridge + 1 ? hex('#433B66') : n > 0.56 ? hex('#2D274B') : hex('#1B162F')
+        );
+      }
+    }
+    // Cliffside Castle silhouette anchoring Humanity's realm
+    const cx = 64;
+    const cy = 76;
+    g.rect(cx - 10, cy - 8, 20, 12, hex('#0B0816'));
+    g.rect(cx - 3, cy - 17, 6, 12, hex('#0B0816'));
+    g.rect(cx - 11, cy - 13, 4, 8, hex('#0B0816'));
+    g.rect(cx + 7, cy - 13, 4, 8, hex('#0B0816'));
+    g.set(cx - 1, cy - 13, hex('#F5BA56'));
+    g.set(cx + 8, cy - 10, hex('#F5BA56'));
+
+    // 3. Low misty valley haze + CampfireTitleScene-style dense far & framing pine trees
+    for (let y = 92; y < groundY; y++) {
+      for (let x = 0; x < BG_W; x++) {
+        if (fbm2(x * 0.05, y * 0.12) > 0.62) {
+          g.blend(x, y, [38, 32, 64, 82]);
+        }
+      }
+    }
+    for (let x = 4; x < BG_W; x += 14) {
+      if (x > 58 && x < 262) continue;
+      this.drawPixelPineOnGrid(g, x, groundY + 4, 15, 26 + Math.floor(rand() * 10), hex('#081517'), hex('#0F2524'), hex('#183631'));
+    }
+
+    // 4. Rich mossy clearing ground
+    for (let y = groundY; y < BG_H; y++) {
+      for (let x = 0; x < BG_W; x++) {
+        const n = fbm2(x * 0.06, y * 0.16);
+        g.set(x, y, n > 0.54 ? hex('#1A2D27') : n > 0.36 ? hex('#0F1D1C') : hex('#091213'));
+      }
+    }
+    return g.toCanvas();
+  }
+
+  private buildFinaleLayer(): HTMLCanvasElement {
+    const g = new PixelGrid(BG_W, BG_H);
+    const groundY = 112;
+    const rand = mulberry32(8888);
+
+    // Left warm twilight sky blends into right midnight sky
+    const leftSky = [hex('#120E24'), hex('#291D34'), hex('#583738'), hex('#85543A')];
+    const rightSky = [hex('#080712'), hex('#0E0B1D'), hex('#16122C'), hex('#1F203D')];
+
+    for (let y = 0; y < groundY; y++) {
+      const vy = (y / groundY) * 3;
+      const idx = Math.min(2, Math.floor(vy));
+      for (let x = 0; x < BG_W; x++) {
+        const mixT = clamp01((x / BG_W - 0.38) / 0.24);
+        const a = leftSky[idx];
+        const b = rightSky[idx];
+        const bayer = (((x & 1) * 2) + (y & 1)) / 4;
+        g.set(x, y, mixT > bayer ? b : a);
+      }
+    }
+
+    for (let s = 0; s < 44; s++) {
+      g.set(Math.floor(rand() * BG_W), Math.floor(4 + rand() * 62), [240, 245, 255, 200]);
+    }
+    drawPixelMoonOnGrid(g, 148, 28, 12, false);
+
+    // Faceted horizon mountains (castle keep silhouette on left, steel spires on right)
+    for (let x = 0; x < BG_W; x++) {
+      const crag = (fbm2(x * 0.15, 1.2) - 0.5) * 6;
+      const mY = Math.round(90 - Math.sin(x * 0.03) * 12 + crag);
+      for (let y = mY; y < groundY; y++) {
+        const n = fbm2(x * 0.14, y * 0.14);
+        if (x < BG_W * 0.5) {
+          g.set(x, y, y === mY ? hex('#59435E') : n > 0.55 ? hex('#312742') : hex('#201A2E'));
+        } else {
+          g.set(x, y, y === mY ? hex('#3A4366') : n > 0.55 ? hex('#1B2036') : hex('#111424'));
+        }
+      }
+    }
+    // Left castle keep silhouette + Right dark steel factory spire silhouette
+    g.rect(42, 66, 18, 24, hex('#0B0816'));
+    g.rect(48, 56, 6, 12, hex('#0B0816'));
+    g.set(50, 62, hex('#F5BA56'));
+    g.rect(264, 58, 10, 32, hex('#090C14'));
+    g.rect(280, 66, 8, 24, hex('#090C14'));
+    g.set(268, 68, hex('#FF2A3A'));
+
+    for (const tx of [14, 34, 52]) {
+      this.drawPixelPineOnGrid(g, tx, groundY + 3, 14, 26, hex('#081517'), hex('#0F2524'), hex('#183631'));
+    }
+
+    for (let y = groundY; y < BG_H; y++) {
+      for (let x = 0; x < BG_W; x++) {
+        const n = fbm2(x * 0.06, y * 0.14);
+        const onRight = x > BG_W * 0.52;
+        g.set(
+          x,
+          y,
+          onRight
+            ? n > 0.52
+              ? hex('#141E28')
+              : hex('#0B1118')
+            : n > 0.52
+            ? hex('#242D22')
+            : hex('#141A15')
+        );
+      }
+    }
+    return g.toCanvas();
+  }
+
+  private drawPixelPineOnGrid(
+    g: PixelGrid,
+    cx: number,
+    baseY: number,
+    treeW: number,
+    treeH: number,
+    darkCol: ColorRGBA,
+    midCol: ColorRGBA,
+    litCol: ColorRGBA
+  ): void {
+    const trunkH = Math.max(4, Math.round(treeH * 0.18));
+    for (let y = baseY - trunkH; y < baseY; y++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        g.set(cx + dx, y, hex('#1F140E'));
+      }
+    }
+    const tiers = 4;
+    const topY = baseY - treeH;
+    const canopyH = treeH - trunkH + 2;
+    for (let t = 0; t < tiers; t++) {
+      const tFrac = t / (tiers - 1);
+      const tTop = Math.round(topY + t * (canopyH * 0.62 / tiers));
+      const tHeight = Math.round(canopyH / tiers + 4);
+      const maxHalf = Math.max(2, Math.round((treeW * 0.48) * (0.35 + 0.65 * tFrac)));
+      for (let dy = 0; dy < tHeight; dy++) {
+        const y = tTop + dy;
+        const p = dy / Math.max(1, tHeight - 1);
+        const half = Math.round(maxHalf * p);
+        for (let dx = -half; dx <= half; dx++) {
+          const col = dx < -half * 0.25 || dy === tHeight - 1 ? darkCol : dx > half * 0.25 || dy <= 1 ? litCol : midCol;
+          g.set(cx + dx, y, col);
+        }
+      }
+    }
   }
 
   private buildFactionPanelBackdrop(faction: UnitClassId): HTMLCanvasElement {
     const w = 88;
     const h = 204;
-    const { canvas, ctx } = createPixelCanvas(w, h);
-    switch (faction) {
-      case 'knight':
-        fillPixelSky(ctx, w, h, ['#2A2018', '#4A3522', '#6E4F2F']);
-        ctx.fillStyle = '#3E3834';
-        ctx.fillRect(8, 48, 72, 100);
-        ctx.fillStyle = '#57504A';
-        for (let bx = 8; bx < 78; bx += 14) ctx.fillRect(bx, 38, 8, 12);
-        ctx.fillStyle = '#2F3B27';
-        ctx.fillRect(0, 148, w, 56);
-        break;
-      case 'barbarian':
-        fillPixelSky(ctx, w, h, ['#0D192B', '#182F4F', '#27496D']);
-        ctx.fillStyle = '#CBD5E1';
-        ctx.beginPath();
-        ctx.moveTo(0, 144);
-        ctx.lineTo(28, 62);
-        ctx.lineTo(62, 144);
-        ctx.lineTo(88, 74);
-        ctx.lineTo(88, 160);
-        ctx.lineTo(0, 160);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#E2E8F0';
-        ctx.fillRect(0, 148, w, 56);
-        break;
-      case 'archer':
-        fillPixelSky(ctx, w, h, ['#0A1F18', '#123828', '#1B5238']);
-        ctx.fillStyle = '#1E140E';
-        ctx.fillRect(8, 32, 14, 128);
-        ctx.fillRect(66, 26, 16, 134);
-        ctx.fillStyle = '#14532D';
-        ctx.fillRect(0, 22, w, 34);
-        ctx.fillStyle = '#264A29';
-        ctx.fillRect(0, 148, w, 56);
-        break;
-      case 'assassin':
-        fillPixelSky(ctx, w, h, ['#171326', '#2C223A', '#4D3834']);
-        ctx.fillStyle = '#7A5433';
-        ctx.fillRect(4, 52, 80, 102);
-        ctx.fillStyle = '#1A1320';
-        ctx.fillRect(24, 74, 40, 80);
-        ctx.fillStyle = '#9C7144';
-        ctx.fillRect(0, 148, w, 56);
-        break;
-      case 'mage':
-        fillPixelSky(ctx, w, h, ['#18102B', '#2C1A4A', '#4A2444']);
-        // Ice spire left, volcanic cliff right, crystal tower center
-        ctx.fillStyle = '#60A5FA';
-        ctx.fillRect(6, 78, 22, 74);
-        ctx.fillStyle = '#DC2626';
-        ctx.fillRect(60, 88, 22, 64);
-        ctx.fillStyle = '#3B3360';
-        ctx.fillRect(32, 34, 24, 118);
-        ctx.fillStyle = '#C084FC';
-        ctx.fillRect(40, 22, 8, 12);
-        ctx.fillStyle = '#251D38';
-        ctx.fillRect(0, 148, w, 56);
-        break;
+    const g = new PixelGrid(w, h);
+    const rand = mulberry32(faction.charCodeAt(0) * 197 + 41);
+
+    if (faction === 'knight') {
+      fillDitheredPixelSky(g, w, h, [hex('#120E1E'), hex('#2B2032'), hex('#593B36'), hex('#875A3E')]);
+      for (let x = 0; x < w; x++) {
+        const hy = Math.round(126 + Math.sin(x * 0.08) * 6);
+        for (let y = hy; y < 154; y++) g.set(x, y, hex('#1B2226'));
+      }
+      for (let y = 44; y < 152; y++) {
+        for (let x = 8; x < 80; x++) {
+          if (y < 54 && (x % 14 >= 8)) continue;
+          const brickNoise = ((x >> 2) + (y >> 2)) % 3 === 0 ? 1 : 0;
+          const base = x < 24 || x > 64 ? hex('#36323B') : hex('#4B4650');
+          const shade = brickNoise ? hex('#3F3A44') : base;
+          g.set(x, y, x === 8 || x === 79 ? hex('#211D24') : shade);
+        }
+      }
+      g.ellipse(44, 134, 11, 18, hex('#18131A'));
+      g.rect(33, 134, 22, 18, hex('#18131A'));
+      for (const wx of [22, 62]) {
+        g.rect(wx, 76, 5, 9, hex('#1A1416'));
+        g.rect(wx + 1, 78, 3, 6, hex('#F59E0B'));
+        g.set(wx + 2, 79, hex('#FDE047'));
+      }
+      for (let y = 148; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const n = fbm2(x * 0.14, y * 0.18);
+          g.set(x, y, n > 0.56 ? hex('#36492D') : n > 0.4 ? hex('#253421') : hex('#192418'));
+        }
+      }
+    } else if (faction === 'barbarian') {
+      fillDitheredPixelSky(g, w, h, [hex('#080E1D'), hex('#11213D'), hex('#1E3B61'), hex('#2F5B82')]);
+      for (let s = 0; s < 24; s++) g.set(Math.floor(rand() * w), Math.floor(rand() * 72), [226, 240, 255, 210]);
+      const ridgeAt = (x: number) => {
+        const p1 = Math.max(0, 96 - Math.abs(x - 28) * 1.9);
+        const p2 = Math.max(0, 82 - Math.abs(x - 68) * 1.7);
+        const crag = (fbm2(x * 0.25, 2.2) - 0.5) * 6;
+        return Math.round(150 - Math.max(p1, p2) + crag);
+      };
+      for (let x = 0; x < w; x++) {
+        const top = ridgeAt(x);
+        for (let y = top; y < 154; y++) {
+          const relY = y - top;
+          const n = fbm2(x * 0.2, y * 0.2);
+          const snow = relY < 16 + n * 10;
+          const lit = !(x > 28 && x < 54);
+          g.set(x, y, snow ? (lit ? hex('#F1F5F9') : hex('#CBD5E1')) : lit ? hex('#475569') : hex('#2B3648'));
+        }
+      }
+      for (let y = 148; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const n = fbm2(x * 0.12, y * 0.22);
+          g.set(x, y, n > 0.52 ? hex('#E2E8F0') : hex('#94A3B8'));
+        }
+      }
+    } else if (faction === 'archer') {
+      fillDitheredPixelSky(g, w, h, [hex('#071316'), hex('#0D2423'), hex('#153A31'), hex('#1D4D3B')]);
+      this.drawPixelPineOnGrid(g, 16, 152, 26, 56, hex('#081917'), hex('#102A23'), hex('#1D4536'));
+      this.drawPixelPineOnGrid(g, 72, 154, 28, 62, hex('#081917'), hex('#102A23'), hex('#1D4536'));
+      this.drawPixelPineOnGrid(g, 44, 150, 22, 48, hex('#061211'), hex('#0B201B'), hex('#153529'));
+      for (let y = 148; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const n = fbm2(x * 0.15, y * 0.2);
+          g.set(x, y, n > 0.52 ? hex('#284D2B') : hex('#17311E'));
+        }
+      }
+    } else if (faction === 'assassin') {
+      fillDitheredPixelSky(g, w, h, [hex('#0E0B1D'), hex('#211735'), hex('#45293E'), hex('#73463C')]);
+      for (let s = 0; s < 18; s++) g.set(Math.floor(rand() * w), Math.floor(rand() * 68), [254, 240, 180, 200]);
+      for (let y = 58; y < 152; y++) {
+        for (let x = 6; x < 82; x++) {
+          if (y < 66 && !(x < 24 || x > 64)) continue;
+          const n = fbm2(x * 0.18, y * 0.18);
+          g.set(x, y, n > 0.56 ? hex('#A47144') : n > 0.36 ? hex('#825432') : hex('#5C3922'));
+        }
+      }
+      g.ellipse(44, 114, 18, 22, hex('#16111D'));
+      g.rect(26, 114, 36, 38, hex('#16111D'));
+      for (let y = 148; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const n = fbm2(x * 0.12, y * 0.25);
+          g.set(x, y, n > 0.5 ? hex('#9C6E42') : hex('#754E2D'));
+        }
+      }
+    } else {
+      fillDitheredPixelSky(g, w, h, [hex('#0E0A1D'), hex('#1F143B'), hex('#3A1D4B'), hex('#562849')]);
+      for (let s = 0; s < 22; s++) g.set(Math.floor(rand() * w), Math.floor(rand() * 76), [216, 180, 254, 210]);
+      for (let y = 76; y < 152; y++) {
+        const hw = Math.round(((y - 76) / 76) * 11 + 2);
+        for (let dx = -hw; dx <= hw; dx++) {
+          g.set(14 + dx, y, dx < 0 ? hex('#93C5FD') : hex('#3B82F6'));
+        }
+      }
+      for (let y = 84; y < 152; y++) {
+        const hw = Math.round(((y - 84) / 68) * 11 + 2);
+        for (let dx = -hw; dx <= hw; dx++) {
+          g.set(74 + dx, y, Math.abs(dx) <= 1 ? hex('#F97316') : hex('#3F1D26'));
+        }
+      }
+      for (let y = 36; y < 152; y++) {
+        for (let x = 33; x <= 55; x++) {
+          const n = fbm2(x * 0.22, y * 0.22);
+          g.set(x, y, x < 41 ? hex('#4C4278') : n > 0.5 ? hex('#352E58') : hex('#272142'));
+        }
+      }
+      g.ellipse(44, 30, 6, 10, hex('#C084FC'));
+      g.ellipse(44, 29, 3, 6, hex('#F5D0FE'));
+      for (let y = 148; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const n = fbm2(x * 0.14, y * 0.2);
+          g.set(x, y, n > 0.5 ? hex('#2A213F') : hex('#1A1429'));
+        }
+      }
     }
-    return canvas;
+    return g.toCanvas();
   }
 
-  private buildDividedFinaleLayer(): HTMLCanvasElement {
-    const W = PROLOGUE_LOGICAL_W;
-    const H = PROLOGUE_LOGICAL_H;
-    const { canvas, ctx } = createPixelCanvas(W, H);
-
-    // Split sky: Warm golden medieval sunset left vs Cold teal/crimson Machine storm right
-    for (let x = 0; x < W; x += 4) {
-      const ratio = x / W;
-      ctx.fillStyle =
-        ratio < 0.45 ? '#2E2018' : ratio < 0.55 ? '#1B1A26' : '#0B1620';
-      ctx.fillRect(x, 0, 4, H);
-    }
-    ctx.fillStyle = 'rgba(228, 188, 120, 0.16)';
-    ctx.fillRect(0, 32, 220, 142);
-    ctx.fillStyle = 'rgba(46, 230, 208, 0.14)';
-    ctx.fillRect(260, 32, 220, 142);
-
-    // Battlefield ground plateau
-    ctx.fillStyle = '#25261F';
-    ctx.fillRect(0, 174, 240, H - 174);
-    ctx.fillStyle = '#17252B';
-    ctx.fillRect(240, 174, 240, H - 174);
-    ctx.fillStyle = '#3D3729';
-    ctx.fillRect(0, 174, 240, 6);
-    ctx.fillStyle = '#244A52';
-    ctx.fillRect(240, 174, 240, 6);
-    return canvas;
-  }
-
+  /* ============================================================================
+   *  GENETIC ALGORITHM (GA) & PARTICLE SWARM OPTIMIZATION (PSO) LAB MONITORS
+   * ============================================================================ */
   private drawGaLabMonitor(
     ctx: CanvasRenderingContext2D,
     x: number,
@@ -1581,22 +2308,41 @@ export class PrologueRenderer {
     localMs: number,
     isDark: boolean
   ): void {
-    ctx.fillStyle = '#07111A';
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = isDark ? '#FF2A3A' : '#2EE6D0';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-    drawCrispText(ctx, 'GA FITNESS', x + 6, y + 6, {
+    const accent = isDark ? '#FF2A3A' : '#38BDF8';
+    drawPixelMonitorFrame(ctx, x, y, w, h, accent, '#07121E');
+
+    drawCrispText(ctx, 'GENETIC ALG (GA)', x + 7, y + 7, {
       font: '5px "Press Start 2P", monospace',
-      color: '#5EEAD4',
+      color: '#7DD3FC',
+    });
+
+    const helixX = x + 28;
+    const phase = localMs * 0.005;
+    for (let dy = 0; dy < 42; dy += 4) {
+      const py = y + 23 + dy;
+      const sx = Math.round(Math.sin(dy * 0.16 + phase) * 10);
+      ctx.fillStyle = '#38BDF8';
+      ctx.fillRect(helixX + sx - 2, py, 3, 3);
+      ctx.fillStyle = '#FDE047';
+      ctx.fillRect(helixX - sx - 1, py, 3, 3);
+      if (dy % 8 === 0) {
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
+        ctx.fillRect(Math.min(helixX + sx, helixX - sx), py + 1, Math.abs(sx * 2) + 1, 1);
+      }
+    }
+
+    const gen = Math.max(1, Math.min(512, Math.round(lerp(1, 512, clamp01(localMs / 7000)))));
+    drawCrispText(ctx, `GEN ${String(gen).padStart(3, '0')}`, x + 60, y + 21, {
+      font: '5px "Press Start 2P", monospace',
+      color: '#BAE6FD',
     });
 
     const progress = clamp01(localMs / 7500);
-    const bars = 8;
+    const bars = 6;
     for (let i = 0; i < bars; i++) {
-      const targetH = Math.round(10 + Math.pow((i + 1) / bars, 1.2) * 38 * progress);
-      ctx.fillStyle = i > 5 ? '#5EEAD4' : '#237A80';
-      ctx.fillRect(x + 10 + i * 12, y + h - 10 - targetH, 8, targetH);
+      const targetH = Math.round(8 + Math.pow((i + 1) / bars, 1.25) * 32 * progress);
+      ctx.fillStyle = i >= 4 ? '#7DD3FC' : '#1E6B8A';
+      ctx.fillRect(x + 56 + i * 10, y + h - 10 - targetH, 7, targetH);
     }
   }
 
@@ -1608,29 +2354,39 @@ export class PrologueRenderer {
     h: number,
     localMs: number
   ): void {
-    ctx.fillStyle = '#07111A';
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = '#2EE6D0';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-    drawCrispText(ctx, 'PSO SWARM', x + 6, y + 6, {
+    drawPixelMonitorFrame(ctx, x, y, w, h, '#38F2FF', '#07121E');
+
+    drawCrispText(ctx, 'PARTICLE SWARM', x + 7, y + 7, {
       font: '5px "Press Start 2P", monospace',
-      color: '#5EEAD4',
+      color: '#7DD3FC',
+    });
+    drawCrispText(ctx, 'OPT. (PSO)', x + 7, y + 16, {
+      font: '5px "Press Start 2P", monospace',
+      color: '#BAE6FD',
     });
 
-    const targetX = x + 68;
-    const targetY = y + 42;
+    const targetX = x + 66;
+    const targetY = y + 50;
     ctx.strokeStyle = '#FDE047';
+    ctx.lineWidth = 1;
     ctx.strokeRect(targetX - 5, targetY - 5, 10, 10);
+    drawCrispText(ctx, 'gBest', targetX + 8, targetY - 3, {
+      font: '5px "Press Start 2P", monospace',
+      color: '#FDE047',
+    });
 
     const converge = smoothstep(2000, 7200, localMs);
-    const radius = lerp(34, 4, converge);
-    for (let i = 0; i < 12; i++) {
-      const ang = i * 0.72 + localMs * 0.004 * (1 + (i % 3) * 0.3);
-      const px = Math.round(targetX + Math.cos(ang) * radius * (0.6 + (i % 3) * 0.2));
-      const py = Math.round(targetY + Math.sin(ang * 1.1) * radius * 0.65);
+    const radius = lerp(36, 4, converge);
+    for (let i = 0; i < 14; i++) {
+      const ang = i * 0.65 + localMs * 0.004 * (1 + (i % 3) * 0.3);
+      const px = Math.round(targetX + Math.cos(ang) * radius * (0.6 + (i % 3) * 0.22));
+      const py = Math.round(targetY + Math.sin(ang * 1.1) * radius * 0.58);
+      const tx = Math.round(lerp(px, targetX, 0.22));
+      const ty = Math.round(lerp(py, targetY, 0.22));
+      ctx.fillStyle = 'rgba(56, 242, 255, 0.45)';
+      ctx.fillRect(tx, ty, 2, 2);
       ctx.fillStyle = i % 3 === 0 ? '#FDE047' : '#38F2FF';
-      ctx.fillRect(px, py, 2, 2);
+      ctx.fillRect(px, py, 3, 3);
     }
   }
 
@@ -1641,76 +2397,25 @@ export class PrologueRenderer {
     w: number,
     h: number,
     localMs: number,
-    redShift: number
+    redShift: number,
+    header: string
   ): void {
-    ctx.fillStyle = '#090C12';
-    ctx.fillRect(x, y, w, h);
-    const col = redShift > 0.45 ? '#FF2A3A' : '#2EE6D0';
-    ctx.strokeStyle = col;
-    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    const col = redShift > 0.45 ? '#FF2A3A' : '#38BDF8';
+    drawPixelMonitorFrame(ctx, x, y, w, h, col, redShift > 0.45 ? '#15080E' : '#07121E');
 
-    // Accelerated scrolling calculation waveform
     const speed = lerp(0.01, 0.08, redShift);
     ctx.fillStyle = col;
-    for (let px = 6; px < w - 6; px += 4) {
+    for (let px = 8; px < w - 8; px += 4) {
       const amp = Math.round(Math.sin(px * 0.2 + localMs * speed) * 14);
-      ctx.fillRect(x + px, y + 40 + amp, 2, 4);
+      ctx.fillRect(x + px, y + 44 + amp, 2, 4);
     }
-    drawCrispText(ctx, redShift > 0.55 ? 'OBSTACLE: HUMAN' : 'SIMULATING...', x + 8, y + 8, {
+    drawCrispText(ctx, header, x + 8, y + 8, {
       font: '5px "Press Start 2P", monospace',
       color: col,
     });
-  }
-
-  private drawScientistFigure(
-    ctx: CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    localMs: number,
-    facingLeft: boolean
-  ): void {
-    const bob = Math.round(Math.sin(localMs * 0.004) * 1);
-    // Coat & silhouette
-    ctx.fillStyle = '#1E293B';
-    ctx.fillRect(x, y + 18 + bob, 12, 16);
-    ctx.fillStyle = '#CBD5E1';
-    ctx.fillRect(x + 1, y + 8 + bob, 10, 14);
-    ctx.fillStyle = '#E2B78A';
-    ctx.fillRect(x + 3, y + bob, 6, 7);
-    ctx.fillStyle = '#334155';
-    ctx.fillRect(facingLeft ? x + 2 : x + 6, y + 2 + bob, 2, 2);
-  }
-
-  private drawGiantHimSilhouette(
-    ctx: CanvasRenderingContext2D,
-    cx: number,
-    cy: number,
-    localMs: number,
-    brokenCrown: boolean
-  ): void {
-    ctx.fillStyle = '#090B10';
-    ctx.fillRect(cx - 56, cy - 42, 112, 150);
-    ctx.fillStyle = '#161B25';
-    ctx.fillRect(cx - 48, cy - 36, 96, 138);
-    ctx.fillStyle = '#232B3A';
-    ctx.fillRect(cx - 32, cy - 66, 64, 34);
-    if (brokenCrown) {
-      ctx.fillRect(cx - 42, cy - 72, 14, 14);
-      ctx.fillRect(cx + 28, cy - 72, 14, 14);
-    }
-
-    // Glowing crimson H.I.M. optical sensor
-    const pulse = 0.75 + 0.25 * Math.sin(localMs * 0.006);
-    ctx.fillStyle = `rgba(255, 42, 58, ${(0.22 * pulse).toFixed(2)})`;
-    ctx.beginPath();
-    ctx.arc(cx, cy - 48, 28, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#9E1324';
-    ctx.fillRect(cx - 18, cy - 54, 36, 12);
-    ctx.fillStyle = '#FF2A3A';
-    ctx.fillRect(cx - 14, cy - 52, 28, 8);
-    ctx.fillStyle = '#FFD6DC';
-    ctx.fillRect(cx - 2, cy - 52, 4, 8);
+    drawCrispText(ctx, redShift > 0.52 ? 'OBSTACLE: HUMAN' : 'EVOLVING...', x + 8, y + 18, {
+      font: '5px "Press Start 2P", monospace',
+      color: redShift > 0.52 ? '#FFD6DC' : '#BAE6FD',
+    });
   }
 }

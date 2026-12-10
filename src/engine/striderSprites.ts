@@ -834,7 +834,7 @@ export function drawStriderDirectional(
     rapidStacks > 0 ? `_r${rapidStacks}` : ''
   }`;
   const cached = spriteCache.get(key);
-  if (cached) return cached;
+  if (cached && cached.width > 0 && cached.height > 0) return cached;
 
   const info = DIRECTION_MAP[dir];
   const base = info.baseSide;

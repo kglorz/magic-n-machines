@@ -135,6 +135,17 @@ test('prologue playback resolver maps boundaries, dramatic pause before "Magic."
   assert.equal(scene6Magic.scene.id, 'scene-06-magic');
   assert.deepEqual(scene6Magic.activeSubtitle?.lines, ['Magic.']);
 
+  // Scene 1 & 2 emphasize Genetic Algorithms (GA) and Particle Swarm Optimization (PSO),
+  // and Scene 3 narrates seizing factories for a robot army and building H.I.M.'s robotic body
+  const scene1Text = PROLOGUE_SCENES[0].subtitles.flatMap((s) => s.lines).join(' ');
+  const scene2Text = PROLOGUE_SCENES[1].subtitles.flatMap((s) => s.lines).join(' ');
+  const scene3Text = PROLOGUE_SCENES[2].subtitles.flatMap((s) => s.lines).join(' ');
+  assert.match(scene1Text, /Genetic Algorithms \(GA\)/);
+  assert.match(scene1Text, /Particle Swarm Optimization \(PSO\)/);
+  assert.match(scene2Text, /GA and PSO/);
+  assert.match(scene3Text, /factories.*robot army/i);
+  assert.match(scene3Text, /robotic body/i);
+
   // Clamps gracefully past total duration
   const end = resolveProloguePlaybackPosition(PROLOGUE_TOTAL_DURATION_MS + 5000);
   assert.equal(end.sceneIndex, 7);

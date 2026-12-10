@@ -161,7 +161,7 @@ export function drawRzrBodyMask(
   const frame = ((rawFrame % maxF) + maxF) % maxF;
   const key = `${dir}_${state}_${frame}`;
   const cached = rzrBodyMaskCache.get(key);
-  if (cached) return cached;
+  if (cached && cached.width > 0 && cached.height > 0) return cached;
   const mask = drawRzrDirectional(dir, state, frame, { bodyMaskOnly: true });
   rzrBodyMaskCache.set(key, mask);
   return mask;
