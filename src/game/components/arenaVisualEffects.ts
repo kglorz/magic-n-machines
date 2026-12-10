@@ -39,8 +39,9 @@ import { getStriderSuperMuzzleOffset } from '../../engine/striderSprites';
 import { getZ4pSuperTipOffset } from '../../engine/z4pSprites';
 import { facingAngleToDirection8, hexDirIndexToAngleRad } from '../../shared/assets';
 import { CLASS_BALANCE } from '../engine/classes';
+import { resolveTeamClassSide } from '../engine/factions';
 import { DIR_ANGLES_RAD, getAllHexes, hexDistance } from '../engine/hex';
-import type { AxialCoord, BattleUnitState, RetaliationProjectileState, Team, UnitClassId, VisualEffect } from '../engine/types';
+import type { AxialCoord, BattleUnitState, PlayerFaction, RetaliationProjectileState, Team, UnitClassId, VisualEffect } from '../engine/types';
 import { getHexRangeOutline } from './hexRangeOutline';
 
 export interface VisualCoordMapper {
@@ -200,11 +201,12 @@ export function drawKnightPulse(
   team: Team,
   kind: KnightPulseKind,
   layer: KnightPulseLayer,
+  playerFaction: PlayerFaction = 'magic',
 ): void {
   const fade = Math.min(1, Math.max(0, (1 - progress) * 2));
   if (fade <= 0.01) return;
 
-  const isPlayer = team === 'player';
+  const isPlayer = resolveTeamClassSide(team, playerFaction) === 'player';
   const color = isPlayer ? '#48C7FF' : '#EF4444';
   const pulseAlpha = ctx.globalAlpha * fade;
   ctx.save();
@@ -607,11 +609,12 @@ export function drawStealthUnitVfx(
   centerY: number,
   team: Team,
   now: number,
-  reduced: boolean
+  reduced: boolean,
+  playerFaction: PlayerFaction = 'magic'
 ): void {
   if (reduced) return;
   ctx.save();
-  if (team === 'ai') {
+  if (resolveTeamClassSide(team, playerFaction) === 'ai') {
     const phase = Math.floor(now / 70) % 6;
     for (let i = 0; i < 3; i++) {
       const sy = centerY - 14 + i * 9 + ((phase + i) % 3) - 1;
@@ -651,14 +654,15 @@ export function drawExecutionKillBurst(
   x: number,
   y: number,
   team: Team,
-  progress01: number
+  progress01: number,
+  playerFaction: PlayerFaction = 'magic'
 ): void {
   const p = Math.max(0, Math.min(1, progress01));
   const fade = Math.max(0, 1 - p);
   if (fade <= 0.02) return;
   const r = 8 + easeOutCubic(p) * 18;
   ctx.save();
-  if (team === 'ai') {
+  if (resolveTeamClassSide(team, playerFaction) === 'ai') {
     // Machines crisp termination bracket flash
     ctx.strokeStyle = `rgba(248, 113, 113, ${(0.92 * fade).toFixed(3)})`;
     ctx.lineWidth = 2;
@@ -724,11 +728,12 @@ export function getUnitAttackAnimDurationMs(
   team: Team,
   speedScale = 1,
   atkSpeedStacks = 0,
-  frenzied = false
+  frenzied = false,
+  playerFaction: PlayerFaction = 'magic'
 ): number {
   let baseMs = 460;
   if (classId === 'assassin') {
-    baseMs = team === 'ai' ? 640 : 440;
+    baseMs = resolveTeamClassSide(team, playerFaction) === 'ai' ? 640 : 440;
   } else if (classId === 'archer') {
     baseMs = Math.max(320, Math.min(440, Math.round(440 / (1 + Math.max(0, atkSpeedStacks) * 0.15))));
   } else if (classId === 'barbarian') {
@@ -781,7 +786,8 @@ function getPendingFlowerRequiredDelta(
   r: number,
   sourceTeam: Team | undefined,
   effects: readonly VisualEffect[],
-  requireExactTickDelta?: number
+  requireExactTickDelta?: number,
+  playerFaction: PlayerFaction = 'magic'
 ): number | null {
   for (const eff of effects) {
     if (eff.type !== 'flower_aoe') continue;
@@ -796,7 +802,7 @@ function getPendingFlowerRequiredDelta(
     // Z4P: center hex struck when huge lightning pillar plunges at impactFrame12 === 5 (tick delta 6),
     // ring-1 hexes struck when chains burst outward at impactFrame12 === 6 (tick delta 7).
     // Mage: falling glacier lands on target cluster at impactFrame12 === 6 (tick delta 7).
-    const isCenterZ4pStrike = eff.team === 'ai' && dist === 0;
+    const isCenterZ4pStrike = resolveTeamClassSide(eff.team, playerFaction) === 'ai' && dist === 0;
     const requiredImpactFrame = isCenterZ4pStrike ? 5 : 6;
     if (impactFrame12 < requiredImpactFrame) {
       return isCenterZ4pStrike ? 6 : 7;
@@ -811,10 +817,11 @@ function getPendingFlowerRequiredDelta(
  */
 export function isPendingFlowerAoeImpact(
   unit: Pick<BattleUnitState, 'q' | 'r' | 'freezeTicks' | 'freezeSourceTeam'>,
-  effects: readonly VisualEffect[]
+  effects: readonly VisualEffect[],
+  playerFaction: PlayerFaction = 'magic'
 ): boolean {
   if (unit.freezeTicks <= 0) return false;
-  return getPendingFlowerRequiredDelta(unit.q, unit.r, unit.freezeSourceTeam, effects) !== null;
+  return getPendingFlowerRequiredDelta(unit.q, unit.r, unit.freezeSourceTeam, effects, undefined, playerFaction) !== null;
 }
 
 export function traceRoundedRect(
@@ -1066,8 +1073,11 @@ export interface AssassinSuperPoseState {
   hitAgeSteps: number;
 }
 
-export function getAssassinSuperSequenceSpec(team: Team): AssassinSuperSequenceSpec {
-  const isExe = team === 'ai';
+export function getAssassinSuperSequenceSpec(
+  team: Team,
+  playerFaction: PlayerFaction = 'magic'
+): AssassinSuperSequenceSpec {
+  const isExe = resolveTeamClassSide(team, playerFaction) === 'ai';
   const totalSteps = isExe ? 10 : 12;
   const stepMs = isExe ? 75 : 65;
   return {
@@ -1081,8 +1091,12 @@ export function getAssassinSuperSequenceSpec(team: Team): AssassinSuperSequenceS
   };
 }
 
-export function getAssassinSuperPoseState(team: Team, rawStep: number): AssassinSuperPoseState {
-  const spec = getAssassinSuperSequenceSpec(team);
+export function getAssassinSuperPoseState(
+  team: Team,
+  rawStep: number,
+  playerFaction: PlayerFaction = 'magic'
+): AssassinSuperPoseState {
+  const spec = getAssassinSuperSequenceSpec(team, playerFaction);
   const step = Math.max(0, Math.min(spec.totalSteps - 1, Math.floor(rawStep)));
   const atOrigin = step < spec.tpStep;
   const animState: 'super' | 'idle' = spec.isExe && step >= 8 ? 'idle' : 'super';
@@ -1117,7 +1131,8 @@ export function drawArenaVisualEffect(
   liveUnits?: BattleUnitState[],
   liveEffects?: VisualEffect[],
   coordMapper: VisualCoordMapper = DEFAULT_ARENA_COORD_MAPPER,
-  superStepOverride?: number
+  superStepOverride?: number,
+  playerFaction: PlayerFaction = 'magic'
 ): void {
   const hexRadius = coordMapper.hexRadius;
   const spriteScale = coordMapper.spriteScale;
@@ -1128,21 +1143,24 @@ export function drawArenaVisualEffect(
   const progress = Math.max(0, Math.min(0.999, 1 - eff.ttlTicks / Math.max(1, eff.maxTtlTicks)));
   const frame12 = Math.min(11, Math.max(0, Math.floor(progress * 12)));
   const frame8 = Math.min(7, Math.max(0, Math.floor(progress * 8)));
+  const effSide = resolveTeamClassSide(eff.team, playerFaction);
+  const isMachinesEff = effSide === 'ai';
 
   // 1. Assassin / .exe Shadow Slash multi-clone blink & Sprite Studio board X-slash / BSOD
   if (eff.type === 'shadow_slash' && eff.shadowSlash) {
     const cast = eff.shadowSlash;
-    const spec = getAssassinSuperSequenceSpec(eff.team);
+    const spec = getAssassinSuperSequenceSpec(eff.team, playerFaction);
     const fallbackStep = Math.min(
       spec.totalSteps - 1,
       Math.max(0, Math.floor((frameDelta / Math.max(1, eff.maxTtlTicks - 1)) * (spec.totalSteps - 1)))
     );
     const pose = getAssassinSuperPoseState(
       eff.team,
-      reducedMotion ? spec.hitStartStep : (superStepOverride ?? fallbackStep)
+      reducedMotion ? spec.hitStartStep : (superStepOverride ?? fallbackStep),
+      playerFaction
     );
     const origin = coordMapper.hexToPixel(cast.origin.q, cast.origin.r);
-    const suiteDef = getSpriteSuiteUnitDef(eff.team, 'assassin');
+    const suiteDef = getSpriteSuiteUnitDef(effSide, 'assassin');
     const originDir = facingAngleToDirection8(hexDirIndexToAngleRad(cast.originFacingDir));
 
     const casterState = liveUnits?.find((u) => u.id === cast.assassinId);
@@ -1164,9 +1182,9 @@ export function drawArenaVisualEffect(
       ctx.fill();
       ctx.imageSmoothingEnabled = false;
       const toDraw = cast.initialVanishActive
-        ? eff.team === 'ai'
-          ? getExeVanishGhostSprite(sp, `ss_orig_${eff.team}_${originDir}_${pose.animFrame}`, frame8)
-          : getAssassinStealthAuraSprite(sp, `ss_orig_${eff.team}_${originDir}_${pose.animFrame}`, frame8)
+        ? isMachinesEff
+          ? getExeVanishGhostSprite(sp, `ss_orig_${effSide}_${originDir}_${pose.animFrame}`, frame8)
+          : getAssassinStealthAuraSprite(sp, `ss_orig_${effSide}_${originDir}_${pose.animFrame}`, frame8)
         : sp;
       const finalOriginDraw =
         casterHitTicks > 0 ? getWhiteHitFlashSprite(toDraw, casterHitTicks) : toDraw;
@@ -1239,7 +1257,7 @@ export function drawArenaVisualEffect(
         const targetPx = coordMapper.hexToPixel(clone.targetHex.q, clone.targetHex.r);
         if (clone.killed) {
           const execP = Math.max(0, Math.min(1, pose.hitAgeSteps / 5));
-          drawExecutionKillBurst(ctx, targetPx.x, targetPx.y, eff.team, execP);
+          drawExecutionKillBurst(ctx, targetPx.x, targetPx.y, eff.team, execP, playerFaction);
         }
         if (showDamageNumbers) {
           const damage = Number(clone.actualHPDamage.toFixed(2));
@@ -1266,7 +1284,7 @@ export function drawArenaVisualEffect(
   if (eff.type === 'barbarian_cleave') {
     const dirIdx = eff.directions?.[0] ?? 3;
     const facing8 = facingAngleToDirection8(hexDirIndexToAngleRad(dirIdx));
-    if (eff.team === 'ai') {
+    if (isMachinesEff) {
       const rawEffCanvas = drawRzrSawstormBoardEffect(frame12, facing8);
       const bodyMask = drawRzrBodyMask(facing8, 'super', frame12);
       const dw = Math.round(bodyMask.width * spriteScale);
@@ -1314,7 +1332,7 @@ export function drawArenaVisualEffect(
     const facing8 = vectorToDirection8(Math.cos(meanAngle), Math.sin(meanAngle));
     const tierLevel: 1 | 3 = eff.rayAnglesRad.length >= 5 ? 3 : 1;
     const bowOrMuzzle =
-      eff.team === 'ai'
+      isMachinesEff
         ? getStriderSuperMuzzleOffset(facing8, frame12, spriteScale, anchorY)
         : getArcherSuperBowTipOffset(facing8, frame12, spriteScale, anchorY);
     const originX = pos.x + bowOrMuzzle.dxPx;
@@ -1322,7 +1340,7 @@ export function drawArenaVisualEffect(
     const pxPerBp = effSize / BOARD_EFFECT_BLUEPRINT;
     const rayLengthsBp = eff.rayLengths.map((len) => (len * hexRadius) / pxPerBp);
     const volleyFrame =
-      eff.team === 'ai'
+      isMachinesEff
         ? drawStriderPlasmaVolley6TileBoardEffect(
             frame12,
             meanAngle,
@@ -1381,7 +1399,7 @@ export function drawArenaVisualEffect(
     }
     const tier: 1 | 2 = eff.casterTier ? (eff.casterTier >= 2 ? 2 : 1) : eff.isCrit ? 2 : 1;
     const effCanvas =
-      eff.team === 'ai'
+      isMachinesEff
         ? drawZ4pChainLightningBoardEffect(splashFrame12, dir8, tier)
         : drawFireballSpreadBoardEffect(splashFrame12, dir8, tier);
     ctx.imageSmoothingEnabled = false;
@@ -1415,7 +1433,7 @@ export function drawArenaVisualEffect(
       const zoneTick = frameDelta - impactTicks;
       const zoneFade = eff.ttlTicks <= 8 ? Math.max(0.15, eff.ttlTicks / 8) : 1;
       const zoneCanvas =
-        eff.team === 'ai'
+        isMachinesEff
           ? drawThunderZoneBoardEffect(zoneTick)
           : drawFrozenZoneBoardEffect(Math.floor(zoneTick / 2) % 8);
       ctx.save();
@@ -1433,7 +1451,7 @@ export function drawArenaVisualEffect(
     }
 
     const impactFrame12 = Math.min(11, Math.max(0, Math.floor((frameDelta / impactTicks) * 12)));
-    if (eff.team === 'ai') {
+    if (isMachinesEff) {
       const effCanvas = drawZ4pThunderSignalBoardEffect(impactFrame12, dir8, tier);
       const drawX = Math.round(pos.x - effSize / 2);
       const drawY = Math.round(pos.y - effSize / 2);
@@ -1458,7 +1476,7 @@ export function drawArenaVisualEffect(
           (eff.sourceId
             ? liveUnits.find((u) => u.id === eff.sourceId && u.alive)
             : undefined) ??
-          liveUnits.find((u) => u.alive && u.team === 'ai' && u.classId === 'mage' && u.energy === 0);
+          liveUnits.find((u) => u.alive && u.team === eff.team && u.classId === 'mage' && u.energy === 0);
         const casterPx = caster ? unitPixelPos.get(caster.id) : undefined;
         if (caster && casterPx) {
           const cDir = facingAngleToDirection8(hexDirIndexToAngleRad(caster.facingDir));
@@ -1526,7 +1544,7 @@ export function drawArenaVisualEffect(
     if (
       eff.projectileStyle === 'twin_lightning' ||
       eff.projectileStyle === 'lightning_converge' ||
-      (eff.team === 'ai' && eff.classId === 'mage')
+      (isMachinesEff && eff.classId === 'mage')
     ) {
       if (t < 0.75) {
         const tx = curX - ux * 16;
@@ -1576,7 +1594,7 @@ export function drawArenaVisualEffect(
         drawArenaLightning(ctx, curX - ux * 16, curY - uy * 16, dest.x, dest.y, '#93c5fd', true);
       }
     } else if (
-      eff.team === 'player' &&
+      !isMachinesEff &&
       (eff.classId === 'mage' || eff.projectileStyle === 'orb' || eff.projectileStyle === 'super_orb')
     ) {
       const fireTx = curX - ux * 16;
@@ -1602,7 +1620,7 @@ export function drawArenaVisualEffect(
       ctx.beginPath();
       ctx.arc(curX, curY, eff.projectileStyle === 'super_orb' ? 3.8 : 2.9, 0, Math.PI * 2);
       ctx.fill();
-    } else if (eff.team === 'ai' || eff.projectileStyle === 'pulse') {
+    } else if (isMachinesEff || eff.projectileStyle === 'pulse') {
       const laserLen = 17;
       const ltx = curX - ux * laserLen;
       const lty = curY - uy * laserLen;
@@ -1674,9 +1692,9 @@ export function drawArenaVisualEffect(
   if (eff.type === 'melee_swipe' && eff.targetQ !== undefined && eff.targetR !== undefined) {
     const dest = coordMapper.hexToPixel(eff.targetQ, eff.targetR);
     if (eff.classId === 'assassin' && eff.killed) {
-      drawExecutionKillBurst(ctx, dest.x, dest.y, eff.team, progress);
+      drawExecutionKillBurst(ctx, dest.x, dest.y, eff.team, progress, playerFaction);
     }
-    if (eff.team === 'ai' && eff.classId === 'assassin') {
+    if (isMachinesEff && eff.classId === 'assassin') {
       return;
     }
     if (
@@ -1703,7 +1721,7 @@ export function drawArenaVisualEffect(
         ? '#f1f5f9'
         : eff.isCrit
           ? '#F5C542'
-          : eff.team === 'ai'
+          : isMachinesEff
             ? '#fb7185'
             : '#38bdf8';
       const isRedSlash = baseColor === '#fb7185';
@@ -1748,14 +1766,15 @@ export function drawArenaVisualEffect(
           : dest;
     const dir8 = vectorToDirection8(slashCenter.x - dest.x, slashCenter.y - dest.y);
 
-    const spec = getAssassinSuperSequenceSpec(eff.team);
+    const spec = getAssassinSuperSequenceSpec(eff.team, playerFaction);
     const fallbackStep = Math.min(
       spec.totalSteps - 1,
       Math.max(0, Math.floor((frameDelta / Math.max(1, eff.maxTtlTicks - 1)) * (spec.totalSteps - 1)))
     );
     const pose = getAssassinSuperPoseState(
       eff.team,
-      reducedMotion ? spec.hitStartStep : (superStepOverride ?? fallbackStep)
+      reducedMotion ? spec.hitStartStep : (superStepOverride ?? fallbackStep),
+      playerFaction
     );
 
     if (pose.showBoardEffect) {
@@ -1772,7 +1791,7 @@ export function drawArenaVisualEffect(
       );
     }
     if (eff.killed && pose.hitActive) {
-      drawExecutionKillBurst(ctx, slashCenter.x, slashCenter.y, eff.team, Math.max(0, Math.min(1, pose.hitAgeSteps / 5)));
+      drawExecutionKillBurst(ctx, slashCenter.x, slashCenter.y, eff.team, Math.max(0, Math.min(1, pose.hitAgeSteps / 5)), playerFaction);
     }
     return;
   }
@@ -1786,7 +1805,7 @@ export function drawArenaVisualEffect(
       const ang = (i / 6) * Math.PI * 2 + 0.35;
       const sx = pos.x + Math.cos(ang) * spread;
       const sy = pos.y - 6 + Math.sin(ang) * spread * 0.65;
-      if (eff.team === 'ai') {
+      if (isMachinesEff) {
         ctx.fillStyle = i % 2 === 0 ? `rgba(45, 212, 191, ${(0.82 * fade).toFixed(2)})` : `rgba(153, 246, 228, ${(0.75 * fade).toFixed(2)})`;
         ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 1, 4, 2);
       } else {
@@ -1794,7 +1813,7 @@ export function drawArenaVisualEffect(
         ctx.fillRect(Math.round(sx) - 1.5, Math.round(sy) - 1.5, 3, 3);
       }
     }
-    if (eff.team === 'ai') {
+    if (isMachinesEff) {
       ctx.strokeStyle = `rgba(45, 212, 191, ${(0.55 * fade).toFixed(2)})`;
       ctx.lineWidth = 1.4;
       ctx.beginPath();
@@ -1809,7 +1828,7 @@ export function drawArenaVisualEffect(
   if (eff.type === 'shatter') {
     ctx.save();
     ctx.globalAlpha = Math.max(0, 1 - progress * 0.85);
-    if (eff.team === 'ai') {
+    if (isMachinesEff) {
       for (const dir of DIR_ANGLES_RAD) {
         const d = hexRadius * (0.35 + progress * 0.65);
         drawArenaLightning(ctx, pos.x, pos.y, pos.x + Math.cos(dir) * d, pos.y + Math.sin(dir) * d, '#93c5fd');
@@ -1826,7 +1845,7 @@ export function drawArenaVisualEffect(
 
   // 7b. Knight / E-403 Shield Reflection Ripple (at shield surface contact edge)
   if (eff.type === 'shield_reflect_ripple') {
-    const isAi = eff.team === 'ai';
+    const isAi = isMachinesEff;
     const fade = Math.max(0, 1 - progress);
     if (fade <= 0.02) return;
     const tgtPx =
@@ -1855,7 +1874,7 @@ export function drawArenaVisualEffect(
 
   // 7c. Knight / E-403 Retaliation Arrival Burst
   if (eff.type === 'retaliation_burst') {
-    const isAi = eff.team === 'ai';
+    const isAi = isMachinesEff;
     const fade = Math.max(0, 1 - progress);
     if (fade <= 0.02) return;
     const count = eff.shardCount ?? 3;
@@ -1895,7 +1914,7 @@ export function drawArenaVisualEffect(
 
   // 7d. Cancelled Retaliation Projectile Dissipation (no target dead fallback)
   if (eff.type === 'retaliation_cancel') {
-    const isAi = eff.team === 'ai';
+    const isAi = isMachinesEff;
     const fade = Math.max(0, 1 - progress);
     if (fade <= 0.02) return;
     const count = eff.shardCount ?? 3;
@@ -1921,7 +1940,8 @@ export function drawArenaVisualEffect(
         eff.r,
         eff.team,
         liveEffects,
-        frameDelta
+        frameDelta,
+        playerFaction
       );
       if (pendingDelta !== null) {
         return;
@@ -1936,7 +1956,7 @@ export function drawArenaVisualEffect(
       );
       if (matchingFlower) {
         const landDelta =
-          matchingFlower.team === 'ai' &&
+          resolveTeamClassSide(matchingFlower.team, playerFaction) === 'ai' &&
           hexDistance({ q: eff.q, r: eff.r }, { q: matchingFlower.q, r: matchingFlower.r }) === 0
             ? 6
             : 7;
@@ -2157,6 +2177,7 @@ export interface FloatingPassiveCounterParams {
   topY: number;
   classId: UnitClassId;
   team: Team;
+  playerFaction?: PlayerFaction;
   incomingAttackCount: number;
   atkSpeedStacks: number;
   now: number;
@@ -2171,9 +2192,10 @@ export function drawFloatingUnitPassiveCounter(
   ctx: CanvasRenderingContext2D,
   params: FloatingPassiveCounterParams
 ): void {
-  const { visualX, topY, classId, team, incomingAttackCount, atkSpeedStacks, now, reduced } = params;
+  const { visualX, topY, classId, team, playerFaction = 'magic', incomingAttackCount, atkSpeedStacks, now, reduced } = params;
   if (classId !== 'knight' && classId !== 'archer') return;
 
+  const isMachinesSide = resolveTeamClassSide(team, playerFaction) === 'ai';
   let kind: PassiveBadgeKind;
   let count: number;
   let numFill: string;
@@ -2181,13 +2203,13 @@ export function drawFloatingUnitPassiveCounter(
   if (classId === 'knight') {
     const cycle = CLASS_BALANCE.knightProvocationEveryAttacks;
     const displayHits = incomingAttackCount <= 0 ? 0 : ((incomingAttackCount - 1) % cycle) + 1;
-    kind = team === 'ai' ? 'e403_red_shield' : 'knight_blue_shield';
+    kind = isMachinesSide ? 'e403_red_shield' : 'knight_blue_shield';
     count = displayHits;
-    numFill = displayHits >= cycle ? '#FDE047' : team === 'ai' ? '#FECACA' : '#DBEAFE';
+    numFill = displayHits >= cycle ? '#FDE047' : isMachinesSide ? '#FECACA' : '#DBEAFE';
   } else {
-    kind = team === 'ai' ? 'strider_teal_plasma' : 'archer_yellow_bow';
+    kind = isMachinesSide ? 'strider_teal_plasma' : 'archer_yellow_bow';
     count = Math.max(0, atkSpeedStacks);
-    numFill = team === 'ai' ? '#99F6E4' : '#FEF08A';
+    numFill = isMachinesSide ? '#99F6E4' : '#FEF08A';
   }
 
   const bob = reduced ? 0 : Math.sin(now / 360) * 1.1;

@@ -14,12 +14,14 @@ interface WorldMapTabProps {
   selectedRegionId: WorldRegionId;
   onSelectRegion: (id: WorldRegionId) => void;
   onNavigate: (target: CodexNavigationTarget) => void;
+  onWatchPrologue?: () => void;
 }
 
 export const WorldMapTab: React.FC<WorldMapTabProps> = ({
   selectedRegionId,
   onSelectRegion,
   onNavigate,
+  onWatchPrologue,
 }) => {
   const [showChronicle, setShowChronicle] = useState(true);
 
@@ -77,6 +79,18 @@ export const WorldMapTab: React.FC<WorldMapTabProps> = ({
                   Historical Chronicle · How H.I.M. Reached the Continent
                 </h2>
               </div>
+
+              {onWatchPrologue && (
+                <button
+                  type="button"
+                  onClick={onWatchPrologue}
+                  className="btn-icon w-8 h-8 text-[#F5C26B]"
+                  title="Replay Storyline Prologue"
+                  aria-label="Replay Storyline Prologue"
+                >
+                  <PixelUiIcon name="play" size={13} />
+                </button>
+              )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">

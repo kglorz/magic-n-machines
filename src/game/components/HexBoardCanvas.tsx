@@ -13,7 +13,7 @@ import {
 } from '../../engine/calloutEffects';
 import { GatehouseAnimMode } from '../../engine/castleKeepPieces';
 import { Direction8, vectorToDirection8 } from '../../engine/directions';
-import { AnimState, BATTLER_UNITS, getUnitAnimFrameCount } from '../../engine/directionalSprites';
+import { AnimState, getUnitAnimFrameCount } from '../../engine/directionalSprites';
 import { ENV_TILE_SIZE } from '../../engine/environmentTiles';
 import { getExeVanishGhostSprite } from '../../engine/exeSprites';
 import {
@@ -41,6 +41,7 @@ import {
   type KnightPulseFootprint,
   type KnightPulseKind,
   type KnightPulseLayer,
+  type VisualCoordMapper,
 } from './arenaVisualEffects';
 import {
   ARENA_BOARD_ROWS,
@@ -127,6 +128,7 @@ import {
   isNeutralHex,
 } from '../engine/hex';
 import { previewArcherBarrage, previewOpeningArcherBarrage } from '../engine/simulator';
+import { getArenaLayoutForFaction, resolveTeamClassSide } from '../engine/factions';
 import {
   AxialCoord,
   BattleSnapshot,
@@ -135,6 +137,7 @@ import {
   GamePhase,
   GameSettings,
   PlacedUnit,
+  PlayerFaction,
   Team,
   UnitClassId,
   VisualEffect,
@@ -182,6 +185,7 @@ interface HexBoardCanvasProps {
   benchDragPointerId: number | null;
   warningUnitIds: Set<string>;
   settings: GameSettings;
+  playerFaction?: PlayerFaction;
   playerWeights?: ClassPSOProfile;
   aiWeights?: ClassPSOProfile;
   analysisWorkerDone?: boolean;
@@ -384,6 +388,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
   benchDragPointerId,
   warningUnitIds,
   settings,
+  playerFaction = 'magic',
   playerWeights,
   aiWeights,
   analysisWorkerDone = false,
@@ -469,13 +474,25 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
     inPortal: boolean;
   } | null>(null);
 
+  const arenaLayout = getArenaLayoutForFaction(playerFaction);
+  const layoutMapper = useMemo<VisualCoordMapper>(
+    () => ({
+      ...DEFAULT_ARENA_COORD_MAPPER,
+      hexToPixel: (q: number, r: number) => gameAxialToArenaPixel(q, r, arenaLayout),
+    }),
+    [arenaLayout]
+  );
+
   const arenaAssets = useMemo(() => getArenaAssets(), []);
   const floatingIslandCanvas = useMemo(
-    () => makeFloatingIslandCanvas(arenaAssets.outerTerrainByLayout.castle_west),
-    [arenaAssets]
+    () => makeFloatingIslandCanvas(arenaAssets.outerTerrainByLayout[arenaLayout]),
+    [arenaAssets, arenaLayout]
   );
   const barrierAssets = useMemo(() => getBarrierAssets(), []);
-  const ambienceRef = useRef(createArenaAmbienceState('castle_west'));
+  const ambienceRef = useRef(createArenaAmbienceState(arenaLayout));
+  useEffect(() => {
+    ambienceRef.current = createArenaAmbienceState(arenaLayout);
+  }, [arenaLayout]);
   const portalIdleRef = useRef<PortalIdleState>({
     mode: 'dormant',
     frame: 0,
@@ -592,14 +609,14 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
 
   const getHexFromPointer = (clientX: number, clientY: number): AxialCoord | null => {
     const { px, py } = clientToCanvasCoords(clientX, clientY);
-    return arenaPixelToGameAxial(px, py, 'castle_west');
+    return arenaPixelToGameAxial(px, py, arenaLayout);
   };
 
   const getHexAnchorRect = (q: number, r: number): HoverAnchorRect | undefined => {
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
     const rect = canvas.getBoundingClientRect();
-    const px = gameAxialToArenaPixel(q, r, 'castle_west');
+    const px = gameAxialToArenaPixel(q, r, arenaLayout);
     const scaleX = rect.width / ARENA_CANVAS_W;
     const scaleY = rect.height / displayCanvasH;
     const cx = rect.left + px.x * scaleX;
@@ -720,7 +737,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
     setHoveredHex(null);
     const trackBenchPointer = (event: PointerEvent) => {
       if (event.pointerId === benchDragPointerId) {
-        setHoveredHex(getArenaHexAtPointer(event.clientX, event.clientY));
+        setHoveredHex(getArenaHexAtPointer(event.clientX, event.clientY, arenaLayout));
       }
     };
     window.addEventListener('pointermove', trackBenchPointer);
@@ -728,7 +745,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
       window.removeEventListener('pointermove', trackBenchPointer);
       setHoveredHex(null);
     };
-  }, [benchDragPointerId, phase]);
+  }, [benchDragPointerId, phase, arenaLayout]);
 
   // Sync combat tweens, death VFX (souls & flying scraps), shield breaks, and hex pulse waves
   useEffect(() => {
@@ -779,15 +796,17 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
             onBattleIntroCompleteRef.current?.();
           }
         } else {
-          const { gateX, gateY, portalX, portalY } = getArenaSpawnOrigins('castle_west');
+          const { gateX, gateY, portalX, portalY } = getArenaSpawnOrigins(arenaLayout);
+          const gateTeam: Team = playerFaction === 'machine' ? 'ai' : 'player';
+          const portalTeam: Team = playerFaction === 'machine' ? 'player' : 'ai';
           const castleUnits = battleSnapshot.units
-            .filter((u) => u.alive && u.team === 'player')
-            .map((u) => ({ u, target: gameAxialToArenaPixel(u.q, u.r, 'castle_west') }))
-            .sort((a, b) => b.target.x - a.target.x);
+            .filter((u) => u.alive && u.team === gateTeam)
+            .map((u) => ({ u, target: gameAxialToArenaPixel(u.q, u.r, arenaLayout) }))
+            .sort((a, b) => (gateX < portalX ? b.target.x - a.target.x : a.target.x - b.target.x));
           const portalUnits = battleSnapshot.units
-            .filter((u) => u.alive && u.team === 'ai')
-            .map((u) => ({ u, target: gameAxialToArenaPixel(u.q, u.r, 'castle_west') }))
-            .sort((a, b) => a.target.x - b.target.x);
+            .filter((u) => u.alive && u.team === portalTeam)
+            .map((u) => ({ u, target: gameAxialToArenaPixel(u.q, u.r, arenaLayout) }))
+            .sort((a, b) => (portalX > gateX ? a.target.x - b.target.x : b.target.x - a.target.x));
 
           const openDur = 0.64;
           const stagger = 0.14;
@@ -811,7 +830,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
               x: gateX,
               y: gateY,
               glideLiftY: 0,
-              facing: 'SE',
+              facing: gateTeam === 'ai' ? 'SW' : 'SE',
               animState: 'move',
               animFrame: 0,
               alpha: 0,
@@ -835,7 +854,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
               x: portalX,
               y: portalY,
               glideLiftY: 0,
-              facing: 'SW',
+              facing: portalTeam === 'ai' ? 'SW' : 'SE',
               animState: 'move',
               animFrame: 0,
               alpha: 0,
@@ -904,7 +923,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
         for (const eff of battleSnapshot.effects) {
           seenEffectIdsRef.current.add(eff.id);
           if (eff.type === 'shadow_slash' || eff.type === 'teleport') {
-            const spec = getAssassinSuperSequenceSpec(eff.team);
+            const spec = getAssassinSuperSequenceSpec(eff.team, playerFaction);
             const durationMs = Math.round(spec.totalDurationMs / speedScale);
             const frameDelta = Math.max(0, eff.maxTtlTicks - eff.ttlTicks);
             const offsetMs = Math.round((frameDelta / Math.max(1, eff.maxTtlTicks)) * durationMs);
@@ -946,7 +965,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
         if (existingRetained) {
           existingRetained.eff = eff;
         } else {
-          const spec = getAssassinSuperSequenceSpec(eff.team);
+          const spec = getAssassinSuperSequenceSpec(eff.team, playerFaction);
           retainedSuperEffectsRef.current.set(eff.id, {
             eff,
             startMs: now,
@@ -958,67 +977,68 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
       if (seenEffectIdsRef.current.has(eff.id)) continue;
       seenEffectIdsRef.current.add(eff.id);
       newEffectsThisTick.push(eff);
+      const effSoundSide = resolveTeamClassSide(eff.team, playerFaction);
       if (eff.type === 'taunt_ring') {
         hexPulsesRef.current.push({
           age: 0,
           duration: Math.max(0.32, 0.42 / speedScaleGlobal),
           kind: 'taunt',
-          footprint: getKnightPulseFootprint(eff, DEFAULT_ARENA_COORD_MAPPER),
+          footprint: getKnightPulseFootprint(eff, layoutMapper),
           team: eff.team,
         });
         if (allowTickAudio) {
-          playTauntSound(true, eff.team);
+          playTauntSound(true, effSoundSide);
         }
       } else if (eff.type === 'stealth_end') {
         if (allowTickAudio) {
-          playDecloakSound(true, eff.team);
+          playDecloakSound(true, effSoundSide);
         }
       } else if (eff.type === 'shadow_slash' && eff.shadowSlash) {
         if (allowTickAudio) {
-          playSuperImpactSound(true, eff.team);
+          playSuperImpactSound(true, effSoundSide);
           if (eff.shadowSlash.clones.some((c) => c.killed)) {
-            playExecutionSound(true, eff.team);
+            playExecutionSound(true, effSoundSide);
           }
         }
       } else if (eff.type === 'teleport') {
         if (allowTickAudio) {
-          playSuperImpactSound(true, eff.team);
+          playSuperImpactSound(true, effSoundSide);
           if (eff.killed) {
-            playExecutionSound(true, eff.team);
+            playExecutionSound(true, effSoundSide);
           }
         }
       } else if (eff.type === 'melee_swipe' && eff.classId === 'assassin' && eff.killed) {
         if (allowTickAudio) {
-          playExecutionSound(true, eff.team);
+          playExecutionSound(true, effSoundSide);
         }
       } else if (eff.type === 'aoe_ring' && eff.classId === 'knight') {
         hexPulsesRef.current.push({
           age: 0,
           duration: 0.65,
           kind: 'shield',
-          footprint: getKnightPulseFootprint(eff, DEFAULT_ARENA_COORD_MAPPER),
+          footprint: getKnightPulseFootprint(eff, layoutMapper),
           team: eff.team,
         });
         if (allowTickAudio) {
-          playSuperImpactSound(true, eff.team);
+          playSuperImpactSound(true, effSoundSide);
         }
       } else if (eff.type === 'barbarian_cleave') {
         if (allowTickAudio) {
-          playSuperImpactSound(true, eff.team);
+          playSuperImpactSound(true, effSoundSide);
         }
       } else if (eff.type === 'flower_aoe' || eff.type === 'cone_rays') {
         if (allowTickAudio) {
-          playSuperImpactSound(true, eff.team);
+          playSuperImpactSound(true, effSoundSide);
         }
       } else if (eff.type === 'shield_reflect_ripple') {
         if (allowTickAudio && now - lastReflectLaunchSfxMsRef.current >= 85) {
           lastReflectLaunchSfxMsRef.current = now;
-          playShieldReflectionLaunchSound(true, eff.team);
+          playShieldReflectionLaunchSound(true, effSoundSide);
         }
       } else if (eff.type === 'retaliation_burst') {
         if (allowTickAudio && now - lastReflectImpactSfxMsRef.current >= 85) {
           lastReflectImpactSfxMsRef.current = now;
-          playRetaliationImpactSound(true, eff.team);
+          playRetaliationImpactSound(true, effSoundSide);
         }
       }
     }
@@ -1028,7 +1048,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
       if (!prev) {
         const openingVanish = !reduced && u.classId === 'assassin' && u.vanishTicks > 0;
         if (openingVanish && allowTickAudio) {
-          playStealthSound(true, u.team);
+          playStealthSound(true, resolveTeamClassSide(u.team, playerFaction));
         }
         anim.tweens.set(u.id, {
           fromQ: u.q,
@@ -1136,7 +1156,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
           Math.min(220, Math.round((baseHopMs * speedRatio) / speedScale))
         );
         if (!reduced && u.classId === 'assassin' && u.vanishTicks > 0) {
-          const prevPx = gameAxialToArenaPixel(Math.round(curQ), Math.round(curR), 'castle_west');
+          const prevPx = gameAxialToArenaPixel(Math.round(curQ), Math.round(curR), arenaLayout);
           stealthAfterimagesRef.current.push({
             unitId: u.id,
             x: prevPx.x,
@@ -1188,7 +1208,8 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
           u.team,
           speedScale,
           u.atkSpeedStacks,
-          u.frenzyTicks > 0
+          u.frenzyTicks > 0,
+          playerFaction
         );
         const tgt = u.targetId ? battleSnapshot.units.find((e) => e.id === u.targetId) : undefined;
         const swipeMatch = newEffectsThisTick.find(
@@ -1200,7 +1221,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
             eff.targetQ !== undefined &&
             eff.targetR !== undefined
         );
-        if (u.team === 'ai' && u.classId === 'assassin') {
+        if (resolveTeamClassSide(u.team, playerFaction) === 'ai' && u.classId === 'assassin') {
           prev.attackOriginQ = u.q;
           prev.attackOriginR = u.r;
           prev.attackTargetQ = tgt?.q ?? swipeMatch?.targetQ;
@@ -1238,7 +1259,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
         }
       } else if (castSuperThisTick || teleportCast) {
         if (u.classId === 'assassin' && !reduced) {
-          const spec = getAssassinSuperSequenceSpec(u.team);
+          const spec = getAssassinSuperSequenceSpec(u.team, playerFaction);
           prev.superStartMs = now;
           prev.superDurationMs = Math.round(spec.totalDurationMs / speedScale);
           prev.superTotalSteps = spec.totalSteps;
@@ -1248,8 +1269,9 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
           prev.superOriginFacing = facingAngleToDirection8(hexDirIndexToAngleRad(prev.lastFacingDir));
           prev.superEffectId = teleportEff?.id;
         } else {
-          const spec = getUnitAnimationSpec(u.team, u.classId, 'super');
-          const totalFrames = spec.frameCount || getUnitAnimFrameCount(getSpriteSuiteUnitDef(u.team, u.classId), 'super');
+          const uClassSide = resolveTeamClassSide(u.team, playerFaction);
+          const spec = getUnitAnimationSpec(uClassSide, u.classId, 'super');
+          const totalFrames = spec.frameCount || getUnitAnimFrameCount(getSpriteSuiteUnitDef(uClassSide, u.classId), 'super');
           prev.superStartMs = now;
           prev.superDurationMs = Math.round((totalFrames >= 12 ? 780 : 540) / speedScale);
           prev.superOriginQ = undefined;
@@ -1293,7 +1315,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
           prev.passiveStartMs = now;
           prev.passiveDurationMs = Math.round(640 / speedScale);
           if (assassinVanish && allowTickAudio) {
-            playStealthSound(true, u.team);
+            playStealthSound(true, resolveTeamClassSide(u.team, playerFaction));
           }
         } else if (archerRapidRhythm || mageCascade) {
           const atkDurMs =
@@ -1303,7 +1325,8 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
               u.team,
               speedScale,
               u.atkSpeedStacks,
-              u.frenzyTicks > 0
+              u.frenzyTicks > 0,
+              playerFaction
             );
           prev.passiveStartMs = now + atkDurMs;
           prev.passiveDurationMs = Math.round(640 / speedScale);
@@ -1316,7 +1339,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
 
       // Death animation + Humanity Rising Pixel Soul / Machine Flying Scrap burst!
       if (!reduced && prev.lastAlive && !u.alive) {
-        const pt = gameAxialToArenaPixel(u.q, u.r, 'castle_west');
+        const pt = gameAxialToArenaPixel(u.q, u.r, arenaLayout);
         const facing8 = facingAngleToDirection8(hexDirIndexToAngleRad(u.facingDir));
         deathRemnantsRef.current.push({
           id: u.id,
@@ -1329,7 +1352,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
           deathAnimDurMs: 640,
           remnantDurMs: 500,
         });
-        if (u.team === 'player') {
+        if (resolveTeamClassSide(u.team, playerFaction) === 'player') {
           deathSoulsRef.current.push({
             x: pt.x,
             y: pt.y - 8,
@@ -1399,7 +1422,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
     }
 
     anim.lastTick = battleSnapshot.tick;
-  }, [phase, battleSnapshot, battleSpeed, battlePlaying, settings.soundEnabled]);
+  }, [phase, battleSnapshot, battleSpeed, battlePlaying, settings.soundEnabled, playerFaction, arenaLayout, layoutMapper]);
 
   // Keep latest reactive state accessible to the 60fps RAF loop without restarting RAF
   const stateRef = useRef({
@@ -1413,6 +1436,9 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
     armedBenchClass,
     warningUnitIds,
     settings,
+    playerFaction,
+    arenaLayout,
+    layoutMapper,
     barragePreview,
     playerWeights,
     aiWeights,
@@ -1435,6 +1461,9 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
     armedBenchClass,
     warningUnitIds,
     settings,
+    playerFaction,
+    arenaLayout,
+    layoutMapper,
     barragePreview,
     playerWeights,
     aiWeights,
@@ -1467,7 +1496,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
         st.battleSnapshot.units.some((u) => u.alive);
 
       if (!reduced) {
-        stepArenaAmbience(ambienceRef.current, rawDt, 'castle_west', isCombatActive);
+        stepArenaAmbience(ambienceRef.current, rawDt, st.arenaLayout, isCombatActive);
 
         // Step drag / drop / level_up animations
         if (st.phase === 'PLAN') {
@@ -1719,13 +1748,15 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
               intro.sparkTimer <= 0
             ) {
               intro.sparkTimer = 0.06;
-              const { gateX, gateY, portalX, portalY } = getArenaSpawnOrigins('castle_west');
+              const { gateX, gateY, portalX, portalY } = getArenaSpawnOrigins(st.arenaLayout);
+              const portalDir = st.arenaLayout === 'machines_west' ? 1 : -1;
+              const gateDir = -portalDir;
               for (let k = 0; k < 2; k++) {
                 const pyOff = (Math.random() - 0.5) * 38;
                 wispsRef.current.push({
-                  x: portalX - (8 + Math.random() * 14),
+                  x: portalX + portalDir * (8 + Math.random() * 14),
                   y: portalY + pyOff,
-                  vx: -(70 + Math.random() * 65),
+                  vx: portalDir * (70 + Math.random() * 65),
                   vy: (Math.random() - 0.5) * 26 - pyOff * 0.25,
                   size: k === 0 ? 3.2 : 2.3,
                   life: 0.34,
@@ -1734,9 +1765,9 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
                 });
               }
               wispsRef.current.push({
-                x: gateX + (6 + Math.random() * 10),
+                x: gateX + gateDir * (6 + Math.random() * 10),
                 y: gateY + 6 + (Math.random() - 0.5) * 14,
-                vx: 28 + Math.random() * 24,
+                vx: gateDir * (28 + Math.random() * 24),
                 vy: -8 - Math.random() * 12,
                 size: 2.5,
                 life: 0.36,
@@ -1747,7 +1778,10 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
             }
 
             for (const sched of intro.schedules.values()) {
-              const suiteDef = getSpriteSuiteUnitDef(sched.team, sched.classId);
+              const suiteDef = getSpriteSuiteUnitDef(
+                resolveTeamClassSide(sched.team, st.playerFaction),
+                sched.classId
+              );
               if (intro.elapsed < sched.startTime) {
                 sched.visible = false;
                 sched.x = sched.originX;
@@ -1880,7 +1914,8 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
         } else if (st.phase === 'RESULT' && st.battleSnapshot) {
           const pAlive = st.battleSnapshot.units.some((u) => u.alive && u.team === 'player');
           const aAlive = st.battleSnapshot.units.some((u) => u.alive && u.team === 'ai');
-          if (aAlive && !pAlive) {
+          const machinesWon = st.playerFaction === 'machine' ? pAlive && !aAlive : aAlive && !pAlive;
+          if (machinesWon) {
             portalMode = 'him_eyes';
             portalFrameIdx = reduced ? 4 : Math.floor(now / 170) % PORTAL_FRAMES;
           }
@@ -1894,9 +1929,9 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
           ARENA_CANVAS_W,
           displayCanvasH
         );
-        drawOuterWreckFlickerLights(ctx, now, ARENA_SCALE, 'castle_west');
-        drawArenaKeepLayer(ctx, arenaAssets, 'castle_west', 'back', now, gateMode, gateFrameIdx);
-        drawArenaCrashLayer(ctx, arenaAssets, 'castle_west', 'back', now);
+        drawOuterWreckFlickerLights(ctx, now, ARENA_SCALE, st.arenaLayout);
+        drawArenaKeepLayer(ctx, arenaAssets, st.arenaLayout, 'back', now, gateMode, gateFrameIdx);
+        drawArenaCrashLayer(ctx, arenaAssets, st.arenaLayout, 'back', now);
 
         // Determine inspect unit for tactical overlays (Range, Mage Cluster, Facing Arcs, 1st Target)
         let inspectUnit: {
@@ -2053,14 +2088,14 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
         for (const h of allHexes) {
           const { col, row } = axialToOffset(h.q, h.r);
           const visualRow = ARENA_BOARD_ROWS - 1 - row;
-          const tl = gameAxialToArenaTileTopLeft(h.q, h.r, 'castle_west');
+          const tl = gameAxialToArenaTileTopLeft(h.q, h.r, st.arenaLayout);
           const tileId = getArenaBattlefieldTileId(col, visualRow);
-          const tileCanvas = arenaAssets.tilesByLayout.castle_west[tileId];
+          const tileCanvas = arenaAssets.tilesByLayout[st.arenaLayout][tileId];
           if (tileCanvas) {
             ctx.drawImage(tileCanvas, tl.x, tl.y, tileW, tileH);
           }
 
-          const center = gameAxialToArenaPixel(h.q, h.r, 'castle_west');
+          const center = gameAxialToArenaPixel(h.q, h.r, st.arenaLayout);
           const hk = hexKey(h.q, h.r);
           const zone = getZoneForHex(h.q, h.r);
           const neutral = isNeutralHex(h.q, h.r);
@@ -2139,7 +2174,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
           if (mageClusterKeys.has(hk)) {
             traceHexPolygon(ctx, center, ARENA_HEX_RADIUS - 2);
             ctx.fillStyle =
-              inspectUnit?.team === 'ai'
+              inspectUnit && resolveTeamClassSide(inspectUnit.team, st.playerFaction) === 'ai'
                 ? 'rgba(201, 156, 218, 0.24)'
                 : 'rgba(125, 211, 252, 0.22)';
             ctx.fill();
@@ -2208,18 +2243,19 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
               hp.team,
               hp.kind,
               layer,
+              st.playerFaction,
             );
           }
         };
         drawKnightPulses('area');
 
         // 1b. Flank Castle Keep Wall, Flank Crash Pieces, & Animated Time Portal
-        drawArenaKeepLayer(ctx, arenaAssets, 'castle_west', 'flank', now, gateMode, gateFrameIdx);
-        drawArenaCrashLayer(ctx, arenaAssets, 'castle_west', 'flank', now);
+        drawArenaKeepLayer(ctx, arenaAssets, st.arenaLayout, 'flank', now, gateMode, gateFrameIdx);
+        drawArenaCrashLayer(ctx, arenaAssets, st.arenaLayout, 'flank', now);
         if (analysisPortalCanvas) {
-          drawArenaTimePortalCanvas(ctx, 'castle_west', analysisPortalCanvas);
+          drawArenaTimePortalCanvas(ctx, st.arenaLayout, analysisPortalCanvas);
         } else {
-          drawArenaTimePortal(ctx, arenaAssets, 'castle_west', portalMode, portalFrameIdx);
+          drawArenaTimePortal(ctx, arenaAssets, st.arenaLayout, portalMode, portalFrameIdx);
         }
 
         // Barrage dashed preview rays
@@ -2227,7 +2263,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
           const origin = gameAxialToArenaPixel(
             st.barragePreview.origin.q,
             st.barragePreview.origin.r,
-            'castle_west'
+            st.arenaLayout
           );
           ctx.save();
           ctx.strokeStyle = '#F4C98F';
@@ -2324,7 +2360,10 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
               ? Math.max(0, 1 - (age - rem.deathAnimDurMs) / rem.remnantDurMs)
               : 1;
             if (remnantAlpha <= 0.02) continue;
-            const suiteDef = getSpriteSuiteUnitDef(rem.team, rem.classId);
+            const suiteDef = getSpriteSuiteUnitDef(
+              resolveTeamClassSide(rem.team, st.playerFaction),
+              rem.classId
+            );
             const totalD = getUnitAnimFrameCount(suiteDef, 'death');
             const fIdx = Math.min(
               totalD - 1,
@@ -2445,13 +2484,14 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
             let vy: number;
             let glideLiftY = 0;
             let hpGhost: number | undefined = undefined;
-            const suiteDef = getSpriteSuiteUnitDef(u.team, u.classId);
+            const uClassSide = resolveTeamClassSide(u.team, st.playerFaction);
+            const suiteDef = getSpriteSuiteUnitDef(uClassSide, u.classId);
 
             if (tw && !reduced) {
-              const base = gameAxialToArenaPixel(tw.toQ, tw.toR, 'castle_west');
+              const base = gameAxialToArenaPixel(tw.toQ, tw.toR, st.arenaLayout);
               if (tw.moveDurationMs > 0 && now - tw.moveStartMs < tw.moveDurationMs) {
                 const mt = easeOutCubic((now - tw.moveStartMs) / tw.moveDurationMs);
-                const fromPx = gameAxialToArenaPixel(tw.fromQ, tw.fromR, 'castle_west');
+                const fromPx = gameAxialToArenaPixel(tw.fromQ, tw.fromR, st.arenaLayout);
                 vx = fromPx.x + (base.x - fromPx.x) * mt;
                 vy = fromPx.y + (base.y - fromPx.y) * mt;
                 glideLiftY = isSpriteSuiteFloatingUnit(suiteDef.id)
@@ -2470,7 +2510,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
               ) {
                 const lt = (now - tw.lungeStartMs) / 150;
                 const thrust = Math.sin(lt * Math.PI) * 5;
-                const tgtPx = gameAxialToArenaPixel(tw.lungeToQ, tw.lungeToR, 'castle_west');
+                const tgtPx = gameAxialToArenaPixel(tw.lungeToQ, tw.lungeToR, st.arenaLayout);
                 const dx = tgtPx.x - vx;
                 const dy = tgtPx.y - vy;
                 const d = Math.hypot(dx, dy);
@@ -2485,7 +2525,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
                 hpGhost = u.hp + (tw.hpGhostStart - u.hp) * (1 - gt);
               }
             } else {
-              const base = gameAxialToArenaPixel(u.q, u.r, 'castle_west');
+              const base = gameAxialToArenaPixel(u.q, u.r, st.arenaLayout);
               vx = base.x;
               vy = base.y;
             }
@@ -2506,13 +2546,14 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
                   Math.min(
                     (tw?.superTotalSteps ?? 12) - 1,
                     Math.floor((twSuperElapsed / Math.max(1, twSuperDur)) * (tw?.superTotalSteps ?? 12))
-                  )
+                  ),
+                  st.playerFaction
                 )
               : null;
 
             let facingOverride: Direction8 | undefined;
             if (assassinSuperPose?.atOrigin && tw?.superOriginQ !== undefined && tw.superOriginR !== undefined) {
-              const origPx = gameAxialToArenaPixel(tw.superOriginQ, tw.superOriginR, 'castle_west');
+              const origPx = gameAxialToArenaPixel(tw.superOriginQ, tw.superOriginR, st.arenaLayout);
               vx = origPx.x;
               vy = origPx.y;
               glideLiftY = 0;
@@ -2521,7 +2562,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
 
             const isExeAttackMotion =
               !reduced &&
-              u.team === 'ai' &&
+              uClassSide === 'ai' &&
               u.classId === 'assassin' &&
               !shadowSlash &&
               !u.activeCast?.locksMovement &&
@@ -2534,8 +2575,8 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
               now - tw.attackStartMs >= 0 &&
               now - tw.attackStartMs < (tw.attackDurationMs ?? 640);
             if (isExeAttackMotion && tw) {
-              const originPx = gameAxialToArenaPixel(tw.attackOriginQ!, tw.attackOriginR!, 'castle_west');
-              const tgtPx = gameAxialToArenaPixel(tw.attackTargetQ!, tw.attackTargetR!, 'castle_west');
+              const originPx = gameAxialToArenaPixel(tw.attackOriginQ!, tw.attackOriginR!, st.arenaLayout);
+              const tgtPx = gameAxialToArenaPixel(tw.attackTargetQ!, tw.attackTargetR!, st.arenaLayout);
               const exeProgress = (now - tw.attackStartMs!) / Math.max(1, tw.attackDurationMs ?? 640);
               const exePos = computeExeAttackVisualPosition(originPx, tgtPx, exeProgress, ARENA_HEX_RADIUS);
               vx = exePos.x;
@@ -2596,7 +2637,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
                     attackElapsed < attackDur
                   )));
 
-            const pendingFlowerImpact = isPendingFlowerAoeImpact(u, st.battleSnapshot.effects);
+            const pendingFlowerImpact = isPendingFlowerAoeImpact(u, st.battleSnapshot.effects, st.playerFaction);
             if (battleWinner && u.team === battleWinner) {
               animState = 'victory';
               const fc = getUnitAnimFrameCount(suiteDef, 'victory');
@@ -2610,7 +2651,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
               animFrame = assassinSuperPose.animFrame;
             } else if (!reduced && (activeCastLock?.kind === 'super' || (superElapsed >= 0 && superElapsed < superDur))) {
               animState = 'super';
-              const spec = getUnitAnimationSpec(u.team, u.classId, 'super');
+              const spec = getUnitAnimationSpec(uClassSide, u.classId, 'super');
               const fc = spec.frameCount || getUnitAnimFrameCount(suiteDef, 'super');
               const progress01 =
                 superElapsed >= 0 && superElapsed < superDur
@@ -2621,7 +2662,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
               animFrame = Math.min(fc - 1, Math.max(0, Math.floor(progress01 * fc)));
             } else if (passiveActive) {
               animState = 'passive';
-              const spec = getUnitAnimationSpec(u.team, u.classId, 'passive');
+              const spec = getUnitAnimationSpec(uClassSide, u.classId, 'passive');
               const fc = spec.frameCount || getUnitAnimFrameCount(suiteDef, 'passive');
               const progress01 =
                 passiveElapsed >= 0 && passiveElapsed < passiveDur
@@ -2649,6 +2690,9 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
               tw?.barrierBreakStartMs !== undefined && now - tw.barrierBreakStartMs < 450
             );
 
+            const isParalyzedSource = u.freezeSourceTeam
+              ? resolveTeamClassSide(u.freezeSourceTeam, st.playerFaction) === 'ai'
+              : false;
             renderEntries.push({
               id: u.id,
               classId: u.classId,
@@ -2677,8 +2721,8 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
               incomingAttackCount: u.incomingAttackCount,
               stealthed: !(battleWinner && u.team === battleWinner) && u.classId === 'assassin' && u.vanishTicks > 0,
               ambushReady: u.classId === 'assassin' && u.vanishBonusReady,
-              frozen: u.freezeTicks > 0 && u.freezeSourceTeam !== 'ai' && !pendingFlowerImpact,
-              paralyzed: u.freezeTicks > 0 && u.freezeSourceTeam === 'ai' && !pendingFlowerImpact,
+              frozen: u.freezeTicks > 0 && !isParalyzedSource && !pendingFlowerImpact,
+              paralyzed: u.freezeTicks > 0 && isParalyzedSource && !pendingFlowerImpact,
               stunned: u.stunTicks > 0,
               tauntTicks: u.tauntTicks,
               tauntDurationTicks: u.tauntDurationTicks,
@@ -2697,7 +2741,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
           ) => {
             for (const u of list) {
               const def = CLASS_DEFS[u.classId];
-              const pt = gameAxialToArenaPixel(u.q, u.r, 'castle_west');
+              const pt = gameAxialToArenaPixel(u.q, u.r, st.arenaLayout);
               const isDragged = Boolean(activeDrag?.moved && activeDrag.unitId === u.id);
               const dropAnim = dropAnimsRef.current.get(u.id);
               const levelAnim = levelUpAnimsRef.current.get(u.id);
@@ -2782,7 +2826,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
             );
             const ghostClass = st.armedBenchClass;
             if (ghostClass && !occupied) {
-              const gPt = gameAxialToArenaPixel(st.hoveredHex.q, st.hoveredHex.r, 'castle_west');
+              const gPt = gameAxialToArenaPixel(st.hoveredHex.q, st.hoveredHex.r, st.arenaLayout);
               const def = CLASS_DEFS[ghostClass];
               renderEntries.push({
                 id: '__ghost_preview__',
@@ -2844,7 +2888,8 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
             const p = Math.max(0, Math.min(1, (now - img.bornMs) / Math.max(1, img.lifeMs)));
             const alpha = (1 - p) * 0.42;
             if (alpha <= 0.02) continue;
-            const ghostSuite = getSpriteSuiteUnitDef(img.team, img.classId);
+            const imgSide = resolveTeamClassSide(img.team, st.playerFaction);
+            const ghostSuite = getSpriteSuiteUnitDef(imgSide, img.classId);
             const gSp = getArenaCombatSprite(ghostSuite, img.facing, 'move', 0, false, false, 0, false);
             const gw = Math.round(gSp.width * ARENA_UNIT_SPRITE_SCALE);
             const gh = Math.round(gSp.height * ARENA_UNIT_SPRITE_SCALE);
@@ -2854,7 +2899,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
             ctx.globalAlpha = alpha;
             ctx.imageSmoothingEnabled = false;
             ctx.drawImage(
-              img.team === 'ai'
+              imgSide === 'ai'
                 ? getExeVanishGhostSprite(gSp, `trail_exe_${img.facing}`, 0)
                 : getAssassinStealthAuraSprite(gSp, `trail_asn_${img.facing}`, 0),
               gx,
@@ -2870,7 +2915,8 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
           if (st.phase === 'PLAN' && activeDrag?.moved && activeDrag.inPortal && u.id === activeDrag.unitId) {
             continue;
           }
-          const suiteDef = getSpriteSuiteUnitDef(u.team, u.classId);
+          const uClassSide = resolveTeamClassSide(u.team, st.playerFaction);
+          const suiteDef = getSpriteSuiteUnitDef(uClassSide, u.classId);
           const isSelected = u.id === st.selectedUnitId;
           const isWarning = st.warningUnitIds.has(u.id);
 
@@ -3068,7 +3114,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
           ctx.drawImage(finalSprite, drawX + statusJitterX, drawY, dw, dh);
 
           if (u.alive && u.stealthed) {
-            drawStealthUnitVfx(ctx, u.visualX, u.visualY, u.team, now, reduced);
+            drawStealthUnitVfx(ctx, u.visualX, u.visualY, u.team, now, reduced, st.playerFaction);
           }
           if (rageFlameSprites) ctx.drawImage(rageFlameSprites.fg, drawX, drawY, dw, dh);
           if (archerWispSprites) ctx.drawImage(archerWispSprites.fg, drawX, drawY, dw, dh);
@@ -3082,14 +3128,14 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
             !(u.animState === 'super' && u.animFrame >= (suiteDef.id === 'e403' ? 6 : 7))
           ) {
             const frames =
-              u.team === 'ai' ? barrierAssets.redBubbleFrames : barrierAssets.blueBubbleFrames;
+              uClassSide === 'ai' ? barrierAssets.redBubbleFrames : barrierAssets.blueBubbleFrames;
             const bubble = frames[Math.floor(now / 200) % frames.length];
             ctx.drawImage(bubble, drawX, drawY, dw, dh);
           }
 
           if (u.barrierBroken) {
             ctx.drawImage(
-              u.team === 'ai' ? barrierAssets.redBreakSprite : barrierAssets.blueBreakSprite,
+              uClassSide === 'ai' ? barrierAssets.redBreakSprite : barrierAssets.blueBreakSprite,
               drawX,
               drawY,
               dw,
@@ -3176,15 +3222,16 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
               unitPixelPos,
               st.battleSnapshot.units,
               activeRenderEffects,
-              undefined,
-              superStepByEffectId.get(eff.id)
+              st.layoutMapper,
+              superStepByEffectId.get(eff.id),
+              st.playerFaction
             );
           }
         }
 
         // 2c. Foreground South Keep Wall & Front Crash Debris (2.5D occlusion over lower edge)
-        drawArenaKeepLayer(ctx, arenaAssets, 'castle_west', 'front', now, gateMode, gateFrameIdx);
-        drawArenaCrashLayer(ctx, arenaAssets, 'castle_west', 'front', now);
+        drawArenaKeepLayer(ctx, arenaAssets, st.arenaLayout, 'front', now, gateMode, gateFrameIdx);
+        drawArenaCrashLayer(ctx, arenaAssets, st.arenaLayout, 'front', now);
 
         // 2c-2. Garden/Crash critters (butterflies, bees, Lex, micro-drones) & wind particles
         drawArenaEasterEggCritters(ctx, ambienceRef.current, now, ARENA_SCALE);
@@ -3220,7 +3267,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
 
           // Sprite Studio Tier Rank Badge to the left of the health and mana/energy bar
           const clampedTier = (u.tier >= 3 ? 3 : u.tier <= 1 ? 1 : 2) as 1 | 2 | 3;
-          const rankIcon = TIER_RANK_ICON_BY_TEAM[u.team][clampedTier];
+          const rankIcon = TIER_RANK_ICON_BY_TEAM[resolveTeamClassSide(u.team, st.playerFaction)][clampedTier];
           if (rankIcon) {
             const iconX = clusterLeft;
             const iconY = Math.round(by + (totalBarH - iconSize) / 2);
@@ -3289,7 +3336,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
             const shPct = Math.min(1, u.shield / Math.max(1, u.maxShield));
             const shW = Math.round(barW * shPct);
             if (shW > 0) {
-              ctx.fillStyle = u.team === 'ai' ? '#fca5a5' : '#7dd3fc';
+              ctx.fillStyle = resolveTeamClassSide(u.team, st.playerFaction) === 'ai' ? '#fca5a5' : '#7dd3fc';
               ctx.fillRect(bx, by, shW, 2);
             }
           }
@@ -3328,6 +3375,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
               topY: by + totalBarH + 1,
               classId: u.classId,
               team: u.team,
+              playerFaction: st.playerFaction,
               incomingAttackCount: u.incomingAttackCount,
               atkSpeedStacks: u.atkSpeedStacks,
               now,
@@ -3366,7 +3414,8 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
                   st.settings.colorBlindMode,
                   undefined,
                   selPx,
-                  tgtPx
+                  tgtPx,
+                  st.layoutMapper
                 );
               }
             }
@@ -3390,7 +3439,10 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
                   pred.unitTeam,
                   '1ST TARGET',
                   st.settings.colorBlindMode,
-                  pred.blinkTo
+                  pred.blinkTo,
+                  undefined,
+                  undefined,
+                  st.layoutMapper
                 );
               }
             }
@@ -3409,13 +3461,16 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
                 reduced,
                 unitPixelPos,
                 st.battleSnapshot.units,
-                activeRenderEffects
+                activeRenderEffects,
+                st.layoutMapper,
+                undefined,
+                st.playerFaction
               );
             }
           }
           if (st.battleSnapshot.retaliationProjectiles?.length) {
             for (const proj of st.battleSnapshot.retaliationProjectiles) {
-              drawRetaliationProjectile(ctx, proj, unitPixelPos, undefined, reduced);
+              drawRetaliationProjectile(ctx, proj, unitPixelPos, st.layoutMapper, reduced);
             }
           }
         }
@@ -3527,7 +3582,10 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
                 reduced,
                 unitPixelPos,
                 st.battleSnapshot.units,
-                activeRenderEffects
+                activeRenderEffects,
+                st.layoutMapper,
+                undefined,
+                st.playerFaction
               );
             }
           }
@@ -3562,7 +3620,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
 
     rafId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafId);
-  }, [arenaAssets, barrierAssets]);
+  }, [arenaAssets, barrierAssets, floatingIslandCanvas]);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     lastPointerRef.current = { x: e.clientX, y: e.clientY };
@@ -3670,7 +3728,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
       onHoverUnit(null);
       onSelectUnit(existing.id);
       setDraggingUnitId(existing.id);
-      const unitPt = gameAxialToArenaPixel(existing.q, existing.r, 'castle_west');
+      const unitPt = gameAxialToArenaPixel(existing.q, existing.r, arenaLayout);
       dragMetaRef.current = {
         unitId: existing.id,
         startClientX: e.clientX,
@@ -3682,7 +3740,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
         animState: 'lift',
         frame: 0,
         timer: 0,
-        isMachine: false,
+        isMachine: playerFaction === 'machine',
         unitX: unitPt.x,
         unitY: unitPt.y,
         ufoX: unitPt.x,
@@ -3861,8 +3919,10 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const unitDef = BATTLER_UNITS.find((u) => u.id === portalUnit.classId);
-    if (!unitDef) return;
+    const unitDef = getSpriteSuiteUnitDef(
+      resolveTeamClassSide('player', playerFaction),
+      portalUnit.classId
+    );
     const sprite = unitDef.drawFn('S', 'float', portalFloatFrame);
     if (canvas.width !== sprite.width || canvas.height !== sprite.height) {
       canvas.width = sprite.width;
@@ -3871,7 +3931,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(sprite, 0, 0);
-  }, [portalUnit, dragOverlay?.inPortal, portalFloatFrame]);
+  }, [portalUnit, dragOverlay?.inPortal, portalFloatFrame, playerFaction]);
 
   const handleContextMenu = (e: React.MouseEvent<HTMLCanvasElement>) => {
     e.preventDefault();
@@ -3968,6 +4028,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
               <UnitPortrait
                 classId={u.classId}
                 team="player"
+                playerFaction={playerFaction}
                 tier={u.tier}
                 variant="icon"
                 size={24}

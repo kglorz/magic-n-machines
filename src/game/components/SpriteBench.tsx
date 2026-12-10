@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BATTLER_UNITS } from '../../engine/directionalSprites';
 import {
   UI_BENCH_H,
   UI_BENCH_STANDING_Y,
@@ -9,9 +8,10 @@ import {
   makeGameUiBenchStrip,
 } from '../../engine/gameUiBench';
 import { makeGameUiDiscardFrame } from '../../engine/gameUiDiscard';
-import { ARENA_CANVAS_W } from '../../engine/hexArenaBoard';
+import { ARENA_CANVAS_W, getSpriteSuiteUnitDef } from '../../engine/hexArenaBoard';
 import { CLASS_DEFS } from '../engine/classes';
-import type { UnitClassId } from '../engine/types';
+import { getClassNameForSide, resolveTeamAssetFaction } from '../engine/factions';
+import type { PlayerFaction, UnitClassId } from '../engine/types';
 import type { HoverUnitInfo } from './HexBoardCanvas';
 
 export const SPRITE_BENCH_ORDER: readonly UnitClassId[] = [
@@ -88,6 +88,7 @@ interface DiscardAnimState {
 }
 
 interface SpriteBenchProps {
+  playerFaction?: PlayerFaction;
   spaceLeft: number;
   armedBenchClass: UnitClassId | null;
   isDraggingBoardUnit: boolean;
@@ -101,6 +102,7 @@ interface SpriteBenchProps {
 }
 
 export const SpriteBench: React.FC<SpriteBenchProps> = ({
+  playerFaction = 'magic',
   spaceLeft,
   armedBenchClass,
   isDraggingBoardUnit,
@@ -112,6 +114,7 @@ export const SpriteBench: React.FC<SpriteBenchProps> = ({
   onDropUnit,
   onHoverBench,
 }) => {
+  const assetFaction = resolveTeamAssetFaction('player', playerFaction);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const dragCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [hoveredClass, setHoveredClass] = useState<UnitClassId | null>(null);
@@ -224,19 +227,22 @@ export const SpriteBench: React.FC<SpriteBenchProps> = ({
     if (dragCursorRef.current) onDragPointerChange(null);
   }, [onDragPointerChange]);
 
-  const activeStrip = useMemo(() => makeGameUiBenchStrip('active', 'transparent', 'humanity'), []);
-  const activeSlots = useMemo(() => getBenchSlots('humanity', 'active'), []);
-  const dimSlots = useMemo(() => getBenchSlots('humanity', 'dim'), []);
+  const activeStrip = useMemo(
+    () => makeGameUiBenchStrip('active', 'transparent', assetFaction),
+    [assetFaction]
+  );
+  const activeSlots = useMemo(() => getBenchSlots(assetFaction, 'active'), [assetFaction]);
+  const dimSlots = useMemo(() => getBenchSlots(assetFaction, 'dim'), [assetFaction]);
 
   const discardFrames = useMemo(
     () => ({
-      normalAjar: makeGameUiDiscardFrame('humanity', 'normal', 'ajar', 'transparent'),
-      hoverAjar: makeGameUiDiscardFrame('humanity', 'hover', 'ajar', 'transparent'),
-      hoverOpen: makeGameUiDiscardFrame('humanity', 'hover', 'open', 'transparent'),
-      refundOpen: makeGameUiDiscardFrame('humanity', 'refund', 'open', 'transparent'),
-      normalClosed: makeGameUiDiscardFrame('humanity', 'normal', 'closed', 'transparent'),
+      normalAjar: makeGameUiDiscardFrame(assetFaction, 'normal', 'ajar', 'transparent'),
+      hoverAjar: makeGameUiDiscardFrame(assetFaction, 'hover', 'ajar', 'transparent'),
+      hoverOpen: makeGameUiDiscardFrame(assetFaction, 'hover', 'open', 'transparent'),
+      refundOpen: makeGameUiDiscardFrame(assetFaction, 'refund', 'open', 'transparent'),
+      normalClosed: makeGameUiDiscardFrame(assetFaction, 'normal', 'closed', 'transparent'),
     }),
-    []
+    [assetFaction]
   );
 
   // Swing barrel lid cleanly from ajar -> open when dragged board unit hovers onto bench
@@ -398,7 +404,7 @@ export const SpriteBench: React.FC<SpriteBenchProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const unitDef = BATTLER_UNITS.find((u) => u.id === dragCursor.cls);
+    const unitDef = getSpriteSuiteUnitDef(assetFaction, dragCursor.cls);
     if (!unitDef) return;
     const sprite = unitDef.drawFn('S', 'float', floatFrame);
     if (canvas.width !== sprite.width || canvas.height !== sprite.height) {
@@ -408,7 +414,7 @@ export const SpriteBench: React.FC<SpriteBenchProps> = ({
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(sprite, 0, 0);
-  }, [dragCursor, floatFrame]);
+  }, [assetFaction, dragCursor, floatFrame]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -453,9 +459,21 @@ export const SpriteBench: React.FC<SpriteBenchProps> = ({
         const bw = slot.width * BENCH_SCALE;
         const bh = slot.height * BENCH_SCALE;
         ctx.save();
-        ctx.fillStyle = isArmed ? 'rgba(228, 188, 120, 0.16)' : 'rgba(177, 138, 80, 0.14)';
+        ctx.fillStyle = isArmed
+          ? assetFaction === 'machines'
+            ? 'rgba(100, 191, 197, 0.16)'
+            : 'rgba(228, 188, 120, 0.16)'
+          : assetFaction === 'machines'
+            ? 'rgba(48, 100, 108, 0.16)'
+            : 'rgba(177, 138, 80, 0.14)';
         ctx.fillRect(bx, by, bw, bh);
-        ctx.strokeStyle = isArmed ? '#E4BC78' : '#B18A50';
+        ctx.strokeStyle = isArmed
+          ? assetFaction === 'machines'
+            ? '#64BFC5'
+            : '#E4BC78'
+          : assetFaction === 'machines'
+            ? '#30646C'
+            : '#B18A50';
         ctx.lineWidth = BENCH_SCALE;
         ctx.strokeRect(
           bx + BENCH_SCALE * 0.5,
@@ -471,7 +489,7 @@ export const SpriteBench: React.FC<SpriteBenchProps> = ({
         return;
       }
 
-      const unitDef = BATTLER_UNITS.find((u) => u.id === cls);
+      const unitDef = getSpriteSuiteUnitDef(assetFaction, cls);
       if (!unitDef) return;
       const facing: 'SE' | 'S' = isArmed || isHovered ? 'SE' : 'S';
       const sprite = unitDef.drawFn(facing, 'idle', animFrame);
@@ -578,8 +596,7 @@ export const SpriteBench: React.FC<SpriteBenchProps> = ({
       }
 
       if (unitVisible) {
-        const uDef =
-          BATTLER_UNITS.find((u) => u.id === discardAnim.classId) ?? BATTLER_UNITS[0];
+        const uDef = getSpriteSuiteUnitDef(assetFaction, discardAnim.classId);
         const floatIdx = Math.floor((t / DISCARD_ABSORB_SEC) * 6);
         const spr = uDef.drawFn('S', 'float', floatIdx);
         const drawSize = 50 * BENCH_SCALE * unitScale;
@@ -597,6 +614,7 @@ export const SpriteBench: React.FC<SpriteBenchProps> = ({
       }
     }
   }, [
+    assetFaction,
     activeStrip,
     activeSlots,
     dimSlots,
@@ -639,7 +657,7 @@ export const SpriteBench: React.FC<SpriteBenchProps> = ({
             <button
               key={cls}
               type="button"
-              aria-label={`${def.playerName}, ${def.space} Space`}
+              aria-label={`${getClassNameForSide(cls, 'player', playerFaction)}, ${def.space} Space`}
               aria-pressed={armed}
               data-fits={fits}
               className="sprite-bench-slot"

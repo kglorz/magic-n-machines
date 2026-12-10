@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { getFactionForceLabel, resolveTeamAssetFaction } from '../engine/factions';
 import type {
   Difficulty,
   GamePhase,
+  PlayerFaction,
 } from '../engine/types';
 import {
   EPOCH_BANNER_CORE_W,
@@ -163,6 +165,7 @@ interface TopCenterEpochHudProps {
   year: number;
   playerWins: number;
   aiWins: number;
+  playerFaction?: PlayerFaction;
   effectiveDifficulty: Difficulty;
   selectedDifficulty: Difficulty;
   sandRatio?: number;
@@ -201,6 +204,7 @@ export const TopCenterEpochHud: React.FC<TopCenterEpochHudProps> = ({
   year,
   playerWins,
   aiWins,
+  playerFaction = 'magic',
   effectiveDifficulty,
   selectedDifficulty,
   sandRatio = 1,
@@ -212,6 +216,9 @@ export const TopCenterEpochHud: React.FC<TopCenterEpochHudProps> = ({
   const countdown = formatBattleCountdown(battleElapsedMs);
   const countdownText = countdown.text;
   const battleSuddenDeath = isBattle && (isSuddenDeath || countdown.isZero);
+  const leftAssetFaction = resolveTeamAssetFaction('player', playerFaction);
+  const rightAssetFaction = resolveTeamAssetFaction('ai', playerFaction);
+  const isMirroredHud = playerFaction === 'machine';
 
   useEffect(() => {
     if (!isBattle || !battleSuddenDeath) {
@@ -237,19 +244,22 @@ export const TopCenterEpochHud: React.FC<TopCenterEpochHudProps> = ({
         data-phase={phase}
         title={`Epoch ${epoch} · Year ${year}/5 · First to 3 Year wins claims the Epoch · Selected difficulty ${selectedDifficulty}${effectiveDifficulty !== selectedDifficulty ? ` · Temporary assistance active at ${effectiveDifficulty}` : ''}`}
       >
-        {/* Left Wing: Humanity Round-Win Gold Sun-Ray Container + 64x64 Humanity Crest */}
+        {/* Left Wing: Player Round-Win Container + 64x64 Player Crest */}
         <div className="epoch-faction-side is-humanity">
           <div className="epoch-crest-orbit is-humanity">
-            <div className="epoch-round-nodes-wing is-humanity">
-              <FactionRoundNodes faction="humanity" wins={playerWins} height={64} />
+            <div
+              className="epoch-round-nodes-wing is-humanity"
+              style={isMirroredHud ? { transform: 'scaleX(-1)' } : undefined}
+            >
+              <FactionRoundNodes faction={leftAssetFaction} wins={playerWins} height={64} />
             </div>
             <div className="epoch-crest-wrap">
               <FactionEmblemIcon
-                faction="humanity"
+                faction={leftAssetFaction}
                 variant="badge_64"
                 size={64}
                 decorative={false}
-                label="Humanity Crest"
+                label={`${getFactionForceLabel(leftAssetFaction)} Crest`}
               />
             </div>
           </div>
@@ -276,6 +286,7 @@ export const TopCenterEpochHud: React.FC<TopCenterEpochHudProps> = ({
                 width: EPOCH_BANNER_W,
                 height: EPOCH_BANNER_H,
                 imageRendering: 'pixelated',
+                transform: isMirroredHud ? 'scaleX(-1)' : undefined,
               }}
             />
           )}
@@ -316,20 +327,23 @@ export const TopCenterEpochHud: React.FC<TopCenterEpochHudProps> = ({
           )}
         </div>
 
-        {/* Right Wing: 64x64 Machines Crest + Machines Round-Win Spiked Black Container */}
+        {/* Right Wing: 64x64 Enemy Crest + Enemy Round-Win Container */}
         <div className="epoch-faction-side is-machines">
           <div className="epoch-crest-orbit is-machines">
             <div className="epoch-crest-wrap">
               <FactionEmblemIcon
-                faction="machines"
+                faction={rightAssetFaction}
                 variant="badge_64"
                 size={64}
                 decorative={false}
-                label="Machines Crest"
+                label={`${getFactionForceLabel(rightAssetFaction)} Crest`}
               />
             </div>
-            <div className="epoch-round-nodes-wing is-machines">
-              <FactionRoundNodes faction="machines" wins={aiWins} height={64} />
+            <div
+              className="epoch-round-nodes-wing is-machines"
+              style={isMirroredHud ? { transform: 'scaleX(-1)' } : undefined}
+            >
+              <FactionRoundNodes faction={rightAssetFaction} wins={aiWins} height={64} />
             </div>
           </div>
         </div>

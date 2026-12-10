@@ -1,8 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CLASS_DEFS, getTierDisplayName } from '../engine/classes';
 import { getUpgradeCostToNextTier } from '../engine/economy';
-import type { PlacedUnit, Tier, UnitClassId, ValidationIssue } from '../engine/types';
-import { ValorIcon } from './ApprovedAssetIcons';
+import {
+  getClassNameForSide,
+  getFactionCurrencyLabel,
+  getTierNameForSide,
+} from '../engine/factions';
+import type { PlacedUnit, PlayerFaction, Tier, UnitClassId, ValidationIssue } from '../engine/types';
+import { ChipsIcon, ValorIcon } from './ApprovedAssetIcons';
 import type { HoverUnitInfo } from './HexBoardCanvas';
 import { PixelUiIcon } from './PixelUiIcons';
 import { SpriteBench, type BenchDiscardEvent } from './SpriteBench';
@@ -10,6 +14,7 @@ import { SpriteBench, type BenchDiscardEvent } from './SpriteBench';
 export type ArmyPresetId = 'auto' | 'last_year' | 'vanguard' | 'arcane';
 
 interface TarotPrepFooterProps {
+  playerFaction?: PlayerFaction;
   spaceCap: number;
   usedSpace: number;
   availableValor: number;
@@ -35,6 +40,7 @@ interface TarotPrepFooterProps {
 }
 
 export const TarotPrepFooter: React.FC<TarotPrepFooterProps> = ({
+  playerFaction = 'magic',
   spaceCap,
   usedSpace,
   availableValor,
@@ -62,6 +68,11 @@ export const TarotPrepFooter: React.FC<TarotPrepFooterProps> = ({
   const presetWrapRef = useRef<HTMLDivElement>(null);
   const valorCounterRef = useRef<HTMLDivElement>(null);
 
+  const currencyLabel = getFactionCurrencyLabel(playerFaction);
+  const currencySuffix = playerFaction === 'machine' ? 'C' : 'V';
+  const tier2Label = getTierNameForSide(2, 'player', playerFaction);
+  const tier3Label = getTierNameForSide(3, 'player', playerFaction);
+
   const spaceLeft = spaceCap - usedSpace;
   const overSpace = spaceLeft < 0;
 
@@ -72,15 +83,15 @@ export const TarotPrepFooter: React.FC<TarotPrepFooterProps> = ({
   );
 
   const selectedTierName = selectedUnit
-    ? getTierDisplayName(selectedUnit.tier, 'player')
+    ? getTierNameForSide(selectedUnit.tier, 'player', playerFaction)
     : null;
   const nextTier =
     selectedUnit && selectedUnit.tier < 3
       ? ((selectedUnit.tier + 1) as Tier)
       : null;
-  const nextTierName = nextTier ? getTierDisplayName(nextTier, 'player') : null;
+  const nextTierName = nextTier ? getTierNameForSide(nextTier, 'player', playerFaction) : null;
   const selectedLabel = selectedUnit
-    ? `${selectedTierName} ${CLASS_DEFS[selectedUnit.classId].playerName}`
+    ? `${selectedTierName} ${getClassNameForSide(selectedUnit.classId, 'player', playerFaction)}`
     : null;
 
   const issues = validationIssues.map((issue) =>
@@ -131,12 +142,12 @@ export const TarotPrepFooter: React.FC<TarotPrepFooterProps> = ({
   }, [presetOpen]);
 
   const upgradeTitle = !selectedUnit
-    ? 'Click a deployed unit on the battlefield to upgrade it (Elite / Master)'
+    ? `Click a deployed unit on the battlefield to upgrade it (${tier2Label} / ${tier3Label})`
     : isMaxTier
       ? `${selectedLabel} is already Max Tier (${selectedTierName})`
       : !canUpgradeSelected
-        ? `Needs ${upgradeCost} Valor to upgrade ${selectedLabel} to ${nextTierName}`
-        : `Upgrade ${selectedLabel} to ${nextTierName} (${upgradeCost} Valor)`;
+        ? `Needs ${upgradeCost} ${currencyLabel} to upgrade ${selectedLabel} to ${nextTierName}`
+        : `Upgrade ${selectedLabel} to ${nextTierName} (${upgradeCost} ${currencyLabel})`;
 
   const showNoticeStack = Boolean(
     planToast || isDraggingBoardUnit || issues.length > 0
@@ -225,7 +236,7 @@ export const TarotPrepFooter: React.FC<TarotPrepFooterProps> = ({
                 className="tarot-card-btn is-clear"
                 onClick={onClearBoard}
                 disabled={!hasUnits}
-                title="Clear all units and refund 100% Valor"
+                title={`Clear all units and refund 100% ${currencyLabel}`}
               >
                 <PixelUiIcon name="trash" size={14} className="tarot-card-icon" />
                 <span>Clear All</span>
@@ -254,7 +265,7 @@ export const TarotPrepFooter: React.FC<TarotPrepFooterProps> = ({
               {isDraggingBoardUnit && (
                 <div className="tarot-recall-ribbon">
                   {boardDragOverBench
-                    ? 'Release to recall (+100% Valor)'
+                    ? `Release to recall (+100% ${currencyLabel})`
                     : 'Drop on bench to recall'}
                 </div>
               )}
@@ -266,6 +277,7 @@ export const TarotPrepFooter: React.FC<TarotPrepFooterProps> = ({
             </div>
           )}
           <SpriteBench
+            playerFaction={playerFaction}
             spaceLeft={spaceLeft}
             armedBenchClass={armedBenchClass}
             isDraggingBoardUnit={isDraggingBoardUnit}
@@ -279,7 +291,7 @@ export const TarotPrepFooter: React.FC<TarotPrepFooterProps> = ({
           />
         </div>
 
-        {/* RIGHT TAROT WING: Valor Counter, Space Counter, Board-Driven Upgrade, Ready Seal */}
+        {/* RIGHT TAROT WING: Valor/Chips Counter, Space Counter, Board-Driven Upgrade, Ready Seal */}
         <div className="tarot-wing tarot-wing-right">
           <div className="tarot-right-cluster">
             <div className="tarot-counters-row" data-tutorial-target="top-budget">
@@ -288,11 +300,11 @@ export const TarotPrepFooter: React.FC<TarotPrepFooterProps> = ({
                 data-valor-counter="true"
                 className="tarot-counter-plaque is-valor"
                 data-over={availableValor < 0}
-                title={`${availableValor} Valor available for Elite & Master upgrades`}
+                title={`${availableValor} ${currencyLabel} available for ${tier2Label} & ${tier3Label} upgrades`}
               >
                 <span className="tarot-plaque-label">
-                  <ValorIcon size={15} />
-                  Valor
+                  {playerFaction === 'machine' ? <ChipsIcon size={15} /> : <ValorIcon size={15} />}
+                  {currencyLabel}
                 </span>
                 <strong className="tarot-plaque-value tabular-nums">
                   {String(availableValor).padStart(2, '0')}
@@ -336,8 +348,8 @@ export const TarotPrepFooter: React.FC<TarotPrepFooterProps> = ({
                     {!selectedUnit
                       ? 'Upgrade'
                       : isMaxTier
-                        ? 'Max (Master)'
-                        : `${nextTierName} · ${upgradeCost}V`}
+                        ? `Max (${tier3Label})`
+                        : `${nextTierName} · ${upgradeCost}${currencySuffix}`}
                   </span>
                 </button>
               </div>

@@ -28,11 +28,9 @@ import { registerPixelButtonCssVars } from './engine/pixelButtonSprites';
 import { registerPixelPanelCssVars } from './engine/pixelPanelSprites';
 import { runGAInWorker, runPSOInWorker } from './engine/aiWorkerClient';
 import {
-  CLASS_DEFS,
   TIER_BONUSES,
   clonePSOProfile,
   getDefaultPSOProfile,
-  getTierDisplayName,
 } from './engine/classes';
 import {
   autoFillFormation,
@@ -45,6 +43,12 @@ import {
   validateFormation,
 } from './engine/economy';
 import { buildBattleExplanation } from './engine/explainer';
+import {
+  getArenaLayoutForFaction,
+  getClassNameForSide,
+  getFactionCurrencyLabel,
+  getTierNameForSide,
+} from './engine/factions';
 import { getEpochWinner } from './engine/epochChronicle';
 import { advanceEpoch, advanceYear, applyBattleOutcome, canAdvanceEpoch, createYearLog, isEpochComplete, retryEpoch, retryYear } from './campaign/progression';
 import { useEpochIntelligence } from './campaign/useEpochIntelligence';
@@ -52,11 +56,14 @@ import { applyGAPolicy, applyPSOPolicy, campaignPolicy } from './engine/optimiza
 import { legalDeployment } from './engine/optimization/strategy';
 import { BATTLEFIELD_CONFIG, isHexInTeamZone, offsetToAxial } from './engine/hex';
 import {
-  clearSavedCampaign,
+  clearSaveSlot,
   createInitialCampaignState,
   loadCampaignState,
+  loadSaveSlots,
   loadSettings,
+  markSlotPrologueWatched,
   saveCampaignState,
+  saveCampaignToSlot,
   saveSettings,
 } from './engine/persistence';
 import { runBattleSimulation } from './engine/simulator';
@@ -69,6 +76,9 @@ import {
   Difficulty,
   GameSettings,
   PlacedUnit,
+  PlayerFaction,
+  SaveSlotId,
+  SaveSlotSummary,
   Tier,
   UnitClassId,
   YearLog,
@@ -82,6 +92,16 @@ const CodexScreen = lazy(async () => {
   return { default: CodexScreen };
 });
 
+const ProloguePlayer = lazy(async () => {
+  const { ProloguePlayer } = await import('./prologue/ProloguePlayer');
+  return { default: ProloguePlayer };
+});
+
+type PrologueSessionState =
+  | { mode: 'manual' }
+  | { mode: 'first_play'; slotId: SaveSlotId; pendingCampaign: CampaignState }
+  | null;
+
 function dropDifficultyTier(d: Difficulty): Difficulty {
   if (d === 'hard') return 'normal';
   return 'easy';
@@ -89,12 +109,16 @@ function dropDifficultyTier(d: Difficulty): Difficulty {
 
 export function GameApp() {
   const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
+  const [saveSlots, setSaveSlots] = useState<Record<SaveSlotId, SaveSlotSummary>>(() => loadSaveSlots());
   const [savedSnapshot, setSavedSnapshot] = useState<CampaignState | null>(() => loadCampaignState());
   const [campaign, setCampaign] = useState<CampaignState>(() => {
     const existing = loadCampaignState();
     const init = existing ?? createInitialCampaignState(false);
     return { ...init, screen: 'TITLE' };
   });
+  const playerFaction: PlayerFaction = campaign.playerFaction ?? 'magic';
+  const arenaLayout = getArenaLayoutForFaction(playerFaction);
+  const currencyLabel = getFactionCurrencyLabel(playerFaction);
 
   // Planning Undo/Redo & Selection
   const [undoStack, setUndoStack] = useState<PlacedUnit[][]>([]);
@@ -133,6 +157,9 @@ export function GameApp() {
   const [restartConfirmOpen, setRestartConfirmOpen] = useState(false);
   const [homeConfirmOpen, setHomeConfirmOpen] = useState(false);
   const [tutorialStep, setTutorialStep] = useState<number | null>(null);
+  const [prologueSession, setPrologueSession] = useState<PrologueSessionState>(null);
+  const prologueSessionRef = useRef<PrologueSessionState>(null);
+  prologueSessionRef.current = prologueSession;
   const [boardDragState, setBoardDragState] = useState<{
     unitId: string;
     overBench: boolean;
@@ -194,7 +221,7 @@ export function GameApp() {
         );
         if (boardCanvas) {
           const rect = boardCanvas.getBoundingClientRect();
-          const arenaPt = gameAxialToArenaPixel(unit.q, unit.r, 'castle_west');
+          const arenaPt = gameAxialToArenaPixel(unit.q, unit.r, arenaLayout);
           const canvasW = Math.max(1, boardCanvas.width || ARENA_CANVAS_W);
           const canvasH = Math.max(1, boardCanvas.height || ARENA_CANVAS_H);
           startX = rect.left + (arenaPt.x / canvasW) * rect.width;
@@ -207,7 +234,7 @@ export function GameApp() {
         ...prev,
         {
           id,
-          kind: 'valor',
+          kind: playerFaction === 'machine' ? 'chips' : 'valor',
           startX,
           startY,
           targetX,
@@ -216,7 +243,7 @@ export function GameApp() {
         },
       ]);
     },
-    []
+    [arenaLayout, playerFaction]
   );
 
   const clearHoverImmediately = useCallback(() => {
@@ -324,6 +351,13 @@ export function GameApp() {
       setSavedSnapshot(campaign);
     }
   }, [campaign, isReplayMode]);
+
+  useEffect(() => {
+    if (campaign.screen === 'TITLE') {
+      setSaveSlots(loadSaveSlots());
+      setSavedSnapshot(loadCampaignState());
+    }
+  }, [campaign.screen]);
 
   // Selective screen-based preloading (never load unused studio/audio/heavy sheets upfront)
   useEffect(() => {
@@ -436,10 +470,10 @@ export function GameApp() {
 
   const handleBenchDrop = useCallback(
     (classId: UnitClassId, clientX: number, clientY: number) => {
-      const hex = getArenaHexAtPointer(clientX, clientY);
+      const hex = getArenaHexAtPointer(clientX, clientY, arenaLayout);
       if (hex) handlePlaceNewUnit(classId, hex.q, hex.r);
     },
-    [handlePlaceNewUnit]
+    [handlePlaceNewUnit, arenaLayout]
   );
 
   const handleMoveUnit = useCallback(
@@ -490,17 +524,19 @@ export function GameApp() {
       const next = campaign.playerFormation.filter((u) => u.id !== unitId);
       applyFormationChange(next);
       if (selectedUnitId === unitId) setSelectedUnitId(null);
-      const tierName = getTierDisplayName(target.tier, 'player');
-      const unitName = CLASS_DEFS[target.classId].playerName;
+      const tierName = getTierNameForSide(target.tier, 'player', playerFaction);
+      const unitName = getClassNameForSide(target.classId, 'player', playerFaction);
       showToast(
         refund > 0
-          ? `Recalled ${tierName} ${unitName} (+${refund} Valor refunded)`
+          ? `Recalled ${tierName} ${unitName} (+${refund} ${currencyLabel} refunded)`
           : `Recalled ${unitName}`
       );
     },
     [
       campaign.phase,
       campaign.playerFormation,
+      playerFaction,
+      currencyLabel,
       applyFormationChange,
       selectedUnitId,
       showToast,
@@ -514,11 +550,11 @@ export function GameApp() {
       const target = campaign.playerFormation.find((u) => u.id === unitId);
       if (!target || target.tier >= 3) return;
       const nextTier = (target.tier + 1) as Tier;
-      const nextTierName = getTierDisplayName(nextTier, 'player');
-      const unitName = CLASS_DEFS[target.classId].playerName;
+      const nextTierName = getTierNameForSide(nextTier, 'player', playerFaction);
+      const unitName = getClassNameForSide(target.classId, 'player', playerFaction);
       const cost = getUpgradeCostToNextTier(target.tier);
       if (availableValor < cost) {
-        showToast(`Not enough Valor for ${nextTierName} (needs ${cost}).`);
+        showToast(`Not enough ${currencyLabel} for ${nextTierName} (needs ${cost}).`);
         return;
       }
       const next = campaign.playerFormation.map((u) =>
@@ -528,7 +564,7 @@ export function GameApp() {
       playUpgradeSound(settings.soundEnabled);
       showToast(`Upgraded ${unitName} to ${nextTierName}`);
     },
-    [campaign.phase, campaign.playerFormation, availableValor, applyFormationChange, showToast, settings.soundEnabled]
+    [campaign.phase, campaign.playerFormation, playerFaction, currencyLabel, availableValor, applyFormationChange, showToast, settings.soundEnabled]
   );
 
   const handleAutoFill = useCallback(() => {
@@ -536,8 +572,8 @@ export function GameApp() {
     const filled = autoFillFormation(spaceCap, campaign.playerValorEarned, 'player');
     applyFormationChange(filled);
     setSelectedUnitId(null);
-    showToast('Auto-filled balanced formation within Army Size and Valor.');
-  }, [campaign.phase, spaceCap, campaign.playerValorEarned, applyFormationChange, showToast]);
+    showToast(`Auto-filled balanced formation within Army Size and ${currencyLabel}.`);
+  }, [campaign.phase, spaceCap, campaign.playerValorEarned, currencyLabel, applyFormationChange, showToast]);
 
   const handleCopyLastYear = useCallback(() => {
     if (campaign.phase !== 'PLAN' || campaign.lastYearPlayerFormation.length === 0) return;
@@ -675,6 +711,7 @@ export function GameApp() {
         narrativeHistory: currentState.narrativeHistory,
         winner: res.winner,
         isEpochFinished: isEpochDone,
+        playerFaction: currentState.playerFaction ?? 'magic',
       });
 
       const yearLog = createYearLog(currentState, res);
@@ -799,6 +836,7 @@ export function GameApp() {
         isOverclock: campaign.year === 5,
         recordSnapshots: true,
         recordLogs: true,
+        playerFaction,
       });
 
       setBattleIntroDone(false);
@@ -907,6 +945,7 @@ export function GameApp() {
         isOverclock: campaign.year === 5,
         recordSnapshots: true,
         recordLogs: true,
+        playerFaction,
       });
       setVictoryCelebration(false);
       setBattleIntroDone(false);
@@ -915,7 +954,7 @@ export function GameApp() {
       setTickIndex(0);
       setIsPlaying(true);
     },
-    [campaign.battleSeed, campaign.playerFormation, campaign.aiFormation, campaign.playerWeights, campaign.aiWeights, campaign.year]
+    [campaign.battleSeed, campaign.playerFormation, campaign.aiFormation, campaign.playerWeights, campaign.aiWeights, campaign.year, playerFaction]
   );
 
   const handleWatchAgain = useCallback(() => {
@@ -931,6 +970,7 @@ export function GameApp() {
         isOverclock: campaign.year === 5,
         recordSnapshots: true,
         recordLogs: true,
+        playerFaction,
       });
       setActiveBattle(sim);
     }
@@ -940,7 +980,7 @@ export function GameApp() {
     setTickIndex(0);
     setIsPlaying(true);
     setCampaign((prev) => ({ ...prev, phase: 'BATTLE' }));
-  }, [campaign, activeBattle]);
+  }, [campaign, activeBattle, playerFaction]);
 
   const handleReplayYearLog = useCallback((log: YearLog) => {
     if (!canReplayBattle(log) || log.formationBattlefieldVersion !== BATTLEFIELD_CONFIG.version) return;
@@ -953,6 +993,7 @@ export function GameApp() {
       isOverclock: log.year === 5,
       recordSnapshots: true,
       recordLogs: true,
+      playerFaction: log.playerFaction ?? playerFaction,
     });
     setActiveBattle(sim);
     setRevealChronicle(false);
@@ -1017,8 +1058,8 @@ export function GameApp() {
     setIsReplayMode(false);
     setActiveBattle(null);
     setCampaign(retryYear);
-    showToast(`Year ${campaign.year} reset. Outcomes and Valor earned this Year were discarded.`);
-  }, [campaign.year, showToast]);
+    showToast(`Year ${campaign.year} reset. Outcomes and ${currencyLabel} earned this Year were discarded.`);
+  }, [campaign.year, currencyLabel, showToast]);
 
   const handleCommitAndAdvanceEpoch = useCallback(() => {
     if (!epochAdvanceUnlocked) return;
@@ -1050,26 +1091,6 @@ export function GameApp() {
     setIsReplayMode(false);
     setCampaign(retryEpoch);
   }, []);
-
-  const handleNewGame = useCallback(() => {
-    clearSavedCampaign();
-    const fresh = createInitialCampaignState(campaign.tutorialCompleted);
-    setVictoryCelebration(false);
-    setBenchDiscardEvent(null);
-    setBoardDragState(null);
-    setCurrencyBursts([]);
-    setValorPulseKey(0);
-    setUndoStack([]);
-    setRedoStack([]);
-    setSelectedUnitId(null);
-    setArmedBenchClass(null);
-    setActiveBattle(null);
-    setIsReplayMode(false);
-    setCampaign(fresh);
-    if (!fresh.tutorialCompleted) {
-      setTutorialStep(0);
-    }
-  }, [campaign.tutorialCompleted]);
 
   const restoreCampaign = useCallback((saved: CampaignState) => {
     const safePhase =
@@ -1103,12 +1124,92 @@ export function GameApp() {
         isOverclock: saved.year === 5,
         recordSnapshots: true,
         recordLogs: true,
+        playerFaction: saved.playerFaction ?? 'magic',
       });
       setActiveBattle(sim);
     } else {
       setActiveBattle(null);
     }
   }, []);
+
+  const enterFreshCampaign = useCallback((fresh: CampaignState, slotId: SaveSlotId) => {
+    const nextSlots = saveCampaignToSlot(slotId, fresh);
+    setSaveSlots(nextSlots);
+    setSavedSnapshot(fresh);
+    setVictoryCelebration(false);
+    setBenchDiscardEvent(null);
+    setBoardDragState(null);
+    setCurrencyBursts([]);
+    setValorPulseKey(0);
+    setUndoStack([]);
+    setRedoStack([]);
+    setSelectedUnitId(null);
+    setArmedBenchClass(null);
+    setActiveBattle(null);
+    setIsReplayMode(false);
+    setCampaign(fresh);
+    if (!fresh.tutorialCompleted) {
+      setTutorialStep(0);
+    }
+  }, []);
+
+  const handleCompletePrologue = useCallback(() => {
+    const current = prologueSessionRef.current;
+    if (!current) return;
+    prologueSessionRef.current = null;
+    setPrologueSession(null);
+    if (current.mode === 'first_play') {
+      markSlotPrologueWatched(current.slotId);
+      enterFreshCampaign(current.pendingCampaign, current.slotId);
+    }
+  }, [enterFreshCampaign]);
+
+  const handleSelectSlotFaction = useCallback(
+    (slotId: SaveSlotId, faction: PlayerFaction, startFresh = false) => {
+      const slots = loadSaveSlots();
+      const slot = slots[slotId];
+      if (faction === 'machine' && !slot?.machineUnlocked) {
+        showToast('Clear Epoch 3 in this slot to unlock Machine command.');
+        return;
+      }
+
+      const existing = !startFresh ? slot?.[faction] : null;
+      if (existing) {
+        const nextSaved: CampaignState = { ...existing, slotId, playerFaction: faction };
+        const nextSlots = saveCampaignToSlot(slotId, nextSaved);
+        setSaveSlots(nextSlots);
+        setSavedSnapshot(nextSaved);
+        restoreCampaign(nextSaved);
+        if (nextSaved.incompatibleDeployments) {
+          showToast('An incompatible deployment was preserved in the save archive.');
+        }
+        return;
+      }
+
+      const fresh = createInitialCampaignState(campaign.tutorialCompleted, faction, slotId);
+      if (faction === 'magic' && !slot?.prologueWatched) {
+        setPrologueSession({
+          mode: 'first_play',
+          slotId,
+          pendingCampaign: fresh,
+        });
+        return;
+      }
+
+      enterFreshCampaign(fresh, slotId);
+    },
+    [campaign.tutorialCompleted, enterFreshCampaign, restoreCampaign, showToast]
+  );
+
+  const handleClearSlot = useCallback(
+    (slotId: SaveSlotId) => {
+      const nextSlots = clearSaveSlot(slotId);
+      setSaveSlots(nextSlots);
+      setSavedSnapshot(loadCampaignState());
+      showToast(`Cleared Save Slot ${slotId}.`);
+    },
+    [showToast]
+  );
 
   const handleContinue = useCallback(() => {
     if (!savedSnapshot) return;
@@ -1121,6 +1222,8 @@ export function GameApp() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.target instanceof Element && e.target.closest('dialog[open]')) return;
+
+      if (prologueSession) return;
 
       if (e.key === '?' || (e.key === '/' && e.shiftKey)) {
         if (settingsOpen || restartConfirmOpen || homeConfirmOpen) return;
@@ -1198,6 +1301,7 @@ export function GameApp() {
     settingsOpen,
     restartConfirmOpen,
     homeConfirmOpen,
+    prologueSession,
   ]);
 
   const currentBattleSnapshot: BattleSnapshot | null = useMemo(() => {
@@ -1228,6 +1332,7 @@ export function GameApp() {
         recordSnapshots: false,
         recordLogs: false,
         recordTelemetry: false,
+        playerFaction: lastCompletedYearLog.playerFaction ?? playerFaction,
       });
       return sim.finalUnits
         .map((u) => ({
@@ -1241,7 +1346,7 @@ export function GameApp() {
         .slice(0, 5);
     }
     return [];
-  }, [campaign.year, lastCompletedYearLog]);
+  }, [campaign.year, lastCompletedYearLog, playerFaction]);
 
   const damageMeterState = useMemo(() => {
     if (campaign.phase === 'BATTLE') {
@@ -1312,12 +1417,15 @@ export function GameApp() {
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
           <TitleScreen
             savedCampaign={savedSnapshot}
+            saveSlots={saveSlots}
             colorBlindMode={settings.colorBlindMode}
             difficulty={settings.difficulty}
-            onNewGame={handleNewGame}
+            onSelectSlotFaction={handleSelectSlotFaction}
+            onClearSlot={handleClearSlot}
             onContinue={handleContinue}
             onOpenSettings={() => setSettingsOpen(true)}
             onOpenHelp={() => setHelpOpen(true)}
+            onWatchPrologue={() => setPrologueSession({ mode: 'manual' })}
             onChangeDifficulty={(difficulty) => updateSettings({ difficulty })}
           />
         </div>
@@ -1368,6 +1476,7 @@ export function GameApp() {
               year={campaign.year}
               playerWins={campaign.playerWins}
               aiWins={campaign.aiWins}
+              playerFaction={playerFaction}
               effectiveDifficulty={effectiveDifficulty}
               selectedDifficulty={settings.difficulty}
               battleElapsedMs={currentBattleSnapshot?.elapsedMs ?? 0}
@@ -1386,6 +1495,7 @@ export function GameApp() {
             {/* Middle-Left Vertical Synergy Column & Total Damage Bar */}
             <SynergyColumn
               playerFormation={campaign.playerFormation}
+              playerFaction={playerFaction}
               disabled={Boolean(boardDragState)}
               damageMeter={{
                 open: damageMeterOpen,
@@ -1400,6 +1510,7 @@ export function GameApp() {
             <section className="game-board-stage flex-1 min-h-0 w-full relative overflow-hidden pt-[72px]">
               <HexBoardCanvas
                 phase={campaign.phase}
+                playerFaction={playerFaction}
                 playerFormation={campaign.playerFormation}
                 aiFormation={campaign.aiFormation}
                 lastKnownAiFormation={campaign.lastKnownAiFormation}
@@ -1434,6 +1545,7 @@ export function GameApp() {
             {/* Centered Tarot Table Footer during Army Prep */}
             {isPlanning && (
               <TarotPrepFooter
+                playerFaction={playerFaction}
                 spaceCap={spaceCap}
                 usedSpace={usedSpace}
                 availableValor={availableValor}
@@ -1501,6 +1613,7 @@ export function GameApp() {
                 year={campaign.year}
                 playerWins={campaign.playerWins}
                 aiWins={campaign.aiWins}
+                playerFaction={playerFaction}
                 result={campaign.lastBattleResult}
                 explanation={campaign.lastExplanation}
                 gaStats={campaign.lastGaStats}
@@ -1517,6 +1630,7 @@ export function GameApp() {
 
       {/* Floating Tooltip & Toast */}
       <UnitTooltip
+        playerFaction={playerFaction}
         formation={hoverInfo?.team === 'ai'
           ? (isPlanning ? campaign.lastKnownAiFormation : campaign.aiFormation)
           : campaign.playerFormation}
@@ -1587,11 +1701,29 @@ export function GameApp() {
             open={helpOpen}
             onClose={() => setHelpOpen(false)}
             soundEnabled={settings.soundEnabled}
+            onWatchPrologue={() => setPrologueSession({ mode: 'manual' })}
             onStartTutorial={
               campaign.screen === 'GAME' && campaign.phase === 'PLAN'
                 ? () => setTutorialStep(0)
                 : undefined
             }
+          />
+        </Suspense>
+      )}
+
+      {prologueSession && (
+        <Suspense
+          fallback={
+            <div
+              className="fixed inset-0 bg-[#05070B]"
+              style={{ zIndex: 'calc(var(--z-modal) + 20)' }}
+            />
+          }
+        >
+          <ProloguePlayer
+            initialSoundEnabled={settings.soundEnabled}
+            onToggleSoundSetting={(enabled) => updateSettings({ soundEnabled: enabled })}
+            onComplete={handleCompletePrologue}
           />
         </Suspense>
       )}

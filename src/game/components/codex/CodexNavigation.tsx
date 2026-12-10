@@ -7,6 +7,7 @@ interface CodexNavigationProps {
   onSelectTab: (tab: CodexTab) => void;
   onClose: () => void;
   onReplayTutorial?: () => void;
+  onWatchPrologue?: () => void;
   backButtonRef?: React.RefObject<HTMLButtonElement | null>;
 }
 
@@ -15,6 +16,7 @@ export const CodexNavigation: React.FC<CodexNavigationProps> = ({
   onSelectTab,
   onClose,
   onReplayTutorial,
+  onWatchPrologue,
   backButtonRef,
 }) => {
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -77,6 +79,20 @@ export const CodexNavigation: React.FC<CodexNavigationProps> = ({
         </nav>
 
         <div className="codex-header-actions">
+          {onWatchPrologue && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onWatchPrologue();
+              }}
+              className="btn-secondary game-action whitespace-nowrap"
+              title="Watch Storyline Prologue"
+            >
+              <PixelUiIcon name="history" size={12} />
+              <span>Watch Prologue</span>
+            </button>
+          )}
           {onReplayTutorial && (
             <button
               type="button"

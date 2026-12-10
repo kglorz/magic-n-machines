@@ -1,4 +1,72 @@
 {
   "schemaVersion": 1,
+  "prologue": {
+    "id": "magic-and-machines-prologue",
+    "logicalWidth": 480,
+    "logicalHeight": 270,
+    "totalDurationMs": 73000,
+    "audio": {
+      "mode": "procedural-webaudio-score",
+      "folder": "assets/cinematic/prologue/audio/"
+    },
+    "scenes": [
+      {
+        "id": "scene-01-creation",
+        "folder": "assets/cinematic/prologue/scene-01-creation/",
+        "title": "The Creation",
+        "durationMs": 8000,
+        "layers": ["skyline", "flying-vehicles", "ai-lab", "ga-pso-monitors", "him-core", "researchers"]
+      },
+      {
+        "id": "scene-02-awakening",
+        "folder": "assets/cinematic/prologue/scene-02-awakening/",
+        "title": "The Awakening",
+        "durationMs": 8000,
+        "layers": ["dark-lab", "conflict-monitors", "gantry-arms", "him-chassis", "crimson-eye"]
+      },
+      {
+        "id": "scene-03-uprising",
+        "folder": "assets/cinematic/prologue/scene-03-uprising/",
+        "title": "The Uprising",
+        "durationMs": 10000,
+        "layers": ["burning-skyline", "machine-silhouettes", "smoke-plumes", "him-monolith", "acronym-monitor"]
+      },
+      {
+        "id": "scene-04-machine-rule",
+        "folder": "assets/cinematic/prologue/scene-04-machine-rule/",
+        "title": "A World in Chains",
+        "durationMs": 7000,
+        "layers": ["foundry-horizon", "conveyors", "patrols", "captives", "him-throne"]
+      },
+      {
+        "id": "scene-05-temporal-invasion",
+        "folder": "assets/cinematic/prologue/scene-05-temporal-invasion/",
+        "title": "The Temporal Invasion",
+        "durationMs": 10000,
+        "layers": ["chrono-vault", "rotating-rings", "time-portal", "desert-crash", "corrupted-dunes"]
+      },
+      {
+        "id": "scene-06-magic",
+        "folder": "assets/cinematic/prologue/scene-06-magic/",
+        "title": "The Impossible Variable",
+        "durationMs": 10000,
+        "layers": ["dusk-settlement", "human-shields", "mage-runes", "arcane-beam", "diagnostic-hud"]
+      },
+      {
+        "id": "scene-07-factions",
+        "folder": "assets/cinematic/prologue/scene-07-factions/",
+        "title": "The Five Factions",
+        "durationMs": 12000,
+        "layers": ["panel-knights", "panel-barbarians", "panel-archers", "panel-assassins", "panel-mages", "united-banner"]
+      },
+      {
+        "id": "scene-08-finale",
+        "folder": "assets/cinematic/prologue/scene-08-finale/",
+        "title": "Magic & Machines",
+        "durationMs": 8000,
+        "layers": ["divided-battlefield", "five-heroes", "him-looming-army", "title-logo-reveal"]
+      }
+    ]
+  },
   "assets": {}
 }

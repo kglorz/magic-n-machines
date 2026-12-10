@@ -738,6 +738,7 @@ export interface CampaignState {
 export interface SaveSlotSummary {
   slotId: SaveSlotId;
   machineUnlocked: boolean;
+  prologueWatched?: boolean;
   highestEpochCleared: number;
   lastPlayedFaction: PlayerFaction | null;
   lastPlayedAt: number | null;

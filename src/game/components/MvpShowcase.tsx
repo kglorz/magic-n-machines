@@ -1,11 +1,14 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { assetManager, gameAssetAdapter } from '../../shared/assets';
 import { getSpriteSuiteUnitDef } from '../../engine/hexArenaBoard';
+import { resolveTeamAssetFaction, resolveTeamClassSide } from '../engine/factions';
 import type { MvpAward } from '../engine/mvp';
+import type { PlayerFaction } from '../engine/types';
 import { TierRankIcon } from './ApprovedAssetIcons';
 
 interface MvpShowcaseProps {
   mvp: MvpAward;
+  playerFaction?: PlayerFaction;
   compact?: boolean;
 }
 
@@ -75,7 +78,10 @@ const PIXEL_MOTES = [
   { left: '82%', bottom: '46%', size: 2, delay: '0.9s', duration: '2.5s' },
 ] as const;
 
-export const MvpShowcase: React.FC<MvpShowcaseProps> = ({ mvp, compact = false }) => {
+export const MvpShowcase: React.FC<MvpShowcaseProps> = ({ mvp, playerFaction = 'magic', compact = false }) => {
+  const mvpSide = resolveTeamClassSide(mvp.team, playerFaction);
+  const mvpAssetFaction = resolveTeamAssetFaction(mvp.team, playerFaction);
+  const isHumanity = mvpAssetFaction === 'humanity';
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const headingSlotRef = useRef<HTMLDivElement | null>(null);
   const fullHeadingMeasureRef = useRef<HTMLSpanElement | null>(null);
@@ -113,11 +119,11 @@ export const MvpShowcase: React.FC<MvpShowcaseProps> = ({ mvp, compact = false }
   useEffect(() => assetManager.subscribe(() => setAssetRev((v) => v + 1)), []);
 
   useEffect(() => {
-    const victoryAsset = assetManager.resolveUnitSprite(mvp.team, mvp.classId, 'victory');
-    const idleAsset = assetManager.resolveUnitSprite(mvp.team, mvp.classId, 'idle');
+    const victoryAsset = assetManager.resolveUnitSprite(mvpAssetFaction, mvp.classId, 'victory');
+    const idleAsset = assetManager.resolveUnitSprite(mvpAssetFaction, mvp.classId, 'idle');
     if (victoryAsset) void assetManager.loadImage(victoryAsset);
     if (idleAsset) void assetManager.loadImage(idleAsset);
-  }, [mvp.team, mvp.classId, assetRev]);
+  }, [mvpAssetFaction, mvp.classId, assetRev]);
 
   useLayoutEffect(() => {
     const slot = headingSlotRef.current;
@@ -161,9 +167,9 @@ export const MvpShowcase: React.FC<MvpShowcaseProps> = ({ mvp, compact = false }
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const resolvedVictory = assetManager.resolveUnitSprite(mvp.team, mvp.classId, 'victory');
+    const resolvedVictory = assetManager.resolveUnitSprite(mvpAssetFaction, mvp.classId, 'victory');
     const animToPlay = resolvedVictory && !resolvedVictory.usedFallback ? 'victory' : 'idle';
-    const spec = gameAssetAdapter.getUnitAnimationSpec(mvp.team, mvp.classId, animToPlay);
+    const spec = gameAssetAdapter.getUnitAnimationSpec(mvpAssetFaction, mvp.classId, animToPlay);
     const frameCount = Math.max(1, spec.frameCount || 8);
     const fps = Math.max(1, spec.fps || 8);
     const frameDurationMs = 1000 / fps;
@@ -179,7 +185,7 @@ export const MvpShowcase: React.FC<MvpShowcaseProps> = ({ mvp, compact = false }
       ctx.imageSmoothingEnabled = false;
 
       const slice = gameAssetAdapter.resolveAndGetUnitFrameSync(
-        mvp.team,
+        mvpAssetFaction,
         mvp.classId,
         animToPlay,
         (3 * Math.PI) / 4, // Facing SE cleanly toward viewer
@@ -212,7 +218,7 @@ export const MvpShowcase: React.FC<MvpShowcaseProps> = ({ mvp, compact = false }
         return;
       }
 
-      const fallbackDef = getSpriteSuiteUnitDef(mvp.team, mvp.classId);
+      const fallbackDef = getSpriteSuiteUnitDef(mvpAssetFaction, mvp.classId);
       if (fallbackDef) {
         const sprite = fallbackDef.drawFn('SE', animToPlay, frameIndex);
         const targetExtent = Math.min(canvas.width, canvas.height) * 0.95;
@@ -251,9 +257,8 @@ export const MvpShowcase: React.FC<MvpShowcaseProps> = ({ mvp, compact = false }
       disposed = true;
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [mvp.team, mvp.classId, mvp.unitId, assetRev]);
+  }, [mvpAssetFaction, mvp.classId, mvp.unitId, assetRev]);
 
-  const isHumanity = mvp.team === 'player';
   const stageSize = compact ? 84 : 132;
   const weightEntries = useMemo(
     () => [
@@ -318,7 +323,7 @@ export const MvpShowcase: React.FC<MvpShowcaseProps> = ({ mvp, compact = false }
           ref={popoverRef}
           role="dialog"
           aria-label="MVP Scoring Explanation"
-          data-team={mvp.team}
+          data-team={mvpSide}
           className="mvp-info-popover p-2.5 text-sm leading-snug max-h-[calc(100%-3rem)] overflow-y-auto"
         >
           {/* Tier 1: Total MVP Points Hero Readout */}
@@ -420,10 +425,10 @@ export const MvpShowcase: React.FC<MvpShowcaseProps> = ({ mvp, compact = false }
       {/* Spotlight + Particles + Sprite + Pedestal Stage (no rectangular box) */}
       <div
         className="mvp-pedestal-stage flex-1 min-h-[140px] flex flex-col items-center justify-center py-2 px-2 relative overflow-visible"
-        data-team={mvp.team}
+        data-team={mvpSide}
       >
-        <div className="mvp-spotlight" data-team={mvp.team} aria-hidden="true" />
-        <div className="mvp-particle-layer" data-team={mvp.team} aria-hidden="true">
+        <div className="mvp-spotlight" data-team={mvpSide} aria-hidden="true" />
+        <div className="mvp-particle-layer" data-team={mvpSide} aria-hidden="true">
           {PIXEL_MOTES.map((mote, idx) => (
             <span
               key={idx}
@@ -457,7 +462,7 @@ export const MvpShowcase: React.FC<MvpShowcaseProps> = ({ mvp, compact = false }
           />
         </div>
         <div className="mt-[-16px] z-0 max-w-full">
-          <PixelPedestal team={mvp.team} />
+          <PixelPedestal team={mvpSide} />
         </div>
       </div>
 

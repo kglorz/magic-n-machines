@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { assetManager, gameAssetAdapter, type PortraitVariant } from '../../shared/assets';
-import { CLASS_DEFS } from '../engine/classes';
-import type { Team, UnitClassId } from '../engine/types';
+import { resolveTeamAssetFaction, resolveTeamClassSide, getClassNameForSide } from '../engine/factions';
+import type { PlayerFaction, Team, UnitClassId } from '../engine/types';
 import { UnitShapeIcon } from './UnitShapeIcon';
 import { drawPrepPortrait } from './prepPortraits';
 
 interface UnitPortraitProps {
   classId: UnitClassId;
   team?: Team;
+  playerFaction?: PlayerFaction;
   tier?: 1 | 2 | 3;
   variant?: PortraitVariant;
   size?: number;
@@ -19,6 +20,7 @@ interface UnitPortraitProps {
 export const UnitPortrait: React.FC<UnitPortraitProps> = ({
   classId,
   team = 'player',
+  playerFaction = 'magic',
   tier = 1,
   variant = 'bust',
   size = 32,
@@ -37,7 +39,9 @@ export const UnitPortrait: React.FC<UnitPortraitProps> = ({
     return unsub;
   }, []);
 
-  const resolved = gameAssetAdapter.getUnitPortraitAsset(team, classId, variant);
+  const assetFaction = resolveTeamAssetFaction(team, playerFaction);
+  const classSide = resolveTeamClassSide(team, playerFaction);
+  const resolved = gameAssetAdapter.getUnitPortraitAsset(assetFaction, classId, variant);
   useEffect(() => {
     setImgFailed(false);
     if (resolved) {
@@ -47,8 +51,7 @@ export const UnitPortrait: React.FC<UnitPortraitProps> = ({
     }
   }, [resolved?.url, resolved?.id, rev]);
 
-  const def = CLASS_DEFS[classId];
-  const label = alt ?? (team === 'player' ? def.playerName : def.aiName);
+  const label = alt ?? getClassNameForSide(classId, team, playerFaction);
 
   if (resolved?.url && !imgFailed) {
     return (
@@ -73,7 +76,7 @@ export const UnitPortrait: React.FC<UnitPortraitProps> = ({
   return (
     <PrepPortraitFallback
       classId={classId}
-      team={team}
+      team={classSide}
       tier={tier}
       size={size}
       colorBlindMode={colorBlindMode}

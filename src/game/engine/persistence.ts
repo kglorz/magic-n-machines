@@ -119,6 +119,7 @@ export function createEmptySaveSlot(slotId: SaveSlotId): SaveSlotSummary {
   return {
     slotId,
     machineUnlocked: false,
+    prologueWatched: false,
     highestEpochCleared: 0,
     lastPlayedFaction: null,
     lastPlayedAt: null,
@@ -388,6 +389,7 @@ export function loadSaveSlots(): Record<SaveSlotId, SaveSlotSummary> {
           getCampaignClearedEpoch(stampedMachine)
         );
         const machineUnlocked = Boolean(entry.machineUnlocked) || highestEpochCleared >= MACHINE_UNLOCK_REQUIRED_EPOCH;
+        const prologueWatched = Boolean(entry.prologueWatched || stampedMagic);
         const lastPlayedFaction: PlayerFaction | null =
           entry.lastPlayedFaction === 'machine' && stampedMachine
             ? 'machine'
@@ -401,6 +403,7 @@ export function loadSaveSlots(): Record<SaveSlotId, SaveSlotSummary> {
         slots[slotId] = {
           slotId,
           machineUnlocked,
+          prologueWatched,
           highestEpochCleared,
           lastPlayedFaction,
           lastPlayedAt: typeof entry.lastPlayedAt === 'number' ? entry.lastPlayedAt : null,
@@ -420,6 +423,7 @@ export function loadSaveSlots(): Record<SaveSlotId, SaveSlotSummary> {
       slots[1] = {
         slotId: 1,
         machineUnlocked: highestEpochCleared >= MACHINE_UNLOCK_REQUIRED_EPOCH,
+        prologueWatched: faction === 'magic',
         highestEpochCleared,
         lastPlayedFaction: faction,
         lastPlayedAt: Date.now(),
@@ -431,6 +435,19 @@ export function loadSaveSlots(): Record<SaveSlotId, SaveSlotSummary> {
   } catch {
     return createEmptySaveSlotMap();
   }
+  return slots;
+}
+
+export function markSlotPrologueWatched(
+  slotId: SaveSlotId
+): Record<SaveSlotId, SaveSlotSummary> {
+  const slots = loadSaveSlots();
+  const prev = slots[slotId] ?? createEmptySaveSlot(slotId);
+  slots[slotId] = {
+    ...prev,
+    prologueWatched: true,
+  };
+  writeSaveSlotsMap(slots);
   return slots;
 }
 
@@ -456,6 +473,7 @@ export function saveCampaignToSlot(
   slots[slotId] = {
     slotId,
     machineUnlocked: prev.machineUnlocked || highestEpochCleared >= MACHINE_UNLOCK_REQUIRED_EPOCH,
+    prologueWatched: Boolean(prev.prologueWatched || nextMagic),
     highestEpochCleared,
     lastPlayedFaction: faction,
     lastPlayedAt: Date.now(),

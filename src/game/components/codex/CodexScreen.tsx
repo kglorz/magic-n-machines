@@ -18,6 +18,7 @@ export interface CodexScreenProps {
   onClose: () => void;
   soundEnabled?: boolean;
   onStartTutorial?: () => void;
+  onWatchPrologue?: () => void;
   initialTab?: CodexTab;
 }
 
@@ -26,6 +27,7 @@ export const CodexScreen: React.FC<CodexScreenProps> = ({
   onClose,
   soundEnabled = true,
   onStartTutorial,
+  onWatchPrologue,
   initialTab = 'units',
 }) => {
   const [activeTab, setActiveTab] = useState<CodexTab>(initialTab);
@@ -74,7 +76,7 @@ export const CodexScreen: React.FC<CodexScreenProps> = ({
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (document.querySelector('[data-codex-submodal="true"]')) return;
+        if (document.querySelector('[data-codex-submodal="true"], .prologue-overlay')) return;
         e.preventDefault();
         e.stopPropagation();
         onClose();
@@ -139,6 +141,7 @@ export const CodexScreen: React.FC<CodexScreenProps> = ({
         onSelectTab={setActiveTab}
         onClose={onClose}
         onReplayTutorial={onStartTutorial}
+        onWatchPrologue={onWatchPrologue}
         backButtonRef={backButtonRef}
       />
 
@@ -192,6 +195,7 @@ export const CodexScreen: React.FC<CodexScreenProps> = ({
             selectedRegionId={selectedRegionId}
             onSelectRegion={setSelectedRegionId}
             onNavigate={handleNavigate}
+            onWatchPrologue={onWatchPrologue}
           />
         )}
       </main>

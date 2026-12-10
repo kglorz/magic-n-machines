@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { canAdvanceEpoch } from '../campaign/progression';
 import { getChronicleYears, getEpochChampion, getEpochDistinction, getEpochTransmission, getEpochWinner } from '../engine/epochChronicle';
+import { getFactionBannerLabel, getFactionForceLabel, resolveTeamAssetFaction } from '../engine/factions';
 import { axialToOffset, BATTLEFIELD_CONFIG } from '../engine/hex';
 import { formatSec, formatWholeNumber, getUnitDisplayName, getUnitTierLabel } from '../engine/telemetry';
-import type { CampaignState, PlacedUnit, Team, YearLog } from '../engine/types';
+import type { CampaignState, PlacedUnit, PlayerFaction, Team, YearLog } from '../engine/types';
 import { FactionEmblemIcon, SplitLogoIcon } from './ApprovedAssetIcons';
 import { canReplayBattle } from './battlePlayback';
-import { CAMPAIGN_FACTIONS as FACTIONS, CampaignDialog, CampaignOutcomeBanner, CampaignTransmission } from './CampaignSummary';
+import { CampaignDialog, CampaignOutcomeBanner, CampaignTransmission } from './CampaignSummary';
 import { PixelUiIcon } from './PixelUiIcons';
 import { UnitPortrait } from './UnitPortrait';
 
@@ -26,8 +27,9 @@ const YEARS = [1, 2, 3, 4, 5];
 const formatYear = (year: number) => String(year).padStart(2, '0');
 const formatPercent = (value: number) => Number.isFinite(value) ? `${Math.round(value * 100)}%` : '—';
 
-function YearTrack({ years, selectedYear, onSelect }: {
+function YearTrack({ years, playerFaction, selectedYear, onSelect }: {
   years: readonly YearLog[];
+  playerFaction: PlayerFaction;
   selectedYear: number | undefined;
   onSelect: (year: number) => void;
 }) {
@@ -35,7 +37,7 @@ function YearTrack({ years, selectedYear, onSelect }: {
     <div className="epoch-chronicle-track" role="group" aria-label="Battle years">
       {YEARS.map((year) => {
         const log = years.find((entry) => entry.year === year);
-        const faction = log ? FACTIONS[log.winner] : undefined;
+        const winnerAsset = log ? resolveTeamAssetFaction(log.winner, log.playerFaction ?? playerFaction) : undefined;
         return (
           <button
             key={year}
@@ -43,14 +45,14 @@ function YearTrack({ years, selectedYear, onSelect }: {
             disabled={!log}
             aria-pressed={year === selectedYear}
             onClick={() => onSelect(year)}
-            className={`epoch-chronicle-year is-${faction?.emblem ?? 'unplayed'}`}
+            className={`epoch-chronicle-year is-${winnerAsset ?? 'unplayed'}`}
           >
             <span className="epoch-chronicle-year-emblem" aria-hidden="true">
-              {faction ? <FactionEmblemIcon faction={faction.emblem} size={24} /> : <span />}
+              {winnerAsset ? <FactionEmblemIcon faction={winnerAsset} size={24} /> : <span />}
             </span>
             <span>
               <span className="epoch-chronicle-year-number">Year {formatYear(year)}</span>
-              <span className="epoch-chronicle-year-status">{faction?.name ?? 'Unplayed'}</span>
+              <span className="epoch-chronicle-year-status">{winnerAsset ? getFactionBannerLabel(winnerAsset) : 'Unplayed'}</span>
             </span>
           </button>
         );
@@ -59,24 +61,26 @@ function YearTrack({ years, selectedYear, onSelect }: {
   );
 }
 
-function FormationRecord({ team, formation, survivors, remainingHp, colorBlindMode }: {
+function FormationRecord({ team, playerFaction, formation, survivors, remainingHp, colorBlindMode }: {
   team: Team;
+  playerFaction: PlayerFaction;
   formation: readonly PlacedUnit[];
   survivors: number;
   remainingHp: number;
   colorBlindMode: boolean;
 }) {
-  const faction = FACTIONS[team];
+  const teamAsset = resolveTeamAssetFaction(team, playerFaction);
+  const bannerLabel = getFactionBannerLabel(teamAsset);
   return (
-    <section className={`epoch-chronicle-formation is-${faction.emblem}`}>
-      <h3><FactionEmblemIcon faction={faction.emblem} size={25} /> {faction.name}</h3>
-      <ul className="epoch-chronicle-lineup" aria-label={`${faction.name} deployment`}>
+    <section className={`epoch-chronicle-formation is-${teamAsset}`}>
+      <h3><FactionEmblemIcon faction={teamAsset} size={25} /> {bannerLabel}</h3>
+      <ul className="epoch-chronicle-lineup" aria-label={`${bannerLabel} deployment`}>
         {formation.map((unit) => {
           const { col, row } = axialToOffset(unit.q, unit.r);
           return (
             <li key={unit.id}>
-              <UnitPortrait classId={unit.classId} tier={unit.tier} team={team} variant="icon" size={27} colorBlindMode={colorBlindMode} alt="" />
-              <span>{getUnitDisplayName(team, unit.classId)} <small>{getUnitTierLabel(team, unit.tier)}</small></span>
+              <UnitPortrait classId={unit.classId} tier={unit.tier} team={team} playerFaction={playerFaction} variant="icon" size={27} colorBlindMode={colorBlindMode} alt="" />
+              <span>{getUnitDisplayName(team, unit.classId, playerFaction)} <small>{getUnitTierLabel(team, unit.tier, playerFaction)}</small></span>
               <small className="epoch-chronicle-position">Row {row + 1} · Col {col + 1}</small>
             </li>
           );
@@ -91,23 +95,25 @@ function FormationRecord({ team, formation, survivors, remainingHp, colorBlindMo
   );
 }
 
-function BattleReview({ log, onReplay, colorBlindMode }: {
+function BattleReview({ log, playerFaction, onReplay, colorBlindMode }: {
   log: YearLog;
+  playerFaction: PlayerFaction;
   onReplay: (log: YearLog) => void;
   colorBlindMode: boolean;
 }) {
-  const faction = FACTIONS[log.winner];
+  const effectiveFaction = log.playerFaction ?? playerFaction;
+  const winnerAsset = resolveTeamAssetFaction(log.winner, effectiveFaction);
   const replayable = canReplayBattle(log) && log.formationBattlefieldVersion === BATTLEFIELD_CONFIG.version;
   const archive = log.originalDeployment;
   return (
     <>
       <div className="epoch-chronicle-review-heading">
-        <h3 className={`is-${faction.emblem}`}>Year {formatYear(log.year)} · {faction.name} victory</h3>
+        <h3 className={`is-${winnerAsset}`}>Year {formatYear(log.year)} · {getFactionBannerLabel(winnerAsset)} victory</h3>
         <p>{formatSec(log.durationMs)}{log.year === 5 && ' · Overclock'}{log.chronicle?.enteredSuddenDeath && ' · Sudden Death'}</p>
       </div>
       <div className="epoch-chronicle-formations">
-        <FormationRecord team="player" formation={archive?.playerFormation ?? log.playerFormation} survivors={log.playerSurvivors} remainingHp={log.playerRemainingHpPct} colorBlindMode={colorBlindMode} />
-        <FormationRecord team="ai" formation={archive?.aiFormation ?? log.aiFormation} survivors={log.aiSurvivors} remainingHp={log.aiRemainingHpPct} colorBlindMode={colorBlindMode} />
+        <FormationRecord team="player" playerFaction={effectiveFaction} formation={archive?.playerFormation ?? log.playerFormation} survivors={log.playerSurvivors} remainingHp={log.playerRemainingHpPct} colorBlindMode={colorBlindMode} />
+        <FormationRecord team="ai" playerFaction={effectiveFaction} formation={archive?.aiFormation ?? log.aiFormation} survivors={log.aiSurvivors} remainingHp={log.aiRemainingHpPct} colorBlindMode={colorBlindMode} />
       </div>
       <div className="epoch-chronicle-review-action">
         {replayable ? (
@@ -120,11 +126,14 @@ function BattleReview({ log, onReplay, colorBlindMode }: {
   );
 }
 
-function EpochStatistics({ campaign, years }: {
+function EpochStatistics({ campaign, playerFaction, years }: {
   campaign: CampaignState;
+  playerFaction: PlayerFaction;
   years: readonly YearLog[];
 }) {
   const { playerWins, aiWins, trainingHistory, lastGaStats, lastPsoStats, lastExplanation } = campaign;
+  const leftAsset = resolveTeamAssetFaction('player', playerFaction);
+  const rightAsset = resolveTeamAssetFaction('ai', playerFaction);
   const hasYears = years.length > 0;
   const hasDamage = hasYears && years.every((log) => log.unitDamage);
   const allDamage = hasDamage ? years.flatMap((log) => log.unitDamage ?? []) : [];
@@ -135,7 +144,7 @@ function EpochStatistics({ campaign, years }: {
   return (
     <>
       <table className="epoch-chronicle-stats">
-        <thead><tr><th scope="col">Battle record</th><th scope="col" className="is-humanity">Heroes</th><th scope="col" className="is-machines">Machines</th></tr></thead>
+        <thead><tr><th scope="col">Battle record</th><th scope="col" className={`is-${leftAsset}`}>{getFactionBannerLabel(leftAsset)}</th><th scope="col" className={`is-${rightAsset}`}>{getFactionBannerLabel(rightAsset)}</th></tr></thead>
         <tbody>
           <tr><th scope="row">Victories</th><td>{playerWins}</td><td>{aiWins}</td></tr>
           {hasYears && <tr><th scope="row">Total survivors</th><td>{years.reduce((sum, log) => sum + log.playerSurvivors, 0)}</td><td>{years.reduce((sum, log) => sum + log.aiSurvivors, 0)}</td></tr>}
@@ -153,7 +162,7 @@ function EpochStatistics({ campaign, years }: {
           <div><dt>Previously saved battles</dt><dd>{trainingHistory.length}</dd></div>
           <div><dt>Battles added when you advance</dt><dd>{years.length}</dd></div>
           {lastGaStats && <div><dt>Final Year formation candidates</dt><dd>{formatWholeNumber(lastGaStats.candidateCount)}</dd></div>}
-          {lastPsoStats && <div><dt>Final Year Machine tuning</dt><dd>{lastPsoStats.aiCampaignValidated ? 'Campaign update validated' : 'Existing campaign weights kept'}</dd></div>}
+          {lastPsoStats && <div><dt>Final Year {getFactionForceLabel(rightAsset)} tuning</dt><dd>{lastPsoStats.aiCampaignValidated ? 'Campaign update validated' : 'Existing campaign weights kept'}</dd></div>}
         </dl>
         {lastExplanation?.gaInsights?.summary && <p>{lastExplanation.gaInsights.summary}</p>}
         {lastExplanation?.psoInsights?.summary && <p>{lastExplanation.psoInsights.summary}</p>}
@@ -164,6 +173,7 @@ function EpochStatistics({ campaign, years }: {
 
 export function EpochSummaryScreen({ campaign, colorBlindMode, reveal, initialYear, onHome, onReplayYearLog, onCommitAndAdvance, onRetryEpoch }: EpochSummaryScreenProps) {
   const { epoch, playerWins, aiWins, currentEpochLogs, lastBattleResult, lastExplanation, narrativeHistory } = campaign;
+  const playerFaction: PlayerFaction = campaign.playerFaction ?? 'magic';
   const years = useMemo(() => getChronicleYears(currentEpochLogs, lastBattleResult), [currentEpochLogs, lastBattleResult]);
   const closingYear = years.at(-1);
   const [selectedYear, setSelectedYear] = useState(initialYear ?? closingYear?.year);
@@ -171,14 +181,14 @@ export function EpochSummaryScreen({ campaign, colorBlindMode, reveal, initialYe
   const selected = years.find((log) => log.year === selectedYear) ?? closingYear;
   const winner = getEpochWinner(playerWins, aiWins);
   const advanceUnlocked = canAdvanceEpoch(campaign);
-  const faction = winner ? FACTIONS[winner] : undefined;
+  const winnerAsset = winner ? resolveTeamAssetFaction(winner, playerFaction) : undefined;
   const distinction = getEpochDistinction(years, winner);
   const champion = getEpochChampion(years, winner);
   const transmission = getEpochTransmission(closingYear, lastExplanation, narrativeHistory, winner);
   const survivors = selected && selected.playerSurvivors + selected.aiSurvivors;
 
   return (
-    <div className={`epoch-chronicle campaign-summary is-${faction?.emblem ?? 'neutral'}${reveal ? ' reveal-chronicle' : ''}`}>
+    <div className={`epoch-chronicle campaign-summary is-${winnerAsset ?? 'neutral'}${reveal ? ' reveal-chronicle' : ''}`}>
       <header className="epoch-chronicle-topbar">
         <div className="epoch-chronicle-topbar-inner">
           <div><SplitLogoIcon variant="icon_32" size={25} /> <span>Epoch Chronicle</span></div>
@@ -190,9 +200,20 @@ export function EpochSummaryScreen({ campaign, colorBlindMode, reveal, initialYe
       <main className="epoch-chronicle-main">
         <CampaignOutcomeBanner
           winner={winner}
+          playerFaction={playerFaction}
           identity={`Epoch ${formatYear(epoch)}`}
-          title={winner === 'player' ? 'Humanity Triumphs' : winner === 'ai' ? 'Machines Ascendant' : 'Epoch Recorded'}
-          detail={winner === 'player' ? 'Humanity claims the Ashen Clearing.' : winner === 'ai' ? 'H.I.M.’s forces hold the Ashen Clearing.' : 'Battle records from the Ashen Clearing.'}
+          title={winnerAsset === 'humanity' ? 'Humanity Triumphs' : winnerAsset === 'machines' ? 'Machines Ascendant' : 'Epoch Recorded'}
+          detail={
+            winnerAsset === 'humanity'
+              ? playerFaction === 'machine'
+                ? 'Humanity’s forces hold the Ashen Clearing.'
+                : 'Humanity claims the Ashen Clearing.'
+              : winnerAsset === 'machines'
+                ? playerFaction === 'machine'
+                  ? 'Machines claim the Ashen Clearing.'
+                  : 'H.I.M.’s forces hold the Ashen Clearing.'
+                : 'Battle records from the Ashen Clearing.'
+          }
           playerWins={playerWins}
           aiWins={aiWins}
           scoreLabel="Final score"
@@ -200,7 +221,7 @@ export function EpochSummaryScreen({ campaign, colorBlindMode, reveal, initialYe
 
         <section className="epoch-chronicle-chronology" aria-labelledby="epoch-chronicle-years">
           <h2 id="epoch-chronicle-years">Year Chronology</h2>
-          <YearTrack years={years} selectedYear={selected?.year} onSelect={setSelectedYear} />
+          <YearTrack years={years} playerFaction={playerFaction} selectedYear={selected?.year} onSelect={setSelectedYear} />
           {selected && (
             <div className="epoch-chronicle-selection">
               <p aria-live="polite">
@@ -232,9 +253,9 @@ export function EpochSummaryScreen({ campaign, colorBlindMode, reveal, initialYe
                 <h2 id="epoch-chronicle-champion">Epoch Champion</h2>
               </div>
               <div className="epoch-chronicle-champion-unit">
-                <UnitPortrait classId={champion.unit.classId} team={champion.team} tier={champion.unit.tier} variant="icon" size={39} colorBlindMode={colorBlindMode} alt="" />
+                <UnitPortrait classId={champion.unit.classId} team={champion.team} playerFaction={playerFaction} tier={champion.unit.tier} variant="icon" size={39} colorBlindMode={colorBlindMode} alt="" />
                 <div>
-                  <strong>{getUnitDisplayName(champion.team, champion.unit.classId)}</strong>
+                  <strong>{getUnitDisplayName(champion.team, champion.unit.classId, playerFaction)}</strong>
                   <p>{champion.award.title} · Year {formatYear(champion.year)}</p>
                 </div>
               </div>
@@ -272,13 +293,13 @@ export function EpochSummaryScreen({ campaign, colorBlindMode, reveal, initialYe
       </main>
       {dialog === 'battles' && (
         <CampaignDialog title="Battle Review" onClose={() => setDialog(null)}>
-          <YearTrack years={years} selectedYear={selected?.year} onSelect={setSelectedYear} />
-          {selected ? <BattleReview log={selected} onReplay={onReplayYearLog} colorBlindMode={colorBlindMode} /> : <p>No battles were recorded for this Epoch.</p>}
+          <YearTrack years={years} playerFaction={playerFaction} selectedYear={selected?.year} onSelect={setSelectedYear} />
+          {selected ? <BattleReview log={selected} playerFaction={playerFaction} onReplay={onReplayYearLog} colorBlindMode={colorBlindMode} /> : <p>No battles were recorded for this Epoch.</p>}
         </CampaignDialog>
       )}
       {dialog === 'statistics' && (
         <CampaignDialog title="Epoch Statistics" onClose={() => setDialog(null)}>
-          <EpochStatistics campaign={campaign} years={years} />
+          <EpochStatistics campaign={campaign} playerFaction={playerFaction} years={years} />
         </CampaignDialog>
       )}
     </div>

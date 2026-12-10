@@ -21,9 +21,17 @@ import {
   getTierDisplayName,
   getUnitStatsForTier,
 } from '../engine/classes';
+import {
+  getArenaLayoutForFaction,
+  getClassNameForSide,
+  getFactionResourceLabel,
+  getTierNameForSide,
+  resolveTeamAssetFaction,
+  resolveTeamClassSide,
+} from '../engine/factions';
 import { getUnitLiveSkillStatus } from '../engine/skillIndicators';
 import { getEffectiveAttackSpeedForUnit, getEffectiveCritChanceForUnit } from '../engine/simulator';
-import type { PlacedUnit, Team, UnitClassId } from '../engine/types';
+import type { AssetFaction, PlacedUnit, PlayerFaction, UnitClassId } from '../engine/types';
 import {
   ApprovedStatusIcon,
   ApprovedSynergyIcon,
@@ -37,12 +45,13 @@ import { useUniformTextFit, type UniformTextFitGroup } from './useUniformTextFit
 interface UnitTooltipProps {
   info: HoverUnitInfo | null;
   formation: readonly PlacedUnit[];
+  playerFaction?: PlayerFaction;
 }
 
 const SE_ANGLE_RAD = Math.PI / 4;
 
 interface UnitHoverSpriteProps {
-  team: Team;
+  team: AssetFaction;
   classId: UnitClassId;
   hoverKey: string;
   size?: number;
@@ -262,21 +271,27 @@ const UNIT_TOOLTIP_FIT_GROUPS: readonly UniformTextFitGroup[] = [
   { selector: '.unit-tooltip-ability-name', maxPx: 10, minPx: 6.5 },
 ];
 
-export const UnitTooltip: React.FC<UnitTooltipProps> = ({ info, formation }) => {
+export const UnitTooltip: React.FC<UnitTooltipProps> = ({
+  info,
+  formation,
+  playerFaction = 'magic',
+}) => {
   const cardRef = useRef<HTMLDivElement>(null);
   const [coords, setCoords] = useState<{ left: number; top: number }>({ left: 16, top: 16 });
   const { classId, team, tier, source } = info ?? {};
+  const classSide = team ? resolveTeamClassSide(team, playerFaction) : undefined;
+  const arenaLayout = getArenaLayoutForFaction(playerFaction);
   const abilities = useMemo(() => {
-    if (!classId || !team || !tier) return null;
-    const current = getUnitAbilitiesStructured(classId, team, tier);
-    const recruit = tier >= 2 ? getUnitAbilitiesStructured(classId, team, 1) : current;
-    const tier2Abilities = tier === 3 ? getUnitAbilitiesStructured(classId, team, 2) : current;
+    if (!classId || !classSide || !tier) return null;
+    const current = getUnitAbilitiesStructured(classId, classSide, tier);
+    const recruit = tier >= 2 ? getUnitAbilitiesStructured(classId, classSide, 1) : current;
+    const tier2Abilities = tier === 3 ? getUnitAbilitiesStructured(classId, classSide, 2) : current;
     return {
       ...current,
       passiveStats: changedAbilityStats(current.passive, recruit.passive),
       superStats: changedAbilityStats(current.super, tier2Abilities.super),
     };
-  }, [classId, team, tier]);
+  }, [classId, classSide, tier]);
   const synergyRanks = useMemo(() => computeTeamSynergyRanks(
     source === 'bench' && classId ? [...formation, { classId }] : formation
   ), [source, classId, formation]);
@@ -310,7 +325,7 @@ export const UnitTooltip: React.FC<UnitTooltipProps> = ({ info, formation }) => 
         );
         if (boardCanvas && boardCanvas.width > 0 && boardCanvas.height > 0) {
           const rect = boardCanvas.getBoundingClientRect();
-          const px = gameAxialToArenaPixel(info.liveUnit.q, info.liveUnit.r, 'castle_west');
+          const px = gameAxialToArenaPixel(info.liveUnit.q, info.liveUnit.r, arenaLayout);
           const scaleX = rect.width / ARENA_CANVAS_W;
           const scaleY = rect.height / boardCanvas.height;
           const cx = rect.left + px.x * scaleX;
@@ -456,17 +471,17 @@ export const UnitTooltip: React.FC<UnitTooltipProps> = ({ info, formation }) => 
     updatePosition();
     window.addEventListener('resize', updatePosition);
     return () => window.removeEventListener('resize', updatePosition);
-  }, [info, synergyRanks]);
+  }, [info, synergyRanks, arenaLayout]);
 
-  if (!info || !abilities) return null;
+  if (!info || !abilities || !classSide) return null;
 
   const def = CLASS_DEFS[info.classId];
   const stats = getUnitStatsForTier(info.classId, info.tier);
-  const name = info.team === 'player' ? def.playerName : def.aiName;
-  const faction = info.team === 'player' ? 'humanity' : 'machines';
-  const tierName = getTierDisplayName(info.tier, info.team);
+  const name = getClassNameForSide(info.classId, info.team, playerFaction);
+  const faction = resolveTeamAssetFaction(info.team, playerFaction);
+  const tierName = getTierNameForSide(info.tier, info.team, playerFaction);
   const live = info.liveUnit;
-  const liveStatus = live ? getUnitLiveSkillStatus(live, info.allLiveUnits) : null;
+  const liveStatus = live ? getUnitLiveSkillStatus(live, info.allLiveUnits, playerFaction) : null;
   const movement = {
     classId: info.classId,
     tier: info.tier,
@@ -488,13 +503,13 @@ export const UnitTooltip: React.FC<UnitTooltipProps> = ({ info, formation }) => 
   const crit = Math.round(critRate * 100);
   const critBonus = Math.round(getEffectiveCritChanceForUnit({ classId: info.classId, critRate }, synergyRanks) * 100) - crit;
   const vanguardThreshold = getEligibleVanguardHpThreshold(info.classId, synergyRanks);
-  const resource = info.team === 'player' ? 'Mana' : 'Energy';
+  const resource = getFactionResourceLabel(classSide === 'ai' ? 'machine' : 'magic');
   const hasActiveSynergy = def.tags.some((tag) => getEligibleSynergyRank(info.classId, tag, synergyRanks) > 0);
 
   const controlStat = info.classId === 'knight'
     ? { label: 'Taunt duration', seconds: info.tier >= 2 ? CLASS_BALANCE.knightProvocationDurationT2Sec : CLASS_BALANCE.knightProvocationDurationT1Sec }
     : info.classId === 'mage'
-      ? { label: info.team === 'player' ? 'Freeze' : 'Paralysis', seconds: info.tier === 3 ? CLASS_BALANCE.mageSuperFreezeSecT3 : CLASS_BALANCE.mageSuperFreezeSecT1 }
+      ? { label: classSide === 'player' ? 'Freeze' : 'Paralysis', seconds: info.tier === 3 ? CLASS_BALANCE.mageSuperFreezeSecT3 : CLASS_BALANCE.mageSuperFreezeSecT1 }
       : null;
   const roundControlDuration = (sec: number) => Math.round(sec * 1000 / CLASS_BALANCE.tickMs) * CLASS_BALANCE.tickMs / 1000;
   const baseControlDuration = controlStat ? roundControlDuration(controlStat.seconds) : 0;
@@ -562,7 +577,7 @@ export const UnitTooltip: React.FC<UnitTooltipProps> = ({ info, formation }) => 
   ];
 
   const resourceIconId: TooltipStatIconId =
-    info.team === 'player' ? 'stat_mana' : 'stat_energy';
+    classSide === 'player' ? 'stat_mana' : 'stat_energy';
   const resourceText =
     info.energy !== undefined && info.maxEnergy !== undefined
       ? `${info.energy}/${info.maxEnergy}`
@@ -579,7 +594,7 @@ export const UnitTooltip: React.FC<UnitTooltipProps> = ({ info, formation }) => 
     >
       {/* Header: Animated Sprite + Name + Two Smaller Tags + Tier Name on Right */}
       <div className="unit-tooltip-header">
-        <UnitHoverSprite team={info.team} classId={info.classId} hoverKey={hoverKey} size={52} />
+        <UnitHoverSprite team={faction} classId={info.classId} hoverKey={hoverKey} size={52} />
 
         <div className="min-w-0 flex-1 flex flex-col justify-center gap-1">
           <div className="flex items-center justify-between gap-2">
@@ -587,7 +602,7 @@ export const UnitTooltip: React.FC<UnitTooltipProps> = ({ info, formation }) => 
               className="unit-tooltip-name whitespace-nowrap min-w-0"
               style={{
                 color:
-                  info.team === 'player'
+                  faction === 'humanity'
                     ? 'var(--fi-human-gold-bright)'
                     : 'var(--fi-machine-cyan)',
               }}
@@ -690,12 +705,12 @@ export const UnitTooltip: React.FC<UnitTooltipProps> = ({ info, formation }) => 
         <div
           className="unit-tooltip-cost-box shrink-0"
           title={
-            info.team === 'player'
+            classSide === 'player'
               ? `Mana requirement: ${resourceText}`
               : `Energy requirement: ${resourceText}`
           }
           aria-label={
-            info.team === 'player'
+            classSide === 'player'
               ? `Mana ${resourceText}`
               : `Energy ${resourceText}`
           }

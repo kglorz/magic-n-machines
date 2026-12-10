@@ -25,16 +25,24 @@ import {
   type SynergyTier,
 } from '../../engine/gameUiSynergy';
 import { assetManager } from '../../shared/assets';
-import type { DamageMeterEntry, PlacedUnit } from '../engine/types';
+import {
+  getClassNameForSide,
+  getFactionResourceLabel,
+  resolveTeamAssetFaction,
+  resolveTeamClassSide,
+} from '../engine/factions';
+import type { AssetFaction, DamageMeterEntry, PlacedUnit, PlayerFaction } from '../engine/types';
 import { UnitPortrait } from './UnitPortrait';
 
 interface SynergyEmblemCanvasProps {
+  faction: AssetFaction;
   synergyId: SynergyId;
   tier: SynergyTier;
   size: number;
 }
 
 const SynergyEmblemCanvas: React.FC<SynergyEmblemCanvasProps> = ({
+  faction,
   synergyId,
   tier,
   size,
@@ -46,13 +54,15 @@ const SynergyEmblemCanvas: React.FC<SynergyEmblemCanvasProps> = ({
 
   const icon = useMemo(
     () =>
-      getSynergyIcons('humanity').find(
+      getSynergyIcons(faction).find(
         (item) => item.synergyId === synergyId && item.tier === tier
       ) ?? null,
-    [synergyId, tier]
+    [faction, synergyId, tier]
   );
 
-  const overrideAsset = assetManager.resolver.resolveUi('synergy_humanity');
+  const overrideAsset = assetManager.resolver.resolveUi(
+    faction === 'humanity' ? 'synergy_humanity' : 'synergy_machines'
+  );
   const overrideUrl = overrideAsset?.source === 'storage' ? overrideAsset.url : null;
 
   useEffect(() => {
@@ -123,22 +133,33 @@ const SYNERGY_THRESHOLDS = [2, 3] as const;
 type SynergyThreshold = (typeof SYNERGY_THRESHOLDS)[number];
 const bonusPercent = (value: number) => `+${Math.round(value * 100)}%`;
 
-const describeSynergyBonus: Record<SynergyId, (threshold: SynergyThreshold) => string> = {
-  vanguard: (rank) => `+1 Mana per ${getEligibleVanguardHpThreshold('knight', { vanguard: rank })} HP lost`,
-  skirmisher: (rank) => `${bonusPercent(getEligibleSkirmisherMoveBonus('barbarian', { skirmisher: rank }))} move speed`,
-  precision: (rank) => `${bonusPercent(getEligiblePrecisionCritBonus('archer', { precision: rank }))} crit chance`,
-  artillery: (rank) => `${bonusPercent(getEligibleArtilleryAtkSpeedBonus('mage', { artillery: rank }))} attack speed`,
-  dominion: (rank) => `${bonusPercent(getEligibleDominionCcBonus('knight', { dominion: rank }))} taunt and freeze duration`,
+const describeSynergyBonus: Record<
+  SynergyId,
+  (threshold: SynergyThreshold, resourceLabel: 'Mana' | 'Energy', ccTerm: string) => string
+> = {
+  vanguard: (rank, resourceLabel) =>
+    `+1 ${resourceLabel} per ${getEligibleVanguardHpThreshold('knight', { vanguard: rank })} HP lost`,
+  skirmisher: (rank) =>
+    `${bonusPercent(getEligibleSkirmisherMoveBonus('barbarian', { skirmisher: rank }))} move speed`,
+  precision: (rank) =>
+    `${bonusPercent(getEligiblePrecisionCritBonus('archer', { precision: rank }))} crit chance`,
+  artillery: (rank) =>
+    `${bonusPercent(getEligibleArtilleryAtkSpeedBonus('mage', { artillery: rank }))} attack speed`,
+  dominion: (rank, _res, ccTerm) =>
+    `${bonusPercent(getEligibleDominionCcBonus('knight', { dominion: rank }))} taunt and ${ccTerm} duration`,
 };
 
-function SynergyTooltip({ id, tooltipId, count, level }: {
+function SynergyTooltip({ id, tooltipId, count, level, playerFaction }: {
   id: SynergyId;
   tooltipId: string;
   count: number;
   level: SynergyLevel;
+  playerFaction: PlayerFaction;
 }) {
   const contributors = UNIT_CLASS_IDS.filter((classId) => CLASS_DEFS[classId].tags.includes(id));
   const status = level ? `Lv ${level}` : `${count}/2`;
+  const resourceLabel = getFactionResourceLabel(playerFaction);
+  const ccTerm = playerFaction === 'machine' ? 'paralysis' : 'freeze';
 
   return (
     <div id={tooltipId} role="tooltip" className="synergy-tooltip">
@@ -146,12 +167,14 @@ function SynergyTooltip({ id, tooltipId, count, level }: {
         <div className="synergy-tooltip-title">{SYNERGY_TOOLTIP_META[id].name}</div>
         <span className="synergy-tooltip-status" data-tier={getSynergyTier(level)}>{status}</span>
       </div>
-      <p className="synergy-tooltip-units">{contributors.map((classId) => CLASS_DEFS[classId].playerName).join(' · ')}</p>
+      <p className="synergy-tooltip-units">
+        {contributors.map((classId) => getClassNameForSide(classId, 'player', playerFaction)).join(' · ')}
+      </p>
       <dl className="synergy-tooltip-tiers">
         {SYNERGY_THRESHOLDS.map((threshold, index) => (
           <div key={threshold} className="synergy-tooltip-bonus" data-active={level === index + 1}>
             <dt>{threshold === 2 ? '2 units' : '3+ units'}</dt>
-            <dd>{describeSynergyBonus[id](threshold)}</dd>
+            <dd>{describeSynergyBonus[id](threshold, resourceLabel, ccTerm)}</dd>
           </div>
         ))}
       </dl>
@@ -162,15 +185,18 @@ function SynergyTooltip({ id, tooltipId, count, level }: {
 
 interface SynergyColumnProps {
   playerFormation: readonly PlacedUnit[];
+  playerFaction?: PlayerFaction;
   disabled?: boolean;
   damageMeter?: SynergyDamageMeterProps;
 }
 
 export const SynergyColumn: React.FC<SynergyColumnProps> = ({
   playerFormation,
+  playerFaction = 'magic',
   disabled = false,
   damageMeter,
 }) => {
+  const assetFaction = resolveTeamAssetFaction('player', playerFaction);
   const [hoveredId, setHoveredId] = useState<SynergyId | null>(null);
   const [focusedId, setFocusedId] = useState<SynergyId | null>(null);
   const tooltipIdPrefix = useId();
@@ -238,7 +264,7 @@ export const SynergyColumn: React.FC<SynergyColumnProps> = ({
                   <div
                     key={entry.id}
                     className="damage-meter-row"
-                    data-team={entry.team}
+                    data-team={resolveTeamClassSide(entry.team, playerFaction)}
                   >
                     <span
                       aria-hidden="true"
@@ -249,6 +275,7 @@ export const SynergyColumn: React.FC<SynergyColumnProps> = ({
                       <UnitPortrait
                         classId={entry.classId}
                         team={entry.team}
+                        playerFaction={playerFaction}
                         tier={entry.tier}
                         variant="icon"
                         size={compact ? 22 : 28}
@@ -296,10 +323,18 @@ export const SynergyColumn: React.FC<SynergyColumnProps> = ({
                 }}
                 onBlur={() => setFocusedId((prev) => (prev === id ? null : prev))}
               >
-                <SynergyEmblemCanvas synergyId={id} tier={tier} size={iconSize} />
+                <SynergyEmblemCanvas faction={assetFaction} synergyId={id} tier={tier} size={iconSize} />
               </button>
 
-              {isOpen && <SynergyTooltip id={id} tooltipId={tooltipId} count={count} level={level} />}
+              {isOpen && (
+                <SynergyTooltip
+                  id={id}
+                  tooltipId={tooltipId}
+                  count={count}
+                  level={level}
+                  playerFaction={playerFaction}
+                />
+              )}
             </div>
           );
         })}

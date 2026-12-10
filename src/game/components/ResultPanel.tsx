@@ -1,5 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CLASS_DEFS } from '../engine/classes';
+import {
+  getFactionCurrencyLabel,
+  getFactionForceLabel,
+  resolveTeamAssetFaction,
+  resolveTeamClassSide,
+} from '../engine/factions';
 import { computeBattleMvp } from '../engine/mvp';
 import { formatSec, formatWholeNumber, getBattleTelemetry } from '../engine/telemetry';
 import {
@@ -7,12 +13,13 @@ import {
   BattleResult,
   GAResultPayload,
   HimIntelBlock,
+  PlayerFaction,
   PSOResultPayload,
   PsoWeightChange,
 } from '../engine/types';
 import { FactionEmblemIcon } from './ApprovedAssetIcons';
 import { BattleReportTechnical } from './BattleReportTechnical';
-import { CAMPAIGN_FACTIONS, CampaignDialog, CampaignOutcomeBanner, CampaignTransmission } from './CampaignSummary';
+import { CampaignDialog, CampaignOutcomeBanner, CampaignTransmission } from './CampaignSummary';
 import { canReplayBattle } from './battlePlayback';
 import { MvpShowcase } from './MvpShowcase';
 import { PixelUiIcon } from './PixelUiIcons';
@@ -20,6 +27,7 @@ import { PixelUiIcon } from './PixelUiIcons';
 interface ResultPanelProps {
   epoch: number;
   year: number;
+  playerFaction?: PlayerFaction;
   playerWins: number;
   aiWins: number;
   result: BattleResult;
@@ -40,11 +48,12 @@ interface ComparisonMetricRow {
   aiText: string;
 }
 
-function describeTacticalChange(change: PsoWeightChange): string {
+function describeTacticalChange(change: PsoWeightChange, playerFaction: PlayerFaction = 'magic'): string {
   const higher = change.delta > 0;
   if (change.paramKey === 'd_kite') return `H.I.M. tuned ${change.unitName} to prefer ${higher ? 'longer' : 'shorter'} firing distance.`;
   if (change.paramKey.startsWith('p_')) {
-    const ability = CLASS_DEFS[change.classId].superName.ai;
+    const aiSide = resolveTeamClassSide('ai', playerFaction);
+    const ability = CLASS_DEFS[change.classId].superName[aiSide];
     return higher ? `H.I.M. tuned ${change.unitName} to wait for a better opening before using ${ability}.`
       : `H.I.M. tuned ${change.unitName} to use ${ability} in more situations.`;
   }
@@ -64,6 +73,7 @@ function describeTacticalChange(change: PsoWeightChange): string {
 export const ResultPanel: React.FC<ResultPanelProps> = ({
   epoch,
   year,
+  playerFaction = 'magic',
   playerWins,
   aiWins,
   result,
@@ -75,12 +85,19 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
   onNextStep,
   onRetryYear,
 }) => {
+  const resolvedFaction = result.playerFaction ?? playerFaction;
   const [detailsOpen, setDetailsOpen] = useState(false);
   useEffect(() => setDetailsOpen(false), [result]);
 
-  const telemetry = useMemo(() => getBattleTelemetry(result), [result]);
-  const mvp = useMemo(() => computeBattleMvp(result, telemetry), [result, telemetry]);
+  const telemetry = useMemo(() => getBattleTelemetry(result, resolvedFaction), [result, resolvedFaction]);
+  const mvp = useMemo(() => computeBattleMvp(result, telemetry, resolvedFaction), [result, telemetry, resolvedFaction]);
 
+  const leftAsset = resolveTeamAssetFaction('player', resolvedFaction);
+  const rightAsset = resolveTeamAssetFaction('ai', resolvedFaction);
+  const leftLabel = getFactionForceLabel(leftAsset);
+  const rightLabel = getFactionForceLabel(rightAsset);
+  const winnerAsset = resolveTeamAssetFaction(result.winner, resolvedFaction);
+  const currencyLabel = getFactionCurrencyLabel(resolvedFaction);
   const playerWonMatch = result.winner === 'player';
   const playerTeam = telemetry.teams.player;
   const aiTeam = telemetry.teams.ai;
@@ -178,16 +195,24 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
       className="debrief-stats-card war-subpanel flex flex-col min-w-0"
     >
       <div className="debrief-mirrored-head grid items-center gap-2 pb-1 border-b border-[var(--fi-border-standard)]/60 font-mono uppercase tracking-wider shrink-0">
-        <div className="flex items-center gap-1.5 text-[var(--fi-human-gold-bright)] font-bold min-w-0">
-          <FactionEmblemIcon faction="humanity" variant="badge_32" size={14} />
-          <span>Humanity</span>
+        <div
+          className={`flex items-center gap-1.5 font-bold min-w-0 ${
+            leftAsset === 'humanity' ? 'text-[var(--fi-human-gold-bright)]' : 'text-[var(--fi-machine-cyan)]'
+          }`}
+        >
+          <FactionEmblemIcon faction={leftAsset} variant="badge_32" size={14} />
+          <span>{leftLabel}</span>
         </div>
         <span className="text-center text-[var(--fi-text-secondary)] font-bold tracking-[0.08em]">
           Team Stats
         </span>
-        <div className="flex items-center justify-end gap-1.5 text-[var(--fi-machine-cyan)] font-bold min-w-0">
-          <span>Machines</span>
-          <FactionEmblemIcon faction="machines" variant="badge_32" size={14} />
+        <div
+          className={`flex items-center justify-end gap-1.5 font-bold min-w-0 ${
+            rightAsset === 'humanity' ? 'text-[var(--fi-human-gold-bright)]' : 'text-[var(--fi-machine-cyan)]'
+          }`}
+        >
+          <span>{rightLabel}</span>
+          <FactionEmblemIcon faction={rightAsset} variant="badge_32" size={14} />
         </div>
       </div>
 
@@ -204,6 +229,10 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
               : Math.max(4, Math.min(100, Math.round((row.aiVal / rowMax) * 100)));
           const pLeads = row.playerVal > row.aiVal;
           const aLeads = row.aiVal > row.playerVal;
+          const leftLeadColor =
+            leftAsset === 'humanity' ? 'text-[var(--fi-human-gold-bright)]' : 'text-[var(--fi-machine-cyan)]';
+          const rightLeadColor =
+            rightAsset === 'humanity' ? 'text-[var(--fi-human-gold-bright)]' : 'text-[var(--fi-machine-cyan)]';
           return (
             <div key={row.label} className="debrief-mirrored-row">
               <span
@@ -211,7 +240,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
                   row.playerVal <= 0
                     ? 'text-[var(--fi-text-muted)]'
                     : pLeads
-                      ? 'text-[var(--fi-human-gold-bright)]'
+                      ? leftLeadColor
                       : 'text-[var(--fi-text-primary)]'
                 }`}
               >
@@ -221,7 +250,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
               <div className="debrief-mirrored-track is-left" aria-hidden="true">
                 {pPct > 0 && (
                   <div
-                    className="debrief-mirrored-fill is-humanity"
+                    className={`debrief-mirrored-fill is-${leftAsset}`}
                     style={{ width: `${pPct}%` }}
                   />
                 )}
@@ -234,7 +263,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
               <div className="debrief-mirrored-track is-right" aria-hidden="true">
                 {aPct > 0 && (
                   <div
-                    className="debrief-mirrored-fill is-machines"
+                    className={`debrief-mirrored-fill is-${rightAsset}`}
                     style={{ width: `${aPct}%` }}
                   />
                 )}
@@ -245,7 +274,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
                   row.aiVal <= 0
                     ? 'text-[var(--fi-text-muted)]'
                     : aLeads
-                      ? 'text-[var(--fi-machine-cyan)]'
+                      ? rightLeadColor
                       : 'text-[var(--fi-text-primary)]'
                 }`}
               >
@@ -260,7 +289,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
         <div className="mt-1 pt-1 border-t border-[var(--fi-border-standard)] flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 font-mono text-[var(--fi-text-secondary)] tabular-nums shrink-0">
           <span>Overclock Drain (excl. from unit DMG):</span>
           <span>
-            Humanity -{formatWholeNumber(playerTeam.suddenDeathDamageTaken)} · Machines -
+            {leftLabel} -{formatWholeNumber(playerTeam.suddenDeathDamageTaken)} · {rightLabel} -
             {formatWholeNumber(aiTeam.suddenDeathDamageTaken)}
           </span>
         </div>
@@ -282,7 +311,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
     const details = variant === 'ga'
       ? explanation?.gaInsights?.findings[0]
       : psoStats?.aiValidated && change
-        ? describeTacticalChange(change)
+        ? describeTacticalChange(change, resolvedFaction)
         : psoStats?.validationSeeds ? 'H.I.M. tested class tactics on paired battle seeds.' : undefined;
 
     return (
@@ -319,7 +348,6 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
       </article>
     );
   };
-  const faction = CAMPAIGN_FACTIONS[result.winner].emblem;
   const transmission = explanation?.himQuote || explanation?.himQuoteCompact;
   const battleTime = `Battle time ${formatSec(result.durationMs)}`;
   const detail = telemetry.enteredSuddenDeath
@@ -327,11 +355,12 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
     : battleTime;
 
   return (
-    <aside aria-label="Battle Debrief" className={`result-panel year-result campaign-summary war-panel is-${faction}`}>
+    <aside aria-label="Battle Debrief" className={`result-panel year-result campaign-summary war-panel is-${winnerAsset}`}>
       <CampaignOutcomeBanner
         winner={result.winner}
+        playerFaction={resolvedFaction}
         identity={`Epoch ${String(epoch).padStart(2, '0')} · Year ${String(year).padStart(2, '0')}`}
-        title={playerWonMatch ? 'Humanity Victory' : 'Machine Victory'}
+        title={winnerAsset === 'humanity' ? 'Humanity Victory' : 'Machine Victory'}
         detail={detail}
         playerWins={playerWins}
         aiWins={aiWins}
@@ -339,7 +368,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
       />
 
       <div className="year-result-recap">
-        {mvp ? <MvpShowcase mvp={mvp} compact /> : (
+        {mvp ? <MvpShowcase mvp={mvp} playerFaction={resolvedFaction} compact /> : (
           <section className="war-subpanel year-result-empty" aria-label="Battle MVP">No MVP recorded for this battle.</section>
         )}
         <CampaignTransmission quote={transmission} />
@@ -358,7 +387,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
         </div>
         <div>
           <button type="button" className="btn-secondary game-action" onClick={onRetryYear}
-            title="Discard this Year's result, reset earned Valor, and plan again (R)">
+            title={`Discard this Year's result, reset earned ${currencyLabel}, and plan again (R)`}>
             <PixelUiIcon name="restart" size={14} /> Retry Year
           </button>
           <button type="button" className="btn-primary game-action" onClick={onNextStep}>

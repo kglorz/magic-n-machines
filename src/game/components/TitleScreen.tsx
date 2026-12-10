@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { CampaignState, Difficulty } from '../engine/types';
-import { FactionEmblemIcon } from './ApprovedAssetIcons';
+import { CampaignState, Difficulty, PlayerFaction, SaveSlotId, SaveSlotSummary } from '../engine/types';
 import { CampfireTitleScene } from './CampfireTitleScene';
+import { CampaignSetupView } from './CampaignSetupView';
 import { PixelUiIcon } from './PixelUiIcons';
 
 type MastheadSplashKind = 'tip' | 'lore' | 'funny' | 'eerie';
@@ -64,25 +64,34 @@ function createShuffledDeck(): number[] {
 
 interface TitleScreenProps {
   savedCampaign: CampaignState | null;
+  saveSlots: Record<SaveSlotId, SaveSlotSummary>;
   colorBlindMode: boolean;
   difficulty: Difficulty;
-  onNewGame: () => void;
+  onSelectSlotFaction: (slotId: SaveSlotId, faction: PlayerFaction, startFresh?: boolean) => void;
+  onClearSlot: (slotId: SaveSlotId) => void;
   onContinue: () => void;
   onOpenSettings: () => void;
   onOpenHelp: () => void;
+  onWatchPrologue?: () => void;
   onChangeDifficulty: (difficulty: Difficulty) => void;
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   savedCampaign,
+  saveSlots,
   difficulty,
-  onNewGame,
+  onSelectSlotFaction,
+  onClearSlot,
   onContinue,
   onOpenSettings,
   onOpenHelp,
+  onWatchPrologue,
   onChangeDifficulty,
 }) => {
-  const [setupOpen, setSetupOpen] = useState(false);
+  const [setupStep, setSetupStep] = useState<'menu' | 'slots' | 'faction'>('menu');
+  const [selectedSlotId, setSelectedSlotId] = useState<SaveSlotId | null>(null);
+  const [hoveredFaction, setHoveredFaction] = useState<PlayerFaction | null>(null);
+  const setupOpen = setupStep !== 'menu';
   const deckRef = useRef<number[]>(createShuffledDeck());
   const firstShowRef = useRef(true);
   const magicTextRef = useRef<SVGTextElement | null>(null);
@@ -235,15 +244,28 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   useEffect(() => {
     if (!setupOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSetupOpen(false);
+      if (e.key === 'Escape') {
+        setHoveredFaction(null);
+        setSetupStep((prev) => (prev === 'faction' ? 'slots' : 'menu'));
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [setupOpen]);
 
+  const activeSlot = selectedSlotId ? saveSlots[selectedSlotId] : saveSlots[1];
+  const factionVibeClass =
+    setupStep === 'faction' && hoveredFaction === 'magic'
+      ? 'vibe-magic'
+      : setupStep === 'faction' && hoveredFaction === 'machine'
+      ? activeSlot.machineUnlocked
+        ? 'vibe-machine'
+        : 'vibe-machine-locked'
+      : '';
+
   return (
     <div
-      className="title-screen h-full min-h-full w-full flex flex-col relative overflow-hidden text-[var(--text-primary)]"
+      className={`title-screen h-full min-h-full w-full flex flex-col relative overflow-hidden text-[var(--text-primary)] ${factionVibeClass}`.trim()}
       aria-label="Magic and Machines main menu"
     >
       {/* Full dynamic pixel-art scene occupying the canvas & anchored right-majority */}
@@ -253,95 +275,36 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           className={`title-scene-scrim ${setupOpen ? 'is-dimmed' : ''}`}
           aria-hidden="true"
         />
+        <div className="faction-vibe-layer is-magic-vibe" aria-hidden="true" />
+        <div className="faction-vibe-layer is-machine-vibe" aria-hidden="true" />
+        <div className="faction-vibe-layer is-machine-locked-vibe" aria-hidden="true" />
       </div>
 
-      {setupOpen ? (
-        <main className="setup-main relative z-10 flex-1 min-h-0 overflow-y-auto w-full max-w-[1060px] mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col justify-start md:justify-center">
-          <div className="mb-5 shrink-0">
-            <h1 className="pixel-title text-3xl sm:text-4xl text-[var(--gold)]">Game setup</h1>
-            <p className="text-xs text-[var(--text-secondary)] mt-1">
-              Choose the Machine difficulty and start a run.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-[0.95fr_1.25fr] gap-4">
-            <section className="setup-card setup-card-new p-5 flex flex-col">
-              <div className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-widest text-[var(--fi-human-gold-bright)]">
-                <FactionEmblemIcon faction="humanity" variant="badge_16" size={14} />
-                <span>01. New campaign</span>
-              </div>
-              <h2 className="font-display text-2xl mt-3 text-[var(--fi-human-gold-bright)]">New Game</h2>
-              <p className="text-xs text-[var(--text-secondary)] mt-2 leading-relaxed">
-                Start at Epoch 01, Year 01. The Machines begin with no memory of your formations.
-              </p>
-              <div className="border-t border-[var(--fi-human-bronze)] mt-5 pt-4">
-                <div className="font-mono text-[9px] uppercase tracking-widest text-[var(--text-muted)] mb-2">
-                  Difficulty
-                </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {(['easy', 'normal', 'hard'] as Difficulty[]).map((option) => (
-                    <button
-                      key={option}
-                      onClick={() => onChangeDifficulty(option)}
-                      aria-pressed={difficulty === option}
-                      className={`difficulty-choice ${difficulty === option ? 'is-selected' : ''}`}
-                    >
-                      {option}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-[10px] text-[var(--text-muted)] mt-2">
-                  {difficulty === 'easy'
-                    ? 'Forgiving Valor rewards and gentler AI search.'
-                    : difficulty === 'hard'
-                    ? 'Tighter Valor economy and deeper AI search.'
-                    : 'Standard Valor rewards and AI search depth.'}
-                </p>
-              </div>
-              <button onClick={onNewGame} className="btn-primary game-action w-full mt-5">
-                Start new campaign <PixelUiIcon name="play" size={12} />
-              </button>
-            </section>
-            <section className="setup-card setup-card-machines p-5 flex flex-col">
-              <div className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-widest text-[var(--fi-machine-cyan)]">
-                <FactionEmblemIcon faction="machines" variant="badge_16" size={14} />
-                <span>02. Save slot</span>
-              </div>
-              <h2 className="font-display text-xl mt-3 text-[var(--fi-machine-cyan)]">Continue</h2>
-              {savedCampaign ? (
-                <button
-                  onClick={onContinue}
-                  className="save-slot-row mt-3 flex items-center justify-between gap-3 p-3 text-left"
-                >
-                  <span>
-                    <strong className="block font-display text-sm">
-                      Epoch {String(savedCampaign.epoch).padStart(2, '0')} · Year{' '}
-                      {String(savedCampaign.year).padStart(2, '0')}
-                    </strong>
-                    <span className="block text-[10px] text-[var(--text-secondary)] mt-1">
-                      {savedCampaign.playerWins} wins · {savedCampaign.aiWins} losses
-                    </span>
-                  </span>
-                  <PixelUiIcon name="play" size={14} className="text-[var(--gold)]" />
-                </button>
-              ) : (
-                <div className="save-slot-row mt-3 flex-1 min-h-[110px] py-4 px-3 flex items-center justify-center text-center text-xs text-[var(--text-muted)]">
-                  No saved campaigns yet.
-                  <br />
-                  Your campaign will appear here after its first battle.
-                </div>
-              )}
-              <div className="text-[10px] text-[var(--text-muted)] mt-3">
-                Local campaign data is saved automatically.
-              </div>
-            </section>
-          </div>
-          <button
-            className="btn-ghost self-start mt-4 px-2 py-1 text-[10px] font-mono uppercase tracking-widest"
-            onClick={() => setSetupOpen(false)}
-          >
-            Back to menu
-          </button>
-        </main>
+      {setupStep !== 'menu' ? (
+        <CampaignSetupView
+          step={setupStep}
+          saveSlots={saveSlots}
+          selectedSlotId={selectedSlotId}
+          difficulty={difficulty}
+          hoveredFaction={hoveredFaction}
+          onSelectSlot={(slotId) => {
+            setSelectedSlotId(slotId);
+            setHoveredFaction(null);
+            setSetupStep('faction');
+          }}
+          onSelectSlotFaction={onSelectSlotFaction}
+          onClearSlot={onClearSlot}
+          onChangeDifficulty={onChangeDifficulty}
+          onHoverFactionChange={setHoveredFaction}
+          onBackToSlots={() => {
+            setHoveredFaction(null);
+            setSetupStep('slots');
+          }}
+          onBackToMenu={() => {
+            setHoveredFaction(null);
+            setSetupStep('menu');
+          }}
+        />
       ) : (
         <main className="title-main relative z-10 flex-1 min-h-0 flex items-center pointer-events-none">
           <section className="title-menu pointer-events-auto flex flex-col justify-center pl-5 pr-6 pt-3 pb-12 sm:pl-10 sm:pr-8 md:pl-14 lg:pl-18 xl:pl-22">
@@ -634,12 +597,16 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                     Continue campaign
                   </span>
                   <span className="font-mono text-[9px] opacity-80">
+                    {savedCampaign.playerFaction === 'machine' ? 'MCH ' : ''}
                     E{savedCampaign.epoch}·Y{savedCampaign.year}
                   </span>
                 </button>
               )}
               <button
-                onClick={() => setSetupOpen(true)}
+                onClick={() => {
+                  setHoveredFaction(null);
+                  setSetupStep('slots');
+                }}
                 className={`${savedCampaign ? 'btn-secondary' : 'btn-primary'} game-action title-menu-action justify-start gap-2.5`}
               >
                 <PixelUiIcon name="play" size={12} />
@@ -648,6 +615,11 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               <button onClick={onOpenHelp} className="btn-secondary game-action title-menu-action justify-start gap-2.5">
                 <PixelUiIcon name="book" size={12} /> Codex
               </button>
+              {onWatchPrologue && (
+                <button onClick={onWatchPrologue} className="btn-secondary game-action title-menu-action justify-start gap-2.5">
+                  <PixelUiIcon name="history" size={12} /> Watch Prologue
+                </button>
+              )}
               <button onClick={onOpenSettings} className="btn-secondary game-action title-menu-action justify-start gap-2.5">
                 <PixelUiIcon name="settings" size={12} /> Settings
               </button>

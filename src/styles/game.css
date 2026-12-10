@@ -4445,7 +4445,315 @@
   }
 }
 
+/* ==========================================================================
+   SAVE SLOTS & FACTION SELECTION + DYNAMIC SCREEN VIBE
+   ========================================================================== */
+.mm-app .setup-difficulty-bar {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 8px;
+  background: transparent;
+  border-image-source: var(--px-panel-darkInset);
+  border-image-slice: 16 fill;
+  border-image-width: 8px;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+  box-shadow: 0 3px 0 #080A0C;
+}
 
+.mm-app .save-slot-card {
+  height: 100%;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 10px;
+  border-radius: 0;
+  background: transparent;
+  border-image-source: var(--px-panel-standard);
+  border-image-slice: 16 fill;
+  border-image-width: 8px;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+  box-shadow: 0 5px 0 #080A0C;
+  transition: transform 180ms ease, filter 180ms ease;
+}
 
+.mm-app .save-slot-card.has-progress {
+  border-image-source: var(--px-panel-modal);
+}
 
+.mm-app .save-slot-card:hover {
+  transform: translateY(-2px);
+}
 
+.mm-app .save-slot-faction-entry {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 6px;
+  background: transparent;
+  border-image-source: var(--px-panel-darkInset);
+  border-image-slice: 16 fill;
+  border-image-width: 6px;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+}
+
+.mm-app .save-slot-faction-entry.is-magic {
+  border-image-source: var(--px-panel-humanityInset);
+}
+
+.mm-app .save-slot-faction-entry.is-machine {
+  border-image-source: var(--px-panel-machinesInset);
+}
+
+.mm-app .save-slot-faction-entry.is-machine.is-locked {
+  border-image-source: var(--px-panel-darkInset);
+  opacity: 0.78;
+}
+
+.mm-app .slot-clear-confirm {
+  background: rgba(218, 69, 75, 0.18);
+  border: 1px solid var(--fi-danger);
+  color: #ffb8bb;
+  cursor: pointer;
+}
+
+.mm-app .slot-clear-confirm:hover {
+  background: rgba(218, 69, 75, 0.34);
+  color: #ffffff;
+}
+
+/* Full-screen atmospheric vibe shift on Faction Choice hover/focus */
+.mm-app .faction-vibe-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mm-app .faction-vibe-layer.is-magic-vibe {
+  background:
+    radial-gradient(circle at 24% 48%, rgba(228, 188, 120, 0.24) 0%, rgba(198, 108, 36, 0.11) 38%, transparent 72%),
+    radial-gradient(circle at 12% 72%, rgba(255, 198, 114, 0.45) 0 1px, transparent 2.5px),
+    radial-gradient(circle at 28% 26%, rgba(244, 206, 134, 0.4) 0 1px, transparent 2.5px),
+    radial-gradient(circle at 42% 62%, rgba(235, 154, 78, 0.38) 0 1px, transparent 3px),
+    linear-gradient(105deg, rgba(64, 34, 14, 0.62) 0%, rgba(18, 15, 18, 0.42) 55%, rgba(10, 12, 16, 0.72) 100%);
+}
+
+.mm-app .faction-vibe-layer.is-machine-vibe {
+  background:
+    radial-gradient(circle at 76% 48%, rgba(100, 191, 197, 0.24) 0%, rgba(24, 51, 56, 0.32) 42%, transparent 74%),
+    radial-gradient(circle at 86% 24%, rgba(218, 69, 75, 0.16) 0%, transparent 45%),
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 5px,
+      rgba(100, 191, 197, 0.045) 5px 6px
+    ),
+    linear-gradient(255deg, rgba(10, 34, 42, 0.68) 0%, rgba(11, 18, 24, 0.52) 56%, rgba(10, 12, 16, 0.78) 100%);
+}
+
+.mm-app .faction-vibe-layer.is-machine-locked-vibe {
+  background:
+    radial-gradient(circle at 76% 48%, rgba(218, 69, 75, 0.13) 0%, rgba(36, 20, 26, 0.24) 44%, transparent 74%),
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 6px,
+      rgba(218, 69, 75, 0.035) 6px 7px
+    ),
+    linear-gradient(255deg, rgba(24, 16, 20, 0.68) 0%, rgba(14, 16, 20, 0.56) 60%, rgba(10, 12, 16, 0.76) 100%);
+}
+
+.mm-app .title-screen.vibe-magic .faction-vibe-layer.is-magic-vibe,
+.mm-app .title-screen.vibe-machine .faction-vibe-layer.is-machine-vibe,
+.mm-app .title-screen.vibe-machine-locked .faction-vibe-layer.is-machine-locked-vibe {
+  opacity: 1;
+}
+
+/* Faction Panels */
+.mm-app .faction-panel {
+  position: relative;
+  overflow: visible;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 12px;
+  border-radius: 0;
+  background: rgba(16, 19, 24, 0.78);
+  image-rendering: pixelated;
+  box-shadow: 0 6px 0 #080A0C;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease, filter 240ms ease;
+}
+
+.mm-app .faction-panel.is-magic {
+  border-image-source: var(--px-panel-humanity);
+  border-image-slice: 24 fill;
+  border-image-width: 12px;
+  border-image-repeat: stretch;
+}
+
+.mm-app .faction-panel.is-machine {
+  border-image-source: var(--px-panel-machines);
+  border-image-slice: 24 fill;
+  border-image-width: 12px;
+  border-image-repeat: stretch;
+}
+
+.mm-app .faction-panel.is-machine.is-locked {
+  border-image-source: var(--px-panel-him);
+  border-image-slice: 24 fill;
+  border-image-width: 12px;
+  border-image-repeat: stretch;
+}
+
+.mm-app .faction-panel.is-focused {
+  transform: translateY(-4px);
+}
+
+.mm-app .faction-panel.is-magic.is-focused {
+  filter: drop-shadow(0 0 18px rgba(228, 188, 120, 0.25));
+}
+
+.mm-app .faction-panel.is-machine.is-focused:not(.is-locked) {
+  filter: drop-shadow(0 0 18px rgba(100, 191, 197, 0.26));
+}
+
+.mm-app .faction-panel.is-machine.is-locked.is-focused {
+  filter: drop-shadow(0 0 14px rgba(218, 69, 75, 0.18));
+}
+
+.mm-app .faction-panel.is-receded {
+  opacity: 0.74;
+  transform: scale(0.99);
+}
+
+.mm-app .faction-crest-crown {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 22;
+  pointer-events: none;
+  image-rendering: pixelated;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), filter 240ms ease;
+}
+
+.mm-app .faction-crest-crown.is-magic {
+  filter: drop-shadow(0 8px 0 rgba(8, 10, 14, 0.78)) drop-shadow(0 0 18px rgba(228, 188, 120, 0.28));
+}
+
+.mm-app .faction-crest-crown.is-machine {
+  filter: drop-shadow(0 8px 0 rgba(8, 10, 14, 0.78)) drop-shadow(0 0 18px rgba(56, 242, 255, 0.24));
+}
+
+.mm-app .faction-crest-crown.is-machine.is-locked {
+  filter: grayscale(0.55) brightness(0.76) drop-shadow(0 8px 0 rgba(8, 10, 14, 0.88));
+}
+
+.mm-app .faction-panel.is-focused .faction-crest-crown {
+  transform: translate(-50%, -52%) scale(1.04);
+}
+
+.mm-app .faction-chains-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 48%, rgba(8, 10, 14, 0.44) 0%, rgba(8, 10, 14, 0.22) 60%, rgba(8, 10, 14, 0.35) 100%);
+}
+
+.mm-app .faction-chains-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0.94;
+  filter: drop-shadow(0 4px 0 rgba(6, 8, 12, 0.75));
+}
+
+.mm-app .faction-central-padlock {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 16;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 6px 0 #06080B) drop-shadow(0 0 14px rgba(218, 69, 75, 0.28));
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), filter 220ms ease;
+}
+
+.mm-app .faction-panel.is-machine.is-locked.is-focused .faction-central-padlock {
+  transform: translate(-50%, -50%) scale(1.05);
+  filter: drop-shadow(0 6px 0 #06080B) drop-shadow(0 0 20px rgba(218, 69, 75, 0.48));
+}
+
+.mm-app .faction-roster-strip {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 7px;
+  border-image-slice: 16 fill;
+  border-image-width: 7px;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+}
+
+.mm-app .faction-roster-strip.is-magic {
+  border-image-source: var(--px-panel-humanityInset);
+}
+
+.mm-app .faction-roster-strip.is-machine {
+  border-image-source: var(--px-panel-machinesInset);
+}
+
+.mm-app .faction-panel.is-locked .faction-roster-strip.is-machine {
+  filter: grayscale(0.55) brightness(0.72);
+}
+
+.mm-app .faction-lock-notice {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 7px;
+  border-image-source: var(--px-panel-himInset);
+  border-image-slice: 16 fill;
+  border-image-width: 7px;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+}
+
+.mm-app .faction-locked-btn {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mm-app .save-slot-card,
+  .mm-app .faction-vibe-layer,
+  .mm-app .faction-panel,
+  .mm-app .faction-crest-crown,
+  .mm-app .faction-central-padlock {
+    transition: none;
+  }
+
+  .mm-app .save-slot-card:hover,
+  .mm-app .faction-panel.is-focused,
+  .mm-app .faction-panel.is-receded {
+    transform: none;
+  }
+
+  .mm-app .faction-panel.is-focused .faction-crest-crown {
+    transform: translate(-50%, -50%);
+  }
+
+  .mm-app .faction-panel.is-machine.is-locked.is-focused .faction-central-padlock {
+    transform: translate(-50%, -50%);
+  }
+}
+
+.mm-app .prologue-overlay button:focus-visible {
+  outline: 2px solid var(--fi-human-gold-bright);
+  outline-offset: 2px;
+}
+
+.mm-app .prologue-subtitle-box {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.72);
+}

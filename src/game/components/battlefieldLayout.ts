@@ -9,13 +9,17 @@ export function getArenaCanvasPoint(canvas: HTMLCanvasElement, clientX: number, 
   };
 }
 
-export function getArenaHexAtPointer(clientX: number, clientY: number) {
+export function getArenaHexAtPointer(
+  clientX: number,
+  clientY: number,
+  layout: 'castle_west' | 'machines_west' = 'castle_west'
+) {
   const hit = document.elementFromPoint(clientX, clientY);
   if (!(hit instanceof HTMLCanvasElement) || !hit.closest('[data-tutorial-target="board-canvas"]')) {
     return null;
   }
   const { px, py } = getArenaCanvasPoint(hit, clientX, clientY);
-  return arenaPixelToGameAxial(px, py, 'castle_west');
+  return arenaPixelToGameAxial(px, py, layout);
 }
 
 export function computeBoardLayout(width: number, height: number) {

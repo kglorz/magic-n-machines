@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
-import type { Team } from '../engine/types';
+import { getFactionBannerLabel, resolveTeamAssetFaction } from '../engine/factions';
+import type { PlayerFaction, Team } from '../engine/types';
 import { ApprovedCloseButton, FactionEmblemIcon, HimAnimatedRedEye, SplitLogoIcon } from './ApprovedAssetIcons';
 
 export const CAMPAIGN_FACTIONS = {
@@ -7,8 +8,9 @@ export const CAMPAIGN_FACTIONS = {
   ai: { name: 'Machines', emblem: 'machines' },
 } as const;
 
-export function CampaignOutcomeBanner({ winner, identity, title, detail, playerWins, aiWins, scoreLabel }: {
+export function CampaignOutcomeBanner({ winner, playerFaction = 'magic', identity, title, detail, playerWins, aiWins, scoreLabel }: {
   winner: Team | null;
+  playerFaction?: PlayerFaction;
   identity: string;
   title: string;
   detail: ReactNode;
@@ -17,12 +19,14 @@ export function CampaignOutcomeBanner({ winner, identity, title, detail, playerW
   scoreLabel: string;
 }) {
   const titleId = useId();
-  const faction = winner ? CAMPAIGN_FACTIONS[winner] : undefined;
+  const playerAsset = resolveTeamAssetFaction('player', playerFaction);
+  const aiAsset = resolveTeamAssetFaction('ai', playerFaction);
+  const winnerAsset = winner ? resolveTeamAssetFaction(winner, playerFaction) : undefined;
   return (
     <section className="campaign-outcome" aria-labelledby={titleId}>
       <div className="campaign-outcome-atmosphere" aria-hidden="true" />
       <div className="campaign-outcome-standard" aria-hidden="true">
-        {faction ? <FactionEmblemIcon faction={faction.emblem} variant="badge_64" size={68} /> : <SplitLogoIcon variant="icon_32" size={56} />}
+        {winnerAsset ? <FactionEmblemIcon faction={winnerAsset} variant="badge_64" size={68} /> : <SplitLogoIcon variant="icon_32" size={56} />}
       </div>
       <div className="campaign-outcome-verdict">
         <p className="campaign-outcome-identity">{identity}</p>
@@ -32,9 +36,9 @@ export function CampaignOutcomeBanner({ winner, identity, title, detail, playerW
       <div className="campaign-outcome-score" role="group" aria-label={scoreLabel}>
         <span className="campaign-outcome-label">{scoreLabel}</span>
         <div className="campaign-outcome-score-values">
-          <div className="is-humanity"><strong>{playerWins}</strong><span>{CAMPAIGN_FACTIONS.player.name}</span></div>
+          <div className={`is-${playerAsset}`}><strong>{playerWins}</strong><span>{getFactionBannerLabel(playerAsset)}</span></div>
           <span className="campaign-outcome-score-separator" aria-hidden="true">–</span>
-          <div className="is-machines"><strong>{aiWins}</strong><span>{CAMPAIGN_FACTIONS.ai.name}</span></div>
+          <div className={`is-${aiAsset}`}><strong>{aiWins}</strong><span>{getFactionBannerLabel(aiAsset)}</span></div>
         </div>
       </div>
     </section>
