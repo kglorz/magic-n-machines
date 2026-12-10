@@ -1,0 +1,481 @@
+{
+  "schemaVersion": 1,
+  "projectiles": {
+    "archer_arrow": {
+      "id": "archer_arrow",
+      "name": "Cream-Feathered Arrow",
+      "sourceUnit": "Elven Archer",
+      "states": {
+        "launch": {
+          "file": "archer_arrow/launch.png",
+          "width": 512,
+          "height": 512,
+          "rows": 8,
+          "columns": 8,
+          "framesPerDirection": 8,
+          "frameWidth": 64,
+          "frameHeight": 64,
+          "directionOrder": [
+            "N",
+            "NE",
+            "E",
+            "SE",
+            "S",
+            "SW",
+            "W",
+            "NW"
+          ],
+          "fps": 10,
+          "loop": false,
+          "anchor": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "padding": 0,
+          "spacing": 0
+        },
+        "flight": {
+          "file": "archer_arrow/flight.png",
+          "width": 512,
+          "height": 512,
+          "rows": 8,
+          "columns": 8,
+          "framesPerDirection": 8,
+          "frameWidth": 64,
+          "frameHeight": 64,
+          "directionOrder": [
+            "N",
+            "NE",
+            "E",
+            "SE",
+            "S",
+            "SW",
+            "W",
+            "NW"
+          ],
+          "fps": 12,
+          "loop": true,
+          "anchor": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "padding": 0,
+          "spacing": 0
+        },
+        "impact": {
+          "file": "archer_arrow/impact.png",
+          "width": 512,
+          "height": 512,
+          "rows": 8,
+          "columns": 8,
+          "framesPerDirection": 8,
+          "frameWidth": 64,
+          "frameHeight": 64,
+          "directionOrder": [
+            "N",
+            "NE",
+            "E",
+            "SE",
+            "S",
+            "SW",
+            "W",
+            "NW"
+          ],
+          "fps": 10,
+          "loop": false,
+          "anchor": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "padding": 0,
+          "spacing": 0
+        },
+        "deflect": {
+          "file": "archer_arrow/deflect.png",
+          "width": 512,
+          "height": 512,
+          "rows": 8,
+          "columns": 8,
+          "framesPerDirection": 8,
+          "frameWidth": 64,
+          "frameHeight": 64,
+          "directionOrder": [
+            "N",
+            "NE",
+            "E",
+            "SE",
+            "S",
+            "SW",
+            "W",
+            "NW"
+          ],
+          "fps": 10,
+          "loop": false,
+          "anchor": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "padding": 0,
+          "spacing": 0
+        }
+      }
+    },
+    "fire_bolt": {
+      "id": "fire_bolt",
+      "name": "Fire Bolt",
+      "sourceUnit": "Arcane Mage",
+      "states": {
+        "launch": {
+          "file": "fire_bolt/launch.png",
+          "width": 512,
+          "height": 512,
+          "rows": 8,
+          "columns": 8,
+          "framesPerDirection": 8,
+          "frameWidth": 64,
+          "frameHeight": 64,
+          "directionOrder": [
+            "N",
+            "NE",
+            "E",
+            "SE",
+            "S",
+            "SW",
+            "W",
+            "NW"
+          ],
+          "fps": 10,
+          "loop": false,
+          "anchor": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "padding": 0,
+          "spacing": 0
+        },
+        "flight": {
+          "file": "fire_bolt/flight.png",
+          "width": 512,
+          "height": 512,
+          "rows": 8,
+          "columns": 8,
+          "framesPerDirection": 8,
+          "frameWidth": 64,
+          "frameHeight": 64,
+          "directionOrder": [
+            "N",
+            "NE",
+            "E",
+            "SE",
+            "S",
+            "SW",
+            "W",
+            "NW"
+          ],
+          "fps": 12,
+          "loop": true,
+          "anchor": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "padding": 0,
+          "spacing": 0
+        },
+        "impact": {
+          "file": "fire_bolt/impact.png",
+          "width": 512,
+          "height": 512,
+          "rows": 8,
+          "columns": 8,
+          "framesPerDirection": 8,
+          "frameWidth": 64,
+          "frameHeight": 64,
+          "directionOrder": [
+            "N",
+            "NE",
+            "E",
+            "SE",
+            "S",
+            "SW",
+            "W",
+            "NW"
+          ],
+          "fps": 10,
+          "loop": false,
+          "anchor": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "padding": 0,
+          "spacing": 0
+        },
+        "deflect": {
+          "file": "fire_bolt/deflect.png",
+          "width": 512,
+          "height": 512,
+          "rows": 8,
+          "columns": 8,
+          "framesPerDirection": 8,
+          "frameWidth": 64,
+          "frameHeight": 64,
+          "directionOrder": [
+            "N",
+            "NE",
+            "E",
+            "SE",
+            "S",
+            "SW",
+            "W",
+            "NW"
+          ],
+          "fps": 10,
+          "loop": false,
+          "anchor": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "padding": 0,
+          "spacing": 0
+        }
+      }
+    },
+    "plasma_laser": {
+      "id": "plasma_laser",
+      "name": "Plasma Laser Bolt",
+      "sourceUnit": "==>",
+      "states": {
+        "launch": {
+          "file": "plasma_laser/launch.png",
+          "width": 512,
+          "height": 512,
+          "rows": 8,
+          "columns": 8,
+          "framesPerDirection": 8,
+          "frameWidth": 64,
+          "frameHeight": 64,
+          "directionOrder": [
+            "N",
+            "NE",
+            "E",
+            "SE",
+            "S",
+            "SW",
+            "W",
+            "NW"
+          ],
+          "fps": 10,
+          "loop": false,
+          "anchor": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "padding": 0,
+          "spacing": 0
+        },
+        "flight": {
+          "file": "plasma_laser/flight.png",
+          "width": 512,
+          "height": 512,
+          "rows": 8,
+          "columns": 8,
+          "framesPerDirection": 8,
+          "frameWidth": 64,
+          "frameHeight": 64,
+          "directionOrder": [
+            "N",
+            "NE",
+            "E",
+            "SE",
+            "S",
+            "SW",
+            "W",
+            "NW"
+          ],
+          "fps": 12,
+          "loop": true,
+          "anchor": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "padding": 0,
+          "spacing": 0
+        },
+        "impact": {
+          "file": "plasma_laser/impact.png",
+          "width": 512,
+          "height": 512,
+          "rows": 8,
+          "columns": 8,
+          "framesPerDirection": 8,
+          "frameWidth": 64,
+          "frameHeight": 64,
+          "directionOrder": [
+            "N",
+            "NE",
+            "E",
+            "SE",
+            "S",
+            "SW",
+            "W",
+            "NW"
+          ],
+          "fps": 10,
+          "loop": false,
+          "anchor": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "padding": 0,
+          "spacing": 0
+        },
+        "deflect": {
+          "file": "plasma_laser/deflect.png",
+          "width": 512,
+          "height": 512,
+          "rows": 8,
+          "columns": 8,
+          "framesPerDirection": 8,
+          "frameWidth": 64,
+          "frameHeight": 64,
+          "directionOrder": [
+            "N",
+            "NE",
+            "E",
+            "SE",
+            "S",
+            "SW",
+            "W",
+            "NW"
+          ],
+          "fps": 10,
+          "loop": false,
+          "anchor": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "padding": 0,
+          "spacing": 0
+        }
+      }
+    },
+    "lightning_bolt": {
+      "id": "lightning_bolt",
+      "name": "Drone Lightning Bolt",
+      "sourceUnit": "Z4P",
+      "states": {
+        "launch": {
+          "file": "lightning_bolt/launch.png",
+          "width": 512,
+          "height": 512,
+          "rows": 8,
+          "columns": 8,
+          "framesPerDirection": 8,
+          "frameWidth": 64,
+          "frameHeight": 64,
+          "directionOrder": [
+            "N",
+            "NE",
+            "E",
+            "SE",
+            "S",
+            "SW",
+            "W",
+            "NW"
+          ],
+          "fps": 10,
+          "loop": false,
+          "anchor": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "padding": 0,
+          "spacing": 0
+        },
+        "flight": {
+          "file": "lightning_bolt/flight.png",
+          "width": 512,
+          "height": 512,
+          "rows": 8,
+          "columns": 8,
+          "framesPerDirection": 8,
+          "frameWidth": 64,
+          "frameHeight": 64,
+          "directionOrder": [
+            "N",
+            "NE",
+            "E",
+            "SE",
+            "S",
+            "SW",
+            "W",
+            "NW"
+          ],
+          "fps": 12,
+          "loop": true,
+          "anchor": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "padding": 0,
+          "spacing": 0
+        },
+        "impact": {
+          "file": "lightning_bolt/impact.png",
+          "width": 512,
+          "height": 512,
+          "rows": 8,
+          "columns": 8,
+          "framesPerDirection": 8,
+          "frameWidth": 64,
+          "frameHeight": 64,
+          "directionOrder": [
+            "N",
+            "NE",
+            "E",
+            "SE",
+            "S",
+            "SW",
+            "W",
+            "NW"
+          ],
+          "fps": 10,
+          "loop": false,
+          "anchor": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "padding": 0,
+          "spacing": 0
+        },
+        "deflect": {
+          "file": "lightning_bolt/deflect.png",
+          "width": 512,
+          "height": 512,
+          "rows": 8,
+          "columns": 8,
+          "framesPerDirection": 8,
+          "frameWidth": 64,
+          "frameHeight": 64,
+          "directionOrder": [
+            "N",
+            "NE",
+            "E",
+            "SE",
+            "S",
+            "SW",
+            "W",
+            "NW"
+          ],
+          "fps": 10,
+          "loop": false,
+          "anchor": {
+            "x": 0.5,
+            "y": 0.5
+          },
+          "padding": 0,
+          "spacing": 0
+        }
+      }
+    }
+  }
+}

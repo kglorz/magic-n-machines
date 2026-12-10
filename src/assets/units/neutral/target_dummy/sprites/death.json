@@ -1,0 +1,22 @@
+{
+  "action": "death",
+  "frames": 10,
+  "fps": 10,
+  "loop": false,
+  "width": 1000,
+  "height": 800,
+  "frameWidth": 100,
+  "frameHeight": 100,
+  "rows": 8,
+  "columns": 10,
+  "directions": [
+    "N",
+    "NE",
+    "E",
+    "SE",
+    "S",
+    "SW",
+    "W",
+    "NW"
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "id": "knight-hop-study",
+  "category": "animation",
+  "faction": "humanity",
+  "classId": "knight",
+  "animation": "move",
+  "appearance": "Use the approved Knight's helmet, armor, cape, sword and shield. Match the silhouette, equipment and palette of the attached Knight sheets.",
+  "instructions": "Create a readable takeoff, airborne arc and landing for each facing. Keep the position and framing consistent within each cell.",
+  "layout": {
+    "rows": 8,
+    "columns": 8,
+    "frameWidth": 100,
+    "frameHeight": 100,
+    "fps": 8,
+    "anchor": {
+      "x": 0.5,
+      "y": 0.85
+    }
+  },
+  "provider": {
+    "kind": "gemini",
+    "model": "gemini-2.5-flash-image",
+    "aspectRatio": "1:1"
+  },
+  "processing": {
+    "background": {
+      "color": "#FF00FF",
+      "tolerance": 10
+    },
+    "resize": "majority",
+    "alphaThreshold": 128
+  }
+}

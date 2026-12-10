@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-08T13:26:20.282Z",
+  "units": {
+    "humanity:knight": {
+      "unitId": "knight",
+      "displayName": "Knight",
+      "folder": "units/humanity/knight",
+      "manifestPath": "units/humanity/knight/manifest.json"
+    },
+    "humanity:barbarian": {
+      "unitId": "barbarian",
+      "displayName": "Barbarian",
+      "folder": "units/humanity/barbarian",
+      "manifestPath": "units/humanity/barbarian/manifest.json"
+    },
+    "humanity:assassin": {
+      "unitId": "assassin",
+      "displayName": "Assassin",
+      "folder": "units/humanity/assassin",
+      "manifestPath": "units/humanity/assassin/manifest.json"
+    },
+    "humanity:archer": {
+      "unitId": "archer",
+      "displayName": "Archer",
+      "folder": "units/humanity/archer",
+      "manifestPath": "units/humanity/archer/manifest.json"
+    },
+    "humanity:mage": {
+      "unitId": "mage",
+      "displayName": "Mage",
+      "folder": "units/humanity/mage",
+      "manifestPath": "units/humanity/mage/manifest.json"
+    },
+    "machines:knight": {
+      "unitId": "e403",
+      "displayName": "E-403",
+      "folder": "units/machines/E-403",
+      "manifestPath": "units/machines/E-403/manifest.json"
+    },
+    "machines:barbarian": {
+      "unitId": "rzr",
+      "displayName": "rzr",
+      "folder": "units/machines/rzr",
+      "manifestPath": "units/machines/rzr/manifest.json"
+    },
+    "machines:assassin": {
+      "unitId": "exe",
+      "displayName": ".exe",
+      "folder": "units/machines/.exe",
+      "manifestPath": "units/machines/.exe/manifest.json"
+    },
+    "machines:archer": {
+      "unitId": "strider",
+      "displayName": "==>",
+      "folder": "units/machines/eq_eq_gt",
+      "manifestPath": "units/machines/eq_eq_gt/manifest.json"
+    },
+    "machines:mage": {
+      "unitId": "z4p",
+      "displayName": "Z4P",
+      "folder": "units/machines/Z4P",
+      "manifestPath": "units/machines/Z4P/manifest.json"
+    },
+    "npc:lex": {
+      "unitId": "lex",
+      "displayName": "Lex",
+      "folder": "world/npcs/lex",
+      "manifestPath": "world/npcs/lex/manifest.json"
+    }
+  },
+  "categories": [
+    "branding",
+    "factions",
+    "units/humanity",
+    "units/machines",
+    "combat/projectiles",
+    "combat/effects",
+    "combat/status",
+    "combat/callouts",
+    "combat/particles",
+    "battlefield",
+    "world",
+    "story",
+    "ui",
+    "audio",
+    "fonts",
+    "placeholders"
+  ]
+}

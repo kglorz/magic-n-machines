@@ -1,6 +1,5 @@
 {
-  "name": "MAGIC&MACHINES",
+  "name": "Magic & Machines",
   "description": "A single-player hex-grid tactical autobattler where an adaptive AI learns your formations using Genetic Algorithms and Particle Swarm Optimization.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "requestFramePermissions": []
 }

@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createYearLog } from '../../campaign/progression';
+import { createInitialCampaignState } from '../persistence';
+import { SeededRNG } from '../rng';
+import { runBattleSimulation } from '../simulator';
+import { benchmarkScenario, policyScenarios } from './benchmarkScenarios';
+import { evaluateEpochIntelligence } from './epochValidation';
+import { decidePromotion, summarizeEvaluation, validateCampaignTactics, type BenchmarkObservation } from './intelligenceEvaluation';
+import { initialPolicy } from './intelligencePolicy';
+import { ARCHETYPES } from './intelligenceTypes';
+import { isCurrentOutcome, sampleIntelligenceOpponents } from './opponentArchive';
+import { getEpochSearchParams } from './shared';
+import { deployPattern, extractPattern, legalDeployment, modelPlayer, uniqueBattleRecords } from './strategy';
+
+function observed(epoch: number, year: number, kind: typeof ARCHETYPES[number]) {
+  const fixture = benchmarkScenario('training', year, kind);
+  const state = {
+    ...createInitialCampaignState(), epoch, year, battleSeed: fixture.seed,
+    aiValorEarned: fixture.aiValor, playerValorEarned: fixture.playerValor,
+    aiFormation: fixture.aiFormation, playerFormation: fixture.playerFormation,
+  };
+  return createYearLog(state, runBattleSimulation({ ...state, seed: fixture.seed, isOverclock: fixture.isOverclock,
+    recordSnapshots: false, recordLogs: false }));
+}
+
+test('every benchmark archetype fits every Year and each partition has an independent seed', () => {
+  for (let year = 1; year <= 5; year++) {
+    for (const archetype of ARCHETYPES) {
+      const partitions = ['training', 'tactical', 'archive', 'promotion', 'holdout'] as const;
+      const fixtures = partitions.map((partition) => benchmarkScenario(partition, year, archetype));
+      assert.equal(new Set(fixtures.map((fixture) => fixture.seed)).size, partitions.length);
+      for (const fixture of fixtures) {
+        assert.ok(legalDeployment(fixture.aiFormation, 'ai', fixture.spaceCap, fixture.aiValor));
+        assert.ok(legalDeployment(fixture.playerFormation, 'player', fixture.spaceCap, fixture.playerValor));
+      }
+    }
+  }
+  assert.equal(new Set(policyScenarios('promotion').map((fixture) => fixture.archetype)).size, 10);
+  assert.equal(policyScenarios('holdout', true).length, 50);
+});
+
+test('upgraded late-Year patterns transfer legally and legacy deployments contribute only available evidence', () => {
+  const record = observed(1, 5, 'ranged');
+  const repeated = [record, { ...record, epoch: 2, battleId: 'epoch-2-year-5' }, {
+    ...record, epoch: 3, battleId: 'epoch-3-year-5', rulesVersion: undefined, telemetry: undefined,
+  }];
+  const profile = modelPlayer([...repeated, repeated[2]], isCurrentOutcome);
+  assert.equal(profile?.sampleCount, 3);
+  assert.equal(profile?.compositionChangeRate, 0);
+  assert.ok(profile && profile.appearances.archer > 0.9);
+  assert.ok(profile && profile.confidence < 0.55);
+  assert.equal(uniqueBattleRecords([record, { ...record, seed: 7 }]).length, 1);
+  assert.equal(isCurrentOutcome(repeated[2]), false);
+
+  const source = extractPattern(record.playerFormation, 'player');
+  const smaller = deployPattern(source, 'ai', 3, 0, new SeededRNG(511), 0);
+  assert.ok(legalDeployment(smaller, 'ai', 3, 0));
+  assert.equal(smaller.length, 3);
+  assert.ok(smaller.every((unit) => unit.tier === 1));
+  assert.ok(smaller.some((unit) => unit.classId === 'archer'));
+
+  const sampleOptions = { year: 1, spaceCap: 3, valorCap: 0, trainingHistory: repeated,
+    currentEpochLogs: [], behavior: profile, mode: 'progression' as const };
+  const samples = sampleIntelligenceOpponents(sampleOptions, new SeededRNG(37), 6);
+  assert.deepEqual(samples, sampleIntelligenceOpponents(sampleOptions, new SeededRNG(37), 6));
+  assert.ok(samples.every((sample) => legalDeployment(sample.formation, 'player', 3, 0) && !sample.isOverclock));
+  assert.ok(samples.some((sample) => sample.source === 'synthetic'));
+  assert.ok(samples.every((sample) => sample.source !== 'predicted'));
+});
+
+test('policy promotion needs a meaningful paired fitness gain without overall or category win regression', () => {
+  const row: BenchmarkObservation = { archetype: 'balanced', won: true, fitness: 0.6, hpMargin: 0.3,
+    survivorMargin: 1, survivalMargin: 0.25, durationMs: 1000, suddenDeath: false };
+  const before = ARCHETYPES.flatMap((archetype) => [
+    { ...row, archetype }, { ...row, archetype, won: false, fitness: 0.2 },
+  ]);
+  const challenger = before.map((observation) => ({ ...observation, fitness: observation.fitness + 0.03 }));
+  assert.equal(decidePromotion(summarizeEvaluation(before), summarizeEvaluation(challenger)), 'accepted');
+  assert.equal(decidePromotion(summarizeEvaluation(before), summarizeEvaluation(before)), 'retained');
+  assert.equal(decidePromotion(summarizeEvaluation(before), summarizeEvaluation(challenger.slice(1))), 'insufficient');
+  const regression = challenger.map((observation) => observation.archetype === 'infiltration'
+    ? { ...observation, won: false, fitness: 0 }
+    : { ...observation, won: true, fitness: 0.8 });
+  assert.equal(decidePromotion(summarizeEvaluation(before), summarizeEvaluation(regression)), 'retained');
+});
+
+test('a validation deadline preserves the incumbent and does not create a tactical revision', () => {
+  const incumbent = initialPolicy('normal');
+  const log = observed(1, 1, 'balanced');
+  const result = evaluateEpochIntelligence({ history: [], epochLogs: [log], sourceEpoch: 1,
+    incumbent, difficulty: 'normal', now: 1, budgetMs: 0 });
+  assert.equal(result.decision.status, 'deadline');
+  assert.equal(result.policy, incumbent);
+  assert.deepEqual(result.tacticalRevisions, []);
+  assert.equal(validateCampaignTactics(incumbent.tacticalWeights, incumbent.tacticalWeights, 0).status, 'deadline');
+
+  const normalStart = getEpochSearchParams('normal', 1, true);
+  const normalMastery = getEpochSearchParams('normal', 5, true);
+  assert.equal(normalStart.popSize, 20);
+  assert.equal(normalMastery.popSize, 28);
+  assert.deepEqual(getEpochSearchParams('normal', 50, true), normalMastery);
+  assert.equal(normalStart.timeBudgetMs, normalMastery.timeBudgetMs);
+  assert.equal(getEpochSearchParams('easy', 5, true).runPso, false);
+});

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "assets": {
+    "unit_fallback": {
+      "file": "unit_fallback.png",
+      "width": 32,
+      "height": 32
+    }
+  }
+}

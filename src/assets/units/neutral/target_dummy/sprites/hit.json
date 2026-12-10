@@ -1,0 +1,22 @@
+{
+  "action": "hit",
+  "frames": 4,
+  "fps": 12,
+  "loop": false,
+  "width": 400,
+  "height": 800,
+  "frameWidth": 100,
+  "frameHeight": 100,
+  "rows": 8,
+  "columns": 4,
+  "directions": [
+    "N",
+    "NE",
+    "E",
+    "SE",
+    "S",
+    "SW",
+    "W",
+    "NW"
+  ]
+}

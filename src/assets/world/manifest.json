@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "npcs": {
+    "lex": "world/npcs/lex/manifest.json"
+  }
+}
