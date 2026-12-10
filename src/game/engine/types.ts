@@ -14,6 +14,12 @@ export type GamePhase = 'PLAN' | 'AI_PREPARING' | 'PSO_TUNING' | 'BATTLE' | 'RES
 
 export type AppScreen = 'TITLE' | 'GAME' | 'EPOCH_SUMMARY';
 
+export type PlayerFaction = 'magic' | 'machine';
+
+export type AssetFaction = 'humanity' | 'machines';
+
+export type SaveSlotId = 1 | 2 | 3;
+
 export type ShapeType = 'square' | 'pentagon' | 'triangle' | 'circle' | 'hexagon';
 
 export interface AxialCoord {
@@ -409,6 +415,7 @@ export interface BattleTelemetrySummary {
 export interface BattleResult {
   battlefieldVersion?: number;
   rulesVersion?: number;
+  playerFaction?: PlayerFaction;
   winner: Team;
   ticks: number;
   durationMs: number;
@@ -469,6 +476,7 @@ export interface YearLog {
   optimizerStats?: { candidates: number; classAppearances: Record<UnitClassId, number> };
   epoch: number;
   year: number;
+  playerFaction?: PlayerFaction;
   playerFormation: PlacedUnit[];
   aiFormation: PlacedUnit[];
   playerWeights: ClassPSOProfile;
@@ -687,6 +695,8 @@ export interface GameSettings {
 }
 
 export interface CampaignState {
+  slotId?: SaveSlotId;
+  playerFaction?: PlayerFaction;
   intelligence?: CampaignIntelligence;
   pendingIntelligenceEpoch?: { epoch: number; difficulty: Difficulty };
   rulesVersion?: number;
@@ -723,4 +733,14 @@ export interface CampaignState {
   narrativeHistory?: NarrativeHistoryState;
   balanceStats: BalanceStats;
   tutorialCompleted: boolean;
+}
+
+export interface SaveSlotSummary {
+  slotId: SaveSlotId;
+  machineUnlocked: boolean;
+  highestEpochCleared: number;
+  lastPlayedFaction: PlayerFaction | null;
+  lastPlayedAt: number | null;
+  magic: CampaignState | null;
+  machine: CampaignState | null;
 }

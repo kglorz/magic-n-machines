@@ -1,5 +1,6 @@
 import { CLASS_BALANCE, CLASS_DEFS, MAGE_STATUS, getArcherRamp, getAssassinStealthConfig, getKnightReflectionPresentation } from './classes';
-import { BattleUnitState } from './types';
+import { getFactionResourceLabel, resolveTeamClassSide } from './factions';
+import { BattleUnitState, PlayerFaction } from './types';
 
 function fmtCleanStat(val: number): string {
   return Number.isInteger(val) ? String(val) : String(Number(val.toFixed(1)));
@@ -24,12 +25,15 @@ export interface UnitLiveSkillStatus {
 
 export function getUnitLiveSkillStatus(
   unit: BattleUnitState,
-  _allUnits: readonly BattleUnitState[] = []
+  _allUnits: readonly BattleUnitState[] = [],
+  playerFaction: PlayerFaction = 'magic'
 ): UnitLiveSkillStatus {
   const def = CLASS_DEFS[unit.classId];
   const { team } = unit;
-  const passiveName = def.passiveName[team];
-  const superName = def.superName[team];
+  const side = resolveTeamClassSide(team, playerFaction);
+  const resourceLabel = getFactionResourceLabel(side === 'ai' ? 'machine' : 'magic');
+  const passiveName = def.passiveName[side];
+  const superName = def.superName[side];
   const superReady = unit.energy >= unit.maxEnergy;
 
   const activeTags: UnitLiveSkillStatus['activeTags'] = [];
@@ -40,23 +44,22 @@ export function getUnitLiveSkillStatus(
     });
   }
   if ((unit.reflectiveShield ?? 0) > 0 && (unit.reflectiveShieldPct ?? 0) > 0) {
-    const pres = getKnightReflectionPresentation(unit.team);
+    const pres = getKnightReflectionPresentation(side);
     const reflPct = Math.round((unit.reflectiveShieldPct ?? 0) * 100);
     activeTags.push({
       label: `${pres.mechanicName} ${reflPct}% · Ranged`,
-      tone: unit.team === 'player' ? 'cyan' : 'rose',
+      tone: side === 'player' ? 'cyan' : 'rose',
     });
   }
   if (unit.tauntTicks > 0) {
     const sourceUnit = unit.tauntSourceId
       ? _allUnits.find((u) => u.id === unit.tauntSourceId)
       : undefined;
-    const sourceName = sourceUnit
-      ? CLASS_DEFS[sourceUnit.classId][sourceUnit.team === 'player' ? 'playerName' : 'aiName']
-      : team === 'player'
-        ? CLASS_DEFS.knight.aiName
-        : CLASS_DEFS.knight.playerName;
     const sourceTeam = sourceUnit?.team ?? (team === 'player' ? 'ai' : 'player');
+    const sourceSide = resolveTeamClassSide(sourceTeam, playerFaction);
+    const sourceName = sourceUnit
+      ? CLASS_DEFS[sourceUnit.classId][sourceSide === 'player' ? 'playerName' : 'aiName']
+      : CLASS_DEFS.knight[sourceSide === 'player' ? 'playerName' : 'aiName'];
     const sourceDominionCount = _allUnits.filter(
       (u) => u.team === sourceTeam && CLASS_DEFS[u.classId].tags.includes('dominion')
     ).length;
@@ -67,8 +70,9 @@ export function getUnitLiveSkillStatus(
     });
   }
   if (unit.freezeTicks > 0) {
+    const freezeSide = resolveTeamClassSide(unit.freezeSourceTeam ?? (team === 'player' ? 'ai' : 'player'), playerFaction);
     activeTags.push({
-      label: `${MAGE_STATUS.immobilized[unit.freezeSourceTeam ?? 'player']} (${(unit.freezeTicks / 20).toFixed(1)}s)`,
+      label: `${MAGE_STATUS.immobilized[freezeSide]} (${(unit.freezeTicks / 20).toFixed(1)}s)`,
       tone: 'cyan',
     });
   }
@@ -82,8 +86,9 @@ export function getUnitLiveSkillStatus(
     activeTags.push({ label: `Slowed -25% (${(unit.slowTicks / 20).toFixed(1)}s)`, tone: 'violet' });
   }
   if (unit.atkSlowTicks > 0 || unit.moveSlowTicks > 0) {
+    const fieldSide = resolveTeamClassSide(unit.fieldSourceTeam ?? (team === 'player' ? 'ai' : 'player'), playerFaction);
     activeTags.push({
-      label: `${MAGE_STATUS.field[unit.fieldSourceTeam ?? 'player']} (${(Math.max(unit.atkSlowTicks, unit.moveSlowTicks) / 20).toFixed(1)}s)`,
+      label: `${MAGE_STATUS.field[fieldSide]} (${(Math.max(unit.atkSlowTicks, unit.moveSlowTicks) / 20).toFixed(1)}s)`,
       tone: 'violet',
     });
   }
@@ -95,7 +100,7 @@ export function getUnitLiveSkillStatus(
     const remaining = `${(initialVanishTicks / 20).toFixed(1)}s`;
     activeTags.push({
       label: `Opening Stealth ${remaining} (+${stealthPct}% SPD · Attack/Super ok)`,
-      compactLabel: `${team === 'ai' ? 'Opening cloak' : 'Opening stealth'} ${remaining}`,
+      compactLabel: `${side === 'ai' ? 'Opening cloak' : 'Opening stealth'} ${remaining}`,
       tone: 'violet',
     });
   }
@@ -103,7 +108,7 @@ export function getUnitLiveSkillStatus(
     const remaining = `${(killVanishTicks / 20).toFixed(1)}s`;
     activeTags.push({
       label: `Kill Stealth ${remaining} (+${stealthPct}% SPD · Breaks on offense)`,
-      compactLabel: `${team === 'ai' ? 'Takedown cloak' : 'Takedown stealth'} ${remaining}`,
+      compactLabel: `${side === 'ai' ? 'Takedown cloak' : 'Takedown stealth'} ${remaining}`,
       tone: 'violet',
     });
   }
@@ -162,28 +167,28 @@ export function getUnitLiveSkillStatus(
     }
     case 'mage': {
       const pct = Math.round((unit.tier >= 2 ? CLASS_BALANCE.mageSplashPctT2 : CLASS_BALANCE.mageSplashPctT1) * 100);
-      passiveStatus = `${unit.team === 'ai' ? 'Electrical arcs' : 'Fire splash'} · ${pct}% ATK to ${unit.tier >= 2 ? 4 : 2} far-side hexes`;
+      passiveStatus = `${side === 'ai' ? 'Electrical arcs' : 'Fire splash'} · ${pct}% ATK to ${unit.tier >= 2 ? 4 : 2} far-side hexes`;
       passiveActiveHighlight = false;
       break;
     }
   }
 
   const superStatus = superReady
-    ? 'Mana full'
-    : `Charging ${unit.energy}/${unit.maxEnergy} Mana`;
+    ? `${resourceLabel} full`
+    : `Charging ${unit.energy}/${unit.maxEnergy} ${resourceLabel}`;
 
   return {
-    basicAttackName: def.basicAttackName[team],
+    basicAttackName: def.basicAttackName[side],
     passiveName,
     passiveStatus,
     passiveActiveHighlight,
     passiveTier2Unlocked: unit.tier >= 2,
-    passiveTier2Text: def.passiveTier2[team],
+    passiveTier2Text: def.passiveTier2[side],
     superName,
     superStatus,
     superReady,
     superTier3Unlocked: unit.tier >= 3,
-    superTier3Text: def.superTier3[team],
+    superTier3Text: def.superTier3[side],
     activeTags,
     isFrenzied,
     healReadyOnNextHit,

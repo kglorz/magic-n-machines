@@ -1,10 +1,7 @@
 import { useMemo, useState } from 'react';
 import { canAdvanceEpoch } from '../campaign/progression';
 import { getChronicleYears, getEpochChampion, getEpochDistinction, getEpochTransmission, getEpochWinner } from '../engine/epochChronicle';
-import { CLASS_DEFS } from '../engine/classes';
 import { axialToOffset, BATTLEFIELD_CONFIG } from '../engine/hex';
-import { intelligenceStage, isCurrentPolicy } from '../engine/optimization/intelligencePolicy';
-import type { IntelligenceUpdate } from '../engine/optimization/intelligenceTypes';
 import { formatSec, formatWholeNumber, getUnitDisplayName, getUnitTierLabel } from '../engine/telemetry';
 import type { CampaignState, PlacedUnit, Team, YearLog } from '../engine/types';
 import { FactionEmblemIcon, SplitLogoIcon } from './ApprovedAssetIcons';
@@ -21,8 +18,6 @@ interface EpochSummaryScreenProps {
   onHome: () => void;
   onReplayYearLog: (log: YearLog) => void;
   onCommitAndAdvance: () => void;
-  intelligenceUpdate?: IntelligenceUpdate;
-  intelligencePending: boolean;
   onRetryEpoch: () => void;
 }
 
@@ -167,44 +162,7 @@ function EpochStatistics({ campaign, years }: {
   );
 }
 
-function IntelligenceReport({ campaign, update, pending }: {
-  campaign: CampaignState; update?: IntelligenceUpdate; pending: boolean;
-}) {
-  const saved = campaign.intelligence;
-  const active = saved?.policy && isCurrentPolicy(saved.policy) ? saved.policy : undefined;
-  const last = saved?.lastUpdate;
-  const promoted = update?.decision.status === 'accepted';
-  const status = pending ? 'Validation pending' : update?.decision.status === 'accepted' ? 'Policy validated for the next Epoch'
-    : update?.decision.status === 'retained' ? 'Existing policy retained'
-      : update?.decision.status === 'deadline' || update?.decision.status === 'unavailable' ? 'Validation unavailable'
-        : update?.decision.status === 'insufficient' || !campaign.currentEpochLogs.length ? 'Insufficient evidence' : 'Observations recorded';
-  const behavior = update?.policy.behavior ?? active?.behavior;
-  const primary = behavior && behavior.confidence >= 0.55 && behavior.compositionChangeRate <= 0.6
-    ? (Object.keys(behavior.proportions) as (keyof typeof behavior.proportions)[]).find((cls) =>
-        behavior.appearances[cls] >= 0.65 && behavior.proportions[cls] >= 0.4)
-    : undefined;
-  const benchmark = promoted ? update?.decision : last?.decision.status === 'accepted' ? last.decision : undefined;
-  const profiles = saved?.tacticalRevisions ?? [];
-  const outstanding = campaign.currentEpochLogs.length;
-  return (
-    <section className="epoch-chronicle-honor" aria-labelledby="epoch-chronicle-intelligence">
-      <div className="epoch-chronicle-honor-heading">
-        <PixelUiIcon name="chart" size={15} />
-        <h2 id="epoch-chronicle-intelligence">H.I.M. Intelligence Report</h2>
-      </div>
-      <strong>{intelligenceStage(campaign.epoch)} · Policy revision {active?.revision ?? 0}</strong>
-      <p>{campaign.trainingHistory.length} committed battle records · {active?.archive.length ?? 0} validated strategies · Tactical revision {active?.tacticalProfileId ? profiles[0]?.revision ?? 0 : 0}</p>
-      <p aria-live="polite">{status}{outstanding > 0 && ` · ${outstanding} ${outstanding === 1 ? 'record awaits' : 'records await'} commit`}</p>
-      {promoted && <p>Next Epoch · Policy revision {update.policy.revision} · {update.policy.archive.length} validated strategies
-        {update.policy.tacticalProfileId !== active?.tacticalProfileId && ' · New tactical profile validated'}</p>}
-      {benchmark?.incumbent && benchmark.challenger && <p>Paired benchmark win rate {formatPercent(benchmark.incumbent.winRate)} → {formatPercent(benchmark.challenger.winRate)} across {benchmark.challenger.samples} trials</p>}
-      {primary && <p>Next objective · Test deployments against recurring {CLASS_DEFS[primary].playerName} formations.</p>}
-    </section>
-  );
-}
-
-export function EpochSummaryScreen({ campaign, colorBlindMode, reveal, initialYear, onHome, onReplayYearLog, onCommitAndAdvance, onRetryEpoch,
-  intelligenceUpdate, intelligencePending }: EpochSummaryScreenProps) {
+export function EpochSummaryScreen({ campaign, colorBlindMode, reveal, initialYear, onHome, onReplayYearLog, onCommitAndAdvance, onRetryEpoch }: EpochSummaryScreenProps) {
   const { epoch, playerWins, aiWins, currentEpochLogs, lastBattleResult, lastExplanation, narrativeHistory } = campaign;
   const years = useMemo(() => getChronicleYears(currentEpochLogs, lastBattleResult), [currentEpochLogs, lastBattleResult]);
   const closingYear = years.at(-1);
@@ -289,7 +247,6 @@ export function EpochSummaryScreen({ campaign, colorBlindMode, reveal, initialYe
           )}
         </div>
         <CampaignTransmission quote={transmission} />
-        <IntelligenceReport campaign={campaign} update={intelligenceUpdate} pending={intelligencePending} />
 
         <footer className="epoch-chronicle-actions">
           <div>

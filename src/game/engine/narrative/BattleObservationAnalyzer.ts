@@ -52,15 +52,6 @@ function emptyClassStats(): ClassPerformanceStats {
     cloneKills: 0,
     superRelocations: 0,
     postKillMoves: 0,
-    eligibleRangedAttacksAbsorbed: 0,
-    eligibleShieldAbsorbed: 0,
-    reflectionDamageBudget: 0,
-    retaliationProjectilesLaunched: 0,
-    retaliationImpacts: 0,
-    retaliationCancelled: 0,
-    reflectedDamageAbsorbedByShields: 0,
-    reflectedHpDamageDealt: 0,
-    reflectedKills: 0,
   };
 }
 
@@ -251,15 +242,6 @@ function populateClassStats(
       entry.cloneKills += ut.cloneKills ?? 0;
       entry.superRelocations += ut.superRelocations ?? 0;
       entry.postKillMoves += ut.postKillMoves ?? 0;
-      entry.eligibleRangedAttacksAbsorbed += ut.eligibleRangedAttacksAbsorbed ?? 0;
-      entry.eligibleShieldAbsorbed += ut.eligibleShieldAbsorbed ?? 0;
-      entry.reflectionDamageBudget += ut.reflectionDamageBudget ?? 0;
-      entry.retaliationProjectilesLaunched += ut.retaliationProjectilesLaunched ?? 0;
-      entry.retaliationImpacts += ut.retaliationImpacts ?? 0;
-      entry.retaliationCancelled += ut.retaliationCancelled ?? 0;
-      entry.reflectedDamageAbsorbedByShields += ut.reflectedDamageAbsorbedByShields ?? 0;
-      entry.reflectedHpDamageDealt += ut.reflectedHpDamageDealt ?? 0;
-      entry.reflectedKills += ut.reflectedKills ?? 0;
     }
   } else if (battleResult) {
     for (const fu of battleResult.finalUnits) {

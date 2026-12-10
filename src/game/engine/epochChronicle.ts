@@ -9,7 +9,7 @@ export function getEpochWinner(playerWins: number, aiWins: number): Team | null 
 
 export function recordYearChronicle(result: BattleResult): YearChronicleTelemetry | undefined {
   if (!result.telemetry?.units.length) return undefined;
-  const mvp = computeBattleMvp(result, result.telemetry);
+  const mvp = computeBattleMvp(result, result.telemetry, result.playerFaction);
   return {
     enteredSuddenDeath: result.telemetry.enteredSuddenDeath,
     mvp: mvp ? {

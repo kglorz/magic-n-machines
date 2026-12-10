@@ -305,10 +305,10 @@ interface WispParticle {
 type HexPulseWave = {
   age: number;
   duration: number;
-} & (
-  { kind: 'cell'; originQ: number; originR: number; maxRing: number; color: 'blue' | 'red' | 'orange' }
-  | { kind: KnightPulseKind; footprint: KnightPulseFootprint; team: Team }
-);
+  kind: KnightPulseKind;
+  footprint: KnightPulseFootprint;
+  team: Team;
+};
 
 interface StealthAfterimage {
   unitId: string;
@@ -1003,15 +1003,6 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
           playSuperImpactSound(true, eff.team);
         }
       } else if (eff.type === 'barbarian_cleave') {
-        hexPulsesRef.current.push({
-          originQ: eff.q,
-          originR: eff.r,
-          age: 0,
-          duration: 0.56,
-          maxRing: 1,
-          color: 'orange',
-          kind: 'cell',
-        });
         if (allowTickAudio) {
           playSuperImpactSound(true, eff.team);
         }
@@ -2205,68 +2196,11 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
             ctx.fillText(`${h.q},${h.r}`, center.x, center.y + ARENA_HEX_RADIUS * 0.76);
           }
 
-          // Outward color pulse across ground hexes from the Barbarian ability.
-          if (isBattleView && hexPulsesRef.current.length > 0) {
-            let bestPulse = 0;
-            let bestScale = 0.72;
-            let bestColor: 'blue' | 'red' | 'orange' = 'blue';
-            for (const hp of hexPulsesRef.current) {
-              if (hp.kind !== 'cell') continue;
-              const d = hexDistance({ q: hp.originQ, r: hp.originR }, h);
-              if (d > hp.maxRing) continue;
-              const waveR = (hp.age / hp.duration) * (hp.maxRing + 0.9);
-              const diff = Math.abs(waveR - d);
-              if (diff < 1.05) {
-                const fade = 1 - Math.max(0, hp.age / hp.duration - 0.55) / 0.45;
-                const strength = (1 - diff / 1.05) * Math.max(0, fade);
-                if (strength > bestPulse) {
-                  bestPulse = strength;
-                  bestScale = 0.56 + (1 - diff / 1.05) * 0.34;
-                  bestColor = hp.color;
-                }
-              }
-            }
-            if (bestPulse > 0.04) {
-              const fillRgba =
-                bestColor === 'red'
-                  ? `rgba(239, 68, 68, ${(bestPulse * 0.36).toFixed(2)})`
-                  : bestColor === 'orange'
-                    ? `rgba(249, 115, 22, ${(bestPulse * 0.34).toFixed(2)})`
-                    : `rgba(56, 189, 248, ${(bestPulse * 0.36).toFixed(2)})`;
-              const strokeRgba =
-                bestColor === 'red'
-                  ? `rgba(254, 202, 202, ${(bestPulse * 0.85).toFixed(2)})`
-                  : bestColor === 'orange'
-                    ? `rgba(253, 186, 116, ${(bestPulse * 0.85).toFixed(2)})`
-                    : `rgba(186, 230, 253, ${(bestPulse * 0.85).toFixed(2)})`;
-              const innerRgba =
-                bestColor === 'red'
-                  ? `rgba(248, 113, 113, ${(bestPulse * 0.72).toFixed(2)})`
-                  : bestColor === 'orange'
-                    ? `rgba(251, 146, 60, ${(bestPulse * 0.7).toFixed(2)})`
-                    : `rgba(224, 242, 254, ${(bestPulse * 0.65).toFixed(2)})`;
-
-              ctx.save();
-              traceHexPolygon(ctx, center, ARENA_HEX_RADIUS - 1.5);
-              ctx.fillStyle = fillRgba;
-              ctx.fill();
-              ctx.lineWidth = 1.6 + bestPulse * 1.4;
-              ctx.strokeStyle = strokeRgba;
-              ctx.stroke();
-
-              traceHexPolygon(ctx, center, (ARENA_HEX_RADIUS - 1.5) * bestScale);
-              ctx.lineWidth = 1.4;
-              ctx.strokeStyle = innerRgba;
-              ctx.stroke();
-              ctx.restore();
-            }
-          }
         }
 
         const drawKnightPulses = (layer: KnightPulseLayer) => {
           if (!isBattleView) return;
           for (const hp of hexPulsesRef.current) {
-            if (hp.kind === 'cell') continue;
             drawKnightPulse(
               ctx,
               hp.footprint,

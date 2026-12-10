@@ -8,7 +8,9 @@ import {
   type UnitAnimationPlaybackSpec,
 } from '../../shared/assets';
 import { DIR_ANGLES_RAD } from '../engine/hex';
-import type { Team, UnitClassId } from '../engine/types';
+import type { AssetFaction, Team, UnitClassId } from '../engine/types';
+
+export type TeamOrFaction = Team | AssetFaction;
 
 export type SpriteAnimation =
   | 'idle'
@@ -46,7 +48,7 @@ export function preloadScreenAssets(screen: ScreenPreloadTarget): Promise<void> 
 }
 
 export function preloadMatchSprites(
-  units: Array<{ team: Team; classId: UnitClassId }>,
+  units: Array<{ team: TeamOrFaction; classId: UnitClassId }>,
   animations?: string[]
 ): Promise<void> {
   if (typeof Image === 'undefined') {
@@ -56,7 +58,7 @@ export function preloadMatchSprites(
 }
 
 export function getUnitAnimationSpec(
-  team: Team,
+  team: TeamOrFaction,
   classId: UnitClassId,
   animation: SpriteAnimation
 ): UnitAnimationPlaybackSpec {
@@ -89,7 +91,7 @@ function normalizeAnchorCoord(val: number | undefined, extent: number, fallback:
 
 export function drawUnitSprite(
   ctx: CanvasRenderingContext2D,
-  team: Team,
+  team: TeamOrFaction,
   classId: UnitClassId,
   animation: SpriteAnimation,
   facingDir: number,
@@ -115,7 +117,7 @@ export function drawUnitSprite(
 }
 
 export function hasUnitSpriteLoaded(
-  team: Team,
+  team: TeamOrFaction,
   classId: UnitClassId,
   animation: SpriteAnimation = 'idle'
 ): boolean {

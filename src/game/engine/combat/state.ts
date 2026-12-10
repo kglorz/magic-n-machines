@@ -2,7 +2,7 @@ import type { AbilityCastId, SynergyTag } from '../classes';
 import type { SeededRNG } from '../rng';
 import type {
   AxialCoord, BattleTacticalTelemetry, BattleUnitState, BattleUnitTelemetry, ClassPSOProfile,
-  CombatLogEntry, PlacedUnit, RetaliationProjectileState, Team, VisualEffect,
+  CombatLogEntry, PlacedUnit, PlayerFaction, RetaliationProjectileState, Team, VisualEffect,
 } from '../types';
 
 export interface TrainingDemoUnitOverride {
@@ -52,6 +52,7 @@ export interface SimulationOptions {
   assassinExperiment?: 'opening-stealth' | 'teleport-reach' | 'opening-mobility';
   balanceOverrides?: BalanceOverrides;
   trainingDemo?: TrainingDemoConfig;
+  playerFaction?: PlayerFaction;
 }
 
 export interface SimContext {
@@ -67,6 +68,7 @@ export interface SimContext {
   recordSnapshots: boolean;
   recordLogs: boolean;
   recordTelemetry: boolean;
+  playerFaction: PlayerFaction;
   logs: CombatLogEntry[];
   effects: VisualEffect[];
   effectSeq: number;

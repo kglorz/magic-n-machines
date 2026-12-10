@@ -115,14 +115,19 @@ export class AssetLoader {
   }
 
   async preloadMatchUnits(
-    units: Array<{ team: 'player' | 'ai'; classId: UnitClassKey }>,
+    units: Array<{ team: 'player' | 'ai' | 'humanity' | 'machines'; classId: UnitClassKey }>,
     animations?: string[]
   ): Promise<void> {
     await this.storage.init();
     const seen = new Set<string>();
     const tasks: Array<Promise<void>> = [];
     for (const u of units) {
-      const faction = u.team === 'player' ? 'humanity' : 'machines';
+      const faction =
+        u.team === 'humanity' || u.team === 'machines'
+          ? u.team
+          : u.team === 'player'
+            ? 'humanity'
+            : 'machines';
       const key = `${faction}:${u.classId}`;
       if (seen.has(key)) continue;
       seen.add(key);

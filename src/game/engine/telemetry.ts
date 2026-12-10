@@ -1,9 +1,11 @@
 import { CLASS_DEFS, getTierDisplayName } from './classes';
+import { resolveTeamAssetFaction, resolveTeamClassSide } from './factions';
 import {
   BattleResult,
   BattleTelemetrySummary,
   BattleUnitState,
   BattleUnitTelemetry,
+  PlayerFaction,
   Team,
   TeamBattleTelemetry,
   UnitClassId,
@@ -11,16 +13,25 @@ import {
 
 const NORMAL_COMBAT_LIMIT_MS = 30000;
 
-export function getUnitFactionLabel(team: Team): string {
-  return team === 'player' ? 'Humanity' : 'Machines';
+export function getUnitFactionLabel(team: Team, playerFaction: PlayerFaction = 'magic'): string {
+  return resolveTeamAssetFaction(team, playerFaction) === 'humanity' ? 'Humanity' : 'Machines';
 }
 
-export function getUnitDisplayName(team: Team, classId: UnitClassId): string {
-  return team === 'player' ? CLASS_DEFS[classId].playerName : CLASS_DEFS[classId].aiName;
+export function getUnitDisplayName(
+  team: Team,
+  classId: UnitClassId,
+  playerFaction: PlayerFaction = 'magic'
+): string {
+  const side = resolveTeamClassSide(team, playerFaction);
+  return side === 'player' ? CLASS_DEFS[classId].playerName : CLASS_DEFS[classId].aiName;
 }
 
-export function getUnitTierLabel(team: Team, tier: 1 | 2 | 3): string {
-  return getTierDisplayName(tier, team);
+export function getUnitTierLabel(
+  team: Team,
+  tier: 1 | 2 | 3,
+  playerFaction: PlayerFaction = 'magic'
+): string {
+  return getTierDisplayName(tier, resolveTeamClassSide(team, playerFaction));
 }
 
 /**
@@ -28,7 +39,8 @@ export function getUnitTierLabel(team: Team, tier: 1 | 2 | 3): string {
  * only when two or more units on the same team share a classId.
  */
 export function getStableUnitLabels(
-  units: readonly Pick<BattleUnitState | BattleUnitTelemetry, 'id' | 'team' | 'classId'>[]
+  units: readonly Pick<BattleUnitState | BattleUnitTelemetry, 'id' | 'team' | 'classId'>[],
+  playerFaction: PlayerFaction = 'magic'
 ): Map<string, string> {
   const counts = new Map<string, number>();
   const grouped = new Map<string, Array<{ id: string; team: Team; classId: UnitClassId }>>();
@@ -47,7 +59,7 @@ export function getStableUnitLabels(
       a.id.localeCompare(b.id, undefined, { numeric: true, sensitivity: 'base' })
     );
     sorted.forEach((unit, index) => {
-      const baseName = getUnitDisplayName(unit.team, unit.classId);
+      const baseName = getUnitDisplayName(unit.team, unit.classId, playerFaction);
       labels.set(unit.id, sorted.length > 1 ? `${baseName} #${index + 1}` : baseName);
     });
   }
@@ -59,7 +71,10 @@ export function getStableUnitLabels(
  * Returns authoritative telemetry when present on BattleResult, or derives
  * a safe, non-fabricated fallback summary from archived BattleResult fields.
  */
-export function getBattleTelemetry(result: BattleResult): BattleTelemetrySummary {
+export function getBattleTelemetry(
+  result: BattleResult,
+  _playerFaction?: PlayerFaction
+): BattleTelemetrySummary {
   if (result.telemetry) {
     return result.telemetry;
   }

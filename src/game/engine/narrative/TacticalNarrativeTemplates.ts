@@ -64,21 +64,6 @@ export const TACTICAL_TEMPLATES: readonly TacticalTemplateSpec[] = [
     responseStatus: 'candidate',
   },
   {
-    templateId: 'tac_inefficient_targeting_retaliation',
-    category: 'inefficient_targeting',
-    compatibleStages: 'all',
-    requiredEvidence: ['retaliation_exposure'],
-    compatibleOutcomes: 'all',
-    statement:
-      'My ranged units continued attacking active barriers despite suffering retaliatory damage.',
-    compactStatement:
-      'My ranged units kept firing into active barriers despite retaliatory damage.',
-    observationLabel: 'Observed inefficiency',
-    observationTitle: 'Shield retaliation exposure',
-    proposedResponse: 'Target prioritization',
-    responseStatus: 'candidate',
-  },
-  {
     templateId: 'tac_incomplete_eliminations_archer',
     category: 'incomplete_eliminations',
     compatibleStages: 'all',
@@ -403,24 +388,6 @@ export const TACTICAL_TEMPLATES: readonly TacticalTemplateSpec[] = [
     proposedResponse: 'Retain vanguard parameters',
     responseStatus: 'retain',
   },
-  {
-    templateId: 'tac_effective_defense_knight_reflection',
-    category: 'effective_defensive_behavior',
-    compatibleStages: 'all',
-    requiredEvidence: ['knight_reflection_success'],
-    compatibleOutcomes: 'all',
-    requiredClasses: ['knight'],
-    preferredClass: 'knight',
-    isSuccess: true,
-    statement:
-      'My defensive barriers redirected your offensive output with satisfactory efficiency.',
-    compactStatement:
-      'My defensive barriers redirected your offensive firepower efficiently.',
-    observationLabel: 'Observed success',
-    observationTitle: 'Reactive defense',
-    proposedResponse: 'Retain shield activation behavior',
-    responseStatus: 'retain',
-  },
 
   // 14. effective_area_damage (Z4P / rzr / ==>)
   {
@@ -498,10 +465,7 @@ export function pickTacticalTemplate(params: {
   });
 
   if (candidates.length > 0) {
-    const maxEv = Math.max(...candidates.map((c) => c.requiredEvidence.length));
-    const deepest = candidates.filter((c) => c.requiredEvidence.length === maxEv);
-    const pool = deepest.length > 0 ? deepest : candidates;
-    return pool[Math.abs(params.seed) % pool.length];
+    return candidates[Math.abs(params.seed) % candidates.length];
   }
 
   const byCat = TACTICAL_TEMPLATES.filter((t) => t.category === params.category);

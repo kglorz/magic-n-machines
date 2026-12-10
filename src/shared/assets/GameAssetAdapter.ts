@@ -105,29 +105,34 @@ export function sliceSpriteFrame(
 export class GameAssetAdapter {
   constructor(private readonly assets = assetManager) {}
 
-  getUnitFolderSpec(team: 'player' | 'ai', classId: UnitClassKey) {
-    const faction = team === 'player' ? 'humanity' : 'machines';
+  private toAssetFaction(team: 'player' | 'ai' | 'humanity' | 'machines'): 'humanity' | 'machines' {
+    return team === 'player' || team === 'humanity' ? 'humanity' : 'machines';
+  }
+
+  getUnitFolderSpec(team: 'player' | 'ai' | 'humanity' | 'machines', classId: UnitClassKey) {
+    const faction = this.toAssetFaction(team);
     return UNIT_ASSET_FOLDERS[faction][classId];
   }
 
-  getDisplayName(team: 'player' | 'ai', classId: UnitClassKey): string {
+  getDisplayName(team: 'player' | 'ai' | 'humanity' | 'machines', classId: UnitClassKey): string {
     return this.getUnitFolderSpec(team, classId).displayName;
   }
 
-  getAbilityMapping(team: 'player' | 'ai', classId: UnitClassKey) {
-    const faction = team === 'player' ? 'humanity' : 'machines';
+  getAbilityMapping(team: 'player' | 'ai' | 'humanity' | 'machines', classId: UnitClassKey) {
+    const faction = this.toAssetFaction(team);
     return ABILITY_ASSET_REGISTRY[faction][classId];
   }
 
   getUnitAnimationSpec(
-    team: 'player' | 'ai',
+    team: 'player' | 'ai' | 'humanity' | 'machines',
     classId: UnitClassKey,
     animation: string
   ): UnitAnimationPlaybackSpec {
-    const resolved = this.assets.resolveUnitSprite(team, classId, animation);
+    const faction = this.toAssetFaction(team);
+    const resolved = this.assets.resolveUnitSprite(faction, classId, animation);
     const meta =
       resolved?.metadata ??
-      this.assets.resolver.getUnitAnimationMetadata(team, classId, animation);
+      this.assets.resolver.getUnitAnimationMetadata(faction, classId, animation);
     if (meta) {
       return {
         frameCount: meta.framesPerDirection || meta.columns || 8,
@@ -137,7 +142,7 @@ export class GameAssetAdapter {
       };
     }
     return {
-      frameCount: animation === 'super' && !(team === 'ai' && classId === 'assassin') ? 12 : 8,
+      frameCount: animation === 'super' && !(faction === 'machines' && classId === 'assassin') ? 12 : 8,
       fps: 8,
       loop: animation === 'idle' || animation === 'passive' || animation === 'float',
       resolvedAnimation: animation,
@@ -145,7 +150,7 @@ export class GameAssetAdapter {
   }
 
   resolveAndGetUnitFrameSync(
-    team: 'player' | 'ai',
+    team: 'player' | 'ai' | 'humanity' | 'machines',
     classId: UnitClassKey,
     animation: string,
     facingDirOrAngle: number,
@@ -168,7 +173,7 @@ export class GameAssetAdapter {
   }
 
   getUnitPortraitAsset(
-    team: 'player' | 'ai',
+    team: 'player' | 'ai' | 'humanity' | 'machines',
     classId: UnitClassKey,
     variant: PortraitVariant = 'bust'
   ): ResolvedAsset | null {

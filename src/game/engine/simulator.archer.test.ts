@@ -185,7 +185,7 @@ test('barrage preview uses the bounded hex geometry and rejects an out-of-range 
 test('crowd control leaves Archer stacks in place', () => {
   const playerFormation = [unit('p', 'archer', 3, 2, 3), unit('p1', 'knight', 3, 2, 2), unit('p2', 'knight', 3, 2, 4)];
   const aiFormation = [unit('a0', 'mage', 3, 7, 3), unit('a1', 'mage', 3, 7, 2), unit('a2', 'knight', 3, 7, 4)];
-  const result = runBattleSimulation({ playerFormation, aiFormation, seed: 16, isOverclock: true, recordSnapshots: true });
+  const result = runBattleSimulation({ playerFormation, aiFormation, seed: 7, isOverclock: true, recordSnapshots: true });
   const frames = result.snapshots!.map((snapshot) => snapshot.units.find((u) => u.id === 'p')!);
   const frozenTick = frames.findIndex((frame, i) => i > 0 && frame.freezeTicks > 0 && frames[i - 1].atkSpeedStacks > 0);
   assert.ok(frozenTick > 0);

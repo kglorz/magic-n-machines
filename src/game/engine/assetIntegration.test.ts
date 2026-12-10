@@ -22,8 +22,11 @@ import { drawRedBarrierBubble } from '../../engine/spriteVfx';
 import { getArcherSuperBowTipOffset } from '../../engine/archerSprites';
 import { BOARD_EFFECT_BLUEPRINT } from '../../engine/boardEffects';
 import {
+  DEFAULT_ARENA_COORD_MAPPER,
+  drawKnightPulse,
   getAssassinSuperPoseState,
   getAssassinSuperSequenceSpec,
+  getKnightPulseFootprint,
 } from '../components/arenaVisualEffects';
 import {
   buildHourglassCountdownGrid,
@@ -456,4 +459,113 @@ test('Assassin and .exe Super sequences follow Sprite Studio dive, teleport, boa
     trainingSrc.includes("eff.type === 'aoe_ring' && eff.classId === 'knight'"),
     'TrainingGroundsCanvas must gate aoe_ring ground pulses to Knight/E-403 only'
   );
+  assert.ok(
+    !hexBoardSrc.includes("color: 'orange'"),
+    'HexBoardCanvas must not emit an orange ground hex pulse under Barbarian or RZR super'
+  );
+});
+
+test('Knight and E-403 taunt pulses draw rich inner textures inside clipped hex-range outlines and stroke dark + faction outlines', () => {
+  for (const team of ['player', 'ai'] as const) {
+    const footprint = getKnightPulseFootprint(
+      { q: 0, r: 0, type: 'taunt_ring', casterTier: 1 },
+      DEFAULT_ARENA_COORD_MAPPER,
+    );
+    const strokesAfterRestore: Array<{ strokeStyle: string; lineWidth: number; ops: string[] }> = [];
+    let clippedStrokes = 0;
+    let clippedFillRects = 0;
+    let clippedArcs = 0;
+    let currentOps: string[] = [];
+    let savedDepth = 0;
+    let clipDepth: number | null = null;
+    const mockCtx = {
+      globalAlpha: 1,
+      lineJoin: 'miter',
+      lineCap: 'butt',
+      strokeStyle: '#000000',
+      fillStyle: '#000000',
+      lineWidth: 1,
+      save() { savedDepth += 1; },
+      restore() {
+        if (clipDepth === savedDepth) clipDepth = null;
+        savedDepth -= 1;
+      },
+      clip() { clipDepth = savedDepth; },
+      beginPath() { currentOps = []; },
+      moveTo(x: number, y: number) { currentOps.push(`M:${x.toFixed(1)},${y.toFixed(1)}`); },
+      lineTo(x: number, y: number) { currentOps.push(`L:${x.toFixed(1)},${y.toFixed(1)}`); },
+      closePath() { currentOps.push('Z'); },
+      arc(x: number, y: number, r: number) {
+        if (clipDepth !== null) clippedArcs += 1;
+        currentOps.push(`ARC:${x.toFixed(1)},${y.toFixed(1)},${r.toFixed(1)}`);
+      },
+      fill() {},
+      fillRect() {
+        if (clipDepth !== null) clippedFillRects += 1;
+      },
+      setLineDash() {},
+      lineDashOffset: 0,
+      createRadialGradient() {
+        return { addColorStop() {} };
+      },
+      stroke() {
+        if (clipDepth === null) {
+          strokesAfterRestore.push({
+            strokeStyle: String(mockCtx.strokeStyle),
+            lineWidth: mockCtx.lineWidth,
+            ops: [...currentOps],
+          });
+        } else {
+          clippedStrokes += 1;
+        }
+      },
+    };
+
+    drawKnightPulse(mockCtx as unknown as CanvasRenderingContext2D, footprint, 0.35, team, 'taunt', 'area');
+    const factionHex = team === 'player' ? '#48C7FF' : '#EF4444';
+    assert.ok(
+      strokesAfterRestore.some((s) => s.strokeStyle === '#101621' && s.ops.some((op) => op.startsWith('M:'))),
+      `Expected dark contrast perimeter outline for ${team} taunt pulse`
+    );
+    assert.ok(
+      strokesAfterRestore.some((s) => s.strokeStyle === factionHex && s.ops.some((op) => op.startsWith('M:'))),
+      `Expected ${factionHex} perimeter outline for ${team} taunt pulse`
+    );
+    if (team === 'player') {
+      assert.ok(clippedArcs >= 20, 'Expected Knight bubble pulse to draw concentric ripples, micro-bubbles, and glints');
+      assert.ok(clippedStrokes >= 10, 'Expected Knight bubble pulse to stroke inner caustic rings and micro-bubble rims');
+    } else {
+      assert.ok(clippedFillRects >= 30, 'Expected E-403 holographic pulse to draw dense scan-bands, lattice, and glitch strips');
+      assert.ok(clippedStrokes >= 6, 'Expected E-403 holographic pulse to stroke multi-ring arrays, spokes, and scanlines');
+    }
+  }
+});
+
+test('all 10 unit portrait icons match the crisp 32x32 head icons and are used in the Codex sidebar', () => {
+  const headIconDir = path.resolve(process.cwd(), 'tools/asset-forge/workspace/head-icons');
+  const iconMapping: Array<[string, string]> = [
+    ['units/humanity/knight/portraits/icon.png', 'icon_knight_32.png'],
+    ['units/humanity/barbarian/portraits/icon.png', 'icon_barbarian_32.png'],
+    ['units/humanity/assassin/portraits/icon.png', 'icon_assassin_32.png'],
+    ['units/humanity/archer/portraits/icon.png', 'icon_archer_32.png'],
+    ['units/humanity/mage/portraits/icon.png', 'icon_mage_32.png'],
+    ['units/machines/E-403/portraits/icon.png', 'icon_e403_32.png'],
+    ['units/machines/rzr/portraits/icon.png', 'icon_rzr_32.png'],
+    ['units/machines/.exe/portraits/icon.png', 'icon_exe_32.png'],
+    ['units/machines/eq_eq_gt/portraits/icon.png', 'icon_strider_32.png'],
+    ['units/machines/Z4P/portraits/icon.png', 'icon_z4p_32.png'],
+  ];
+
+  for (const [assetRel, sourceName] of iconMapping) {
+    const deployed = fs.readFileSync(path.join(ASSETS_ROOT, assetRel));
+    const generated = fs.readFileSync(path.join(headIconDir, sourceName));
+    assert.equal(Buffer.compare(deployed, generated), 0, `${assetRel} should match ${sourceName}`);
+  }
+
+  const rosterSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/game/components/codex/UnitRoster.tsx'),
+    'utf8'
+  );
+  assert.ok(rosterSrc.includes('variant="icon"'), 'Codex sidebar must render unit icon portraits');
+  assert.ok(rosterSrc.includes('size={32}'), 'Codex sidebar must render 32x32 icons at native 1:1 size');
 });

@@ -1333,8 +1333,6 @@ export function GameApp() {
             onHome={() => setHomeConfirmOpen(true)}
             onReplayYearLog={handleReplayYearLog}
             onCommitAndAdvance={handleCommitAndAdvanceEpoch}
-            intelligenceUpdate={intelligenceUpdate}
-            intelligencePending={intelligencePending}
             onRetryEpoch={handleRetryCurrentEpoch}
           />
         </div>

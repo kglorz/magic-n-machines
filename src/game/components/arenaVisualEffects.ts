@@ -204,7 +204,8 @@ export function drawKnightPulse(
   const fade = Math.min(1, Math.max(0, (1 - progress) * 2));
   if (fade <= 0.01) return;
 
-  const color = team === 'player' ? '#51B4FF' : '#FF6262';
+  const isPlayer = team === 'player';
+  const color = isPlayer ? '#48C7FF' : '#EF4444';
   const pulseAlpha = ctx.globalAlpha * fade;
   ctx.save();
   ctx.globalAlpha = pulseAlpha;
@@ -213,18 +214,311 @@ export function drawKnightPulse(
   ctx.beginPath();
 
   if (layer === 'area') {
-    for (const [first, ...vertices] of outline) {
-      ctx.moveTo(first.x, first.y);
-      for (const { x, y } of vertices) ctx.lineTo(x, y);
-      ctx.closePath();
+    let maxR = hexRadius * 1.8;
+    const traceOutline = () => {
+      ctx.beginPath();
+      for (const loop of outline) {
+        if (loop.length === 0) continue;
+        const [first, ...vertices] = loop;
+        ctx.moveTo(first.x, first.y);
+        for (const { x, y } of vertices) ctx.lineTo(x, y);
+        ctx.closePath();
+      }
+    };
+    for (const loop of outline) {
+      for (const pt of loop) {
+        const d = Math.hypot(pt.x - center.x, pt.y - center.y);
+        if (d > maxR) maxR = d;
+      }
     }
-    ctx.fillStyle = color;
-    ctx.globalAlpha = pulseAlpha * 0.26;
-    ctx.fill();
-    ctx.globalAlpha = pulseAlpha;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2.6;
-    ctx.stroke();
+    traceOutline();
+
+    if (kind === 'taunt') {
+      const expand = 0.34 + 0.66 * easeOutCubic(Math.min(1, Math.max(0, progress)));
+      const waveR = Math.max(hexRadius * 0.45, maxR * expand);
+
+      // Clip bubble texture cleanly inside the exact affected-hex footprint
+      ctx.save();
+      ctx.clip();
+
+      if (isPlayer) {
+        // Knight: translucent blue barrier bubble dome texture matching drawBlueBarrierBubble
+        const domeGrad = ctx.createRadialGradient(
+          center.x - maxR * 0.24,
+          center.y - maxR * 0.24,
+          maxR * 0.06,
+          center.x,
+          center.y,
+          maxR
+        );
+        domeGrad.addColorStop(0, 'rgba(214, 244, 255, 0.22)');
+        domeGrad.addColorStop(0.45, 'rgba(56, 189, 248, 0.26)');
+        domeGrad.addColorStop(0.82, 'rgba(14, 165, 233, 0.38)');
+        domeGrad.addColorStop(1, 'rgba(72, 199, 255, 0.52)');
+        ctx.globalAlpha = pulseAlpha;
+        ctx.fillStyle = domeGrad;
+        ctx.fillRect(center.x - maxR - 4, center.y - maxR - 4, (maxR + 4) * 2, (maxR + 4) * 2);
+
+        // Subtle curved soap-film caustic shimmer rings across the dome interior
+        for (const ringMul of [0.34, 0.62]) {
+          const innerWaveR = waveR * ringMul;
+          if (innerWaveR <= 4) continue;
+          ctx.beginPath();
+          ctx.arc(center.x, center.y, innerWaveR, 0, Math.PI * 2);
+          ctx.fillStyle = ringMul < 0.5 ? 'rgba(214, 244, 255, 0.09)' : 'rgba(56, 189, 248, 0.12)';
+          ctx.fill();
+          ctx.strokeStyle = ringMul < 0.5 ? 'rgba(214, 244, 255, 0.58)' : 'rgba(125, 211, 252, 0.72)';
+          ctx.lineWidth = ringMul < 0.5 ? 1.3 : 1.6;
+          ctx.stroke();
+        }
+
+        // Translucent floating micro-bubbles distributed inside the dome membrane
+        const microBubbles = [
+          { ang: -2.45, dist: 0.42, r: 4.8 },
+          { ang: -1.78, dist: 0.72, r: 3.6 },
+          { ang: -1.05, dist: 0.54, r: 4.2 },
+          { ang: -0.35, dist: 0.78, r: 3.2 },
+          { ang: 0.32, dist: 0.46, r: 4.4 },
+          { ang: 0.95, dist: 0.74, r: 3.8 },
+          { ang: 1.68, dist: 0.58, r: 3.4 },
+          { ang: 2.38, dist: 0.79, r: 4.1 },
+          { ang: 2.95, dist: 0.48, r: 3.1 },
+          { ang: -2.92, dist: 0.84, r: 3.5 },
+          { ang: -0.72, dist: 0.28, r: 2.8 },
+          { ang: 1.32, dist: 0.3, r: 2.6 },
+        ];
+        const drift = 0.84 + progress * 0.24;
+        for (let i = 0; i < microBubbles.length; i++) {
+          const mb = microBubbles[i];
+          const swirl = mb.ang + progress * (i % 2 === 0 ? 0.16 : -0.14);
+          const br = mb.r * (0.88 + 0.16 * Math.sin(progress * Math.PI + i));
+          const bx = center.x + Math.cos(swirl) * (maxR * mb.dist * drift);
+          const by = center.y + Math.sin(swirl) * (maxR * mb.dist * drift);
+
+          ctx.beginPath();
+          ctx.arc(bx, by, br, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(125, 211, 252, 0.84)';
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+
+          // Tiny crisp top-left bubble specular highlight
+          ctx.beginPath();
+          ctx.arc(bx - br * 0.34, by - br * 0.34, Math.max(0.9, br * 0.26), 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(214, 244, 255, 0.9)';
+          ctx.fill();
+        }
+
+        // Expanding spherical bubble wave & specular bubble highlight arcs
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, waveR, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(72, 199, 255, 0.95)';
+        ctx.lineWidth = 2.1;
+        ctx.stroke();
+
+        // Inner bubble sheen arcs + secondary caustic reflections
+        if (waveR > hexRadius * 0.55) {
+          ctx.beginPath();
+          ctx.arc(center.x, center.y, waveR * 0.84, -Math.PI * 0.84, -Math.PI * 0.24);
+          ctx.strokeStyle = 'rgba(214, 244, 255, 0.86)';
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(center.x, center.y, waveR * 0.72, -Math.PI * 0.76, -Math.PI * 0.42);
+          ctx.strokeStyle = 'rgba(186, 230, 253, 0.62)';
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(center.x, center.y, waveR * 0.84, Math.PI * 0.12, Math.PI * 0.44);
+          ctx.strokeStyle = 'rgba(214, 244, 255, 0.6)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        // Crisp pixel-bubble specular flecks
+        const glintSpots = [
+          { dx: -0.54, dy: -0.54, r: 2.5 },
+          { dx: -0.4, dy: -0.66, r: 1.8 },
+          { dx: -0.64, dy: -0.38, r: 1.5 },
+          { dx: 0.48, dy: 0.44, r: 1.9 },
+          { dx: 0.34, dy: 0.56, r: 1.3 },
+        ];
+        ctx.fillStyle = 'rgba(214, 244, 255, 0.9)';
+        for (const sp of glintSpots) {
+          ctx.beginPath();
+          ctx.arc(center.x + waveR * sp.dx, center.y + waveR * sp.dy, sp.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        // E-403: crimson holographic projection bubble texture matching drawRedBarrierBubble
+        const holoGrad = ctx.createRadialGradient(
+          center.x,
+          center.y,
+          maxR * 0.08,
+          center.x,
+          center.y,
+          maxR
+        );
+        holoGrad.addColorStop(0, 'rgba(185, 28, 28, 0.18)');
+        holoGrad.addColorStop(0.55, 'rgba(239, 68, 68, 0.26)');
+        holoGrad.addColorStop(1, 'rgba(239, 68, 68, 0.48)');
+        ctx.globalAlpha = pulseAlpha;
+        ctx.fillStyle = holoGrad;
+        ctx.fillRect(center.x - maxR - 4, center.y - maxR - 4, (maxR + 4) * 2, (maxR + 4) * 2);
+
+        // Horizontal holographic scan-bands + subtle phosphor holo-grid clipped to footprint
+        const scanPhase = Math.floor(progress * 8) % 2;
+        const bandTop = Math.floor(center.y - maxR - 2);
+        const bandBot = Math.ceil(center.y + maxR + 2);
+        const bandLeft = Math.floor(center.x - maxR - 2);
+        const bandRight = Math.ceil(center.x + maxR + 2);
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
+        for (let py = bandTop + scanPhase * 2; py <= bandBot; py += 4) {
+          ctx.fillRect(bandLeft, py, bandRight - bandLeft, 1.5);
+        }
+        ctx.fillStyle = 'rgba(252, 165, 165, 0.13)';
+        for (let px = bandLeft + scanPhase * 6; px <= bandRight; px += 12) {
+          ctx.fillRect(px, bandTop, 1.2, bandBot - bandTop);
+        }
+
+        // Crisp holographic telemetry node ticks at lattice intersections
+        ctx.fillStyle = 'rgba(254, 202, 202, 0.38)';
+        for (let py = bandTop + 6; py <= bandBot - 4; py += 12) {
+          for (let px = bandLeft + 6 + scanPhase * 6; px <= bandRight - 4; px += 12) {
+            ctx.fillRect(px, py, 2, 2);
+          }
+        }
+
+        // Subtle radial holographic emitter spokes
+        ctx.strokeStyle = 'rgba(252, 165, 165, 0.34)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI / 3) * i - Math.PI / 2;
+          ctx.moveTo(center.x + Math.cos(a) * (waveR * 0.26), center.y + Math.sin(a) * (waveR * 0.26));
+          ctx.lineTo(center.x + Math.cos(a) * (waveR * 0.96), center.y + Math.sin(a) * (waveR * 0.96));
+        }
+        ctx.stroke();
+
+        // Expanding red holographic outer ring + counter-rotating segmented inner rings
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, waveR, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.96)';
+        ctx.lineWidth = 2.1;
+        ctx.stroke();
+
+        ctx.save();
+        ctx.setLineDash([Math.max(4, waveR * 0.22), Math.max(3, waveR * 0.16)]);
+        ctx.lineDashOffset = -progress * 28;
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, waveR * 0.84, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(252, 165, 165, 0.82)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        ctx.setLineDash([Math.max(3, waveR * 0.14), Math.max(3, waveR * 0.14)]);
+        ctx.lineDashOffset = progress * 22;
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, waveR * 0.54, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.78)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+
+        // Inner core projector ring
+        if (waveR * 0.28 > 4) {
+          ctx.beginPath();
+          ctx.arc(center.x, center.y, waveR * 0.28, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(254, 202, 202, 0.68)';
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+        }
+
+        // Sweeping horizontal digital scanlines + crisp holographic glitch strips
+        const sweepOffset = ((progress * 2.2) % 1) * 2 - 1;
+        const sweepY = center.y + sweepOffset * (maxR * 0.78);
+        ctx.fillStyle = 'rgba(254, 202, 202, 0.34)';
+        ctx.fillRect(bandLeft, sweepY - 1.5, bandRight - bandLeft, 3);
+
+        const scanY1 = center.y - waveR * 0.42 + scanPhase * 3;
+        const scanY2 = center.y + waveR * 0.34 - scanPhase * 2;
+        ctx.strokeStyle = 'rgba(254, 202, 202, 0.8)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(center.x - waveR * 0.56, scanY1);
+        ctx.lineTo(center.x + waveR * 0.34, scanY1);
+        ctx.moveTo(center.x - waveR * 0.3, scanY2);
+        ctx.lineTo(center.x + waveR * 0.54, scanY2);
+        ctx.stroke();
+
+        // Staggered holographic glitch-bar flecks inside the field
+        const glitchBars = [
+          { dx: -0.62, dy: -0.22, w: 12 },
+          { dx: 0.28, dy: -0.56, w: 14 },
+          { dx: -0.44, dy: 0.56, w: 11 },
+          { dx: 0.32, dy: 0.18, w: 13 },
+        ];
+        ctx.fillStyle = 'rgba(254, 202, 202, 0.68)';
+        for (let i = 0; i < glitchBars.length; i++) {
+          const gb = glitchBars[i];
+          const gx = center.x + waveR * gb.dx + (i % 2 === scanPhase ? 3 : -2);
+          const gy = center.y + waveR * gb.dy;
+          ctx.fillRect(gx, gy, gb.w, 1.5);
+        }
+
+        // 6 rim emitter nodes + top-left holographic specular glints
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI / 3) * i - Math.PI / 2;
+          ctx.fillStyle = i % 2 === scanPhase ? 'rgba(254, 202, 202, 0.96)' : 'rgba(239, 68, 68, 0.96)';
+          ctx.beginPath();
+          ctx.arc(center.x + Math.cos(a) * waveR, center.y + Math.sin(a) * waveR, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = 'rgba(254, 202, 202, 0.88)';
+        for (const sp of [
+          { dx: -0.55, dy: -0.55, r: 2.0 },
+          { dx: -0.42, dy: -0.68, r: 1.5 },
+        ]) {
+          ctx.beginPath();
+          ctx.arc(center.x + waveR * sp.dx, center.y + waveR * sp.dy, sp.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+
+      // Re-trace the hex-range perimeter (cleared by arc() calls inside clip) and stroke crisp outlines
+      traceOutline();
+      ctx.globalAlpha = pulseAlpha * 0.9;
+      ctx.strokeStyle = '#101621';
+      ctx.lineWidth = 4.4;
+      ctx.stroke();
+      ctx.globalAlpha = pulseAlpha;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      ctx.globalAlpha = pulseAlpha * 0.68;
+      ctx.strokeStyle = isPlayer ? '#D6F4FF' : '#FCA5A5';
+      ctx.lineWidth = 1.0;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = color;
+      ctx.globalAlpha = pulseAlpha * 0.26;
+      ctx.fill();
+      ctx.globalAlpha = pulseAlpha * 0.85;
+      ctx.strokeStyle = '#101621';
+      ctx.lineWidth = 4.2;
+      ctx.stroke();
+      ctx.globalAlpha = pulseAlpha;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+    }
   } else {
     ctx.translate(center.x, center.y);
     const scale = hexRadius / 23;

@@ -106,15 +106,6 @@ export interface ClassPerformanceStats {
   cloneKills: number;
   superRelocations: number;
   postKillMoves: number;
-  eligibleRangedAttacksAbsorbed: number;
-  eligibleShieldAbsorbed: number;
-  reflectionDamageBudget: number;
-  retaliationProjectilesLaunched: number;
-  retaliationImpacts: number;
-  retaliationCancelled: number;
-  reflectedDamageAbsorbedByShields: number;
-  reflectedHpDamageDealt: number;
-  reflectedKills: number;
 }
 
 export interface BattleObservationReport {

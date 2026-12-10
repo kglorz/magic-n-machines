@@ -77,9 +77,6 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
   const playerAlive = playerUnits.filter((u) => u.alive).length;
   const aiAlive = aiUnits.filter((u) => u.alive).length;
 
-  const formatPanelNumber = (val: number) =>
-    Number.isInteger(val) ? String(val) : String(Number(val.toFixed(1)));
-
   const pHpNow = playerUnits.reduce((s, u) => s + (u.alive ? u.hp : 0), 0);
   const pHpMax = Math.max(1, playerUnits.reduce((s, u) => s + u.maxHp, 0));
   const aHpNow = aiUnits.reduce((s, u) => s + (u.alive ? u.hp : 0), 0);
@@ -168,7 +165,7 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
               You ({playerAlive}/{playerUnits.length} alive)
             </span>
             <span className="font-mono text-[var(--text-primary)]">
-              {formatPanelNumber(pHpNow)}/{pHpMax} HP
+              {pHpNow}/{pHpMax} HP
             </span>
           </div>
           <div className="w-full h-2 bg-[#101216] border border-[var(--border-subtle)] overflow-hidden">
@@ -190,7 +187,7 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
               AI ({aiAlive}/{aiUnits.length} alive)
             </span>
             <span className="font-mono text-[var(--text-primary)]">
-              {formatPanelNumber(aHpNow)}/{aHpMax} HP
+              {aHpNow}/{aHpMax} HP
             </span>
           </div>
           <div className="w-full h-2 bg-[#101216] border border-[var(--border-subtle)] overflow-hidden">
@@ -395,13 +392,13 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
 
               <div className="grid grid-cols-3 gap-1 font-mono text-[11px] text-[var(--text-secondary)]">
                 <div>
-                  HP <span className="text-[var(--text-primary)]">{formatPanelNumber(followed.hp)}/{followed.maxHp}</span>
+                  HP <span className="text-[var(--text-primary)]">{followed.hp}/{followed.maxHp}</span>
                 </div>
                 <div>
                   Kills <span className="text-[var(--text-primary)]">{followed.kills}</span>
                 </div>
                 <div>
-                  DMG <span className="text-[var(--text-primary)]">{formatPanelNumber(followed.damageDealt)}</span>
+                  DMG <span className="text-[var(--text-primary)]">{followed.damageDealt}</span>
                 </div>
               </div>
 
@@ -464,7 +461,7 @@ export const BattlePanel: React.FC<BattlePanelProps> = ({
                     {skillStatus.superReady ? ' · FULL' : ''}
                   </span>
                 </div>
-                {(followed.classId === 'assassin' || followed.classId === 'knight') && skillStatus.superTier3Unlocked && (
+                {followed.classId === 'assassin' && skillStatus.superTier3Unlocked && (
                   <p className="text-[var(--text-secondary)]">{skillStatus.superTier3Text}</p>
                 )}
                 <div className="flex gap-1">

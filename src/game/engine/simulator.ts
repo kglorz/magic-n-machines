@@ -57,6 +57,7 @@ import {
 import { isUnitInvisible, type SimContext, type SimulationOptions, type TargetingContext } from './combat/state';
 import { MAX_TICKS, OVERCLOCK_TICKS, SUDDEN_DEATH_HARD_CAP, SUPER_WAIT_TICKS, TICKS_PER_SECOND } from './combat/timing';
 import { applyTrainingOverrides, createBattleUnits, getKillStealthTicks, syncVanishTicks } from './combat/units';
+import { getFactionResourceLabel, resolveTeamClassSide } from './factions';
 import {
   ActiveCastState,
   AxialCoord,
@@ -68,6 +69,7 @@ import {
   DamageSourceKind,
   PSOWeights,
   PlacedUnit,
+  PlayerFaction,
   RetaliationProjectileState,
   ShadowSlashTier3Event,
   Team,
@@ -241,7 +243,7 @@ function cancelKillVanish(ctx: SimContext, unit: BattleUnitState, action: string
     addEffect(ctx, { type: 'stealth_end', team: unit.team, classId: unit.classId, sourceId: unit.id, q: unit.q, r: unit.r, ttlTicks: 8 });
   }
   if (ctx.recordLogs) {
-    addLog(ctx, unit.team, 'status', `${unitLabel(unit)} loses kill-triggered invisibility after ${action}`, unit.id);
+    addLog(ctx, unit.team, 'status', `${unitLabel(unit, ctx.playerFaction)} loses kill-triggered invisibility after ${action}`, unit.id);
   }
 }
 
@@ -264,7 +266,8 @@ function activateKillVanish(ctx: SimContext, unit: BattleUnitState): void {
     }
   }
   if (ctx.recordLogs) {
-    addLog(ctx, unit.team, 'status', `${unitLabel(unit)} activates kill-triggered ${CLASS_DEFS.assassin.passiveName[unit.team]}`, unit.id);
+    const side = resolveTeamClassSide(unit.team, ctx.playerFaction);
+    addLog(ctx, unit.team, 'status', `${unitLabel(unit, ctx.playerFaction)} activates kill-triggered ${CLASS_DEFS.assassin.passiveName[side]}`, unit.id);
   }
   addEffect(ctx, { type: 'aoe_ring', team: unit.team, classId: unit.classId, sourceId: unit.id, q: unit.q, r: unit.r, ttlTicks: 12 });
 }
@@ -274,15 +277,17 @@ function endVanish(ctx: SimContext, reason: 'Sudden Death' | 'combat end'): void
     if (unit.classId !== 'assassin') continue;
     const prevInterval = getMoveTicks(ctx, unit);
     if (ctx.recordLogs && isUnitInvisible(unit)) {
-      addLog(ctx, unit.team, 'status', `${unitLabel(unit)}'s ${CLASS_DEFS.assassin.passiveName[unit.team]} ends at ${reason}`, unit.id);
+      const side = resolveTeamClassSide(unit.team, ctx.playerFaction);
+      addLog(ctx, unit.team, 'status', `${unitLabel(unit, ctx.playerFaction)}'s ${CLASS_DEFS.assassin.passiveName[side]} ends at ${reason}`, unit.id);
     }
     clearVanish(unit);
     rescaleMoveCooldown(ctx, unit, prevInterval);
   }
 }
 
-function unitLabel(u: BattleUnitState): string {
-  const name = u.team === 'player' ? CLASS_DEFS[u.classId].playerName : CLASS_DEFS[u.classId].aiName;
+function unitLabel(u: BattleUnitState, playerFaction: PlayerFaction = 'magic'): string {
+  const side = resolveTeamClassSide(u.team, playerFaction);
+  const name = side === 'player' ? CLASS_DEFS[u.classId].playerName : CLASS_DEFS[u.classId].aiName;
   return `${name} T${u.tier}`;
 }
 
@@ -351,7 +356,8 @@ function applyProvocation(ctx: SimContext, knight: BattleUnitState) {
       radiusHexes: radius,
       ttlTicks: 9,
     });
-    addLog(ctx, knight.team, 'status', `${unitLabel(knight)} activates ${CLASS_DEFS.knight.passiveName[knight.team]} and provokes ${affected} nearby ${affected === 1 ? 'enemy' : 'enemies'}`, knight.id);
+    const knightSide = resolveTeamClassSide(knight.team, ctx.playerFaction);
+    addLog(ctx, knight.team, 'status', `${unitLabel(knight, ctx.playerFaction)} activates ${CLASS_DEFS.knight.passiveName[knightSide]} and provokes ${affected} nearby ${affected === 1 ? 'enemy' : 'enemies'}`, knight.id);
   }
 }
 
@@ -702,12 +708,12 @@ function handleUnitEliminated(
       if (killer.classId === 'assassin') activateKillVanish(ctx, killer);
     }
     if (opts.isReflection && opts.reflectionLabel) {
-      addLog(ctx, killer.team, 'kill', `${unitLabel(killer)}'s ${opts.reflectionLabel} eliminated ${unitLabel(defender)}`, killer.id, defender.id);
+      addLog(ctx, killer.team, 'kill', `${unitLabel(killer, ctx.playerFaction)}'s ${opts.reflectionLabel} eliminated ${unitLabel(defender, ctx.playerFaction)}`, killer.id, defender.id);
     } else {
-      addLog(ctx, killer.team, 'kill', `${unitLabel(killer)} eliminated ${unitLabel(defender)}`, killer.id, defender.id);
+      addLog(ctx, killer.team, 'kill', `${unitLabel(killer, ctx.playerFaction)} eliminated ${unitLabel(defender, ctx.playerFaction)}`, killer.id, defender.id);
     }
   } else {
-    addLog(ctx, defender.team === 'player' ? 'ai' : 'player', 'kill', `${unitLabel(defender)} was eliminated`, undefined, defender.id);
+    addLog(ctx, defender.team === 'player' ? 'ai' : 'player', 'kill', `${unitLabel(defender, ctx.playerFaction)} was eliminated`, undefined, defender.id);
   }
 
   if (ctx.recordTelemetry && defender.range > 1) {
@@ -861,7 +867,8 @@ function resolveRetaliationArrival(ctx: SimContext, proj: RetaliationProjectileS
 
   applyVanguardHpLossMana(ctx, target, hpLost);
 
-  const pres = getKnightReflectionPresentation(proj.sourceTeam);
+  const projSide = resolveTeamClassSide(proj.sourceTeam, ctx.playerFaction);
+  const pres = getKnightReflectionPresentation(projSide);
   if (ctx.recordSnapshots) {
     addEffect(ctx, {
       type: 'retaliation_burst',
@@ -894,12 +901,12 @@ function resolveRetaliationArrival(ctx: SimContext, proj: RetaliationProjectileS
   }
 
   if (ctx.recordLogs) {
-    const ownerLabel = owner ? unitLabel(owner) : (proj.sourceTeam === 'player' ? 'Knight' : 'E-403');
+    const ownerLabel = owner ? unitLabel(owner, ctx.playerFaction) : (projSide === 'player' ? 'Knight' : 'E-403');
     addLog(
       ctx,
       proj.sourceTeam,
       'attack',
-      `${ownerLabel}'s ${pres.mechanicName} strikes ${unitLabel(target)} for ${formatDamagePopupText(hpLost)} HP${shieldAbsorbed > 0 ? ` (${formatDamagePopupText(shieldAbsorbed)} absorbed by shield)` : ''}`,
+      `${ownerLabel}'s ${pres.mechanicName} strikes ${unitLabel(target, ctx.playerFaction)} for ${formatDamagePopupText(hpLost)} HP${shieldAbsorbed > 0 ? ` (${formatDamagePopupText(shieldAbsorbed)} absorbed by shield)` : ''}`,
       proj.sourceId,
       target.id
     );
@@ -1082,7 +1089,7 @@ function applyDamage(
     const ownerId = capturedReflectOwnerId ?? defender.id;
     const ownerUnit = ctx.units.find((u) => u.id === ownerId) ?? defender;
     const shardCount = ownerUnit.tier === 3 ? 5 : 3;
-    const pres = getKnightReflectionPresentation(defender.team);
+    const pres = getKnightReflectionPresentation(resolveTeamClassSide(defender.team, ctx.playerFaction));
     if (damageBudget > 0) {
       ctx.projectileSeq += 1;
       const projectileId = `refl_${ctx.tick}_${ctx.projectileSeq}`;
@@ -1154,9 +1161,9 @@ function applyDamage(
 
   if (ctx.recordLogs && attacker) {
     if (opts.isCrit) {
-      addLog(ctx, attacker.team, 'crit', `${unitLabel(attacker)} crits ${unitLabel(defender)}${opts.label ? ' (' + opts.label + ')' : ''} for ${formatDamagePopupText(totalHitValue)}`, attacker.id, defender.id);
+      addLog(ctx, attacker.team, 'crit', `${unitLabel(attacker, ctx.playerFaction)} crits ${unitLabel(defender, ctx.playerFaction)}${opts.label ? ' (' + opts.label + ')' : ''} for ${formatDamagePopupText(totalHitValue)}`, attacker.id, defender.id);
     } else if (opts.label) {
-      addLog(ctx, attacker.team, 'attack', `${unitLabel(attacker)} hits ${unitLabel(defender)} (${opts.label}) for ${formatDamagePopupText(totalHitValue)}`, attacker.id, defender.id);
+      addLog(ctx, attacker.team, 'attack', `${unitLabel(attacker, ctx.playerFaction)} hits ${unitLabel(defender, ctx.playerFaction)} (${opts.label}) for ${formatDamagePopupText(totalHitValue)}`, attacker.id, defender.id);
     }
   }
 
@@ -1353,8 +1360,8 @@ function tryCastArcherBarrage(ctx: SimContext, unit: BattleUnitState, target: Ba
       rayLengths: plan.rays.map(({ length }) => length),
     });
   }
-  const name = CLASS_DEFS.archer.superName[unit.team];
-  const castLog = addLog(ctx, unit.team, 'super', `${unitLabel(unit)} fires ${name}!`, unit.id, plan.target.id);
+  const name = CLASS_DEFS.archer.superName[resolveTeamClassSide(unit.team, ctx.playerFaction)];
+  const castLog = addLog(ctx, unit.team, 'super', `${unitLabel(unit, ctx.playerFaction)} fires ${name}!`, unit.id, plan.target.id);
   const { rawDamage, ignoreDef } = getArcherSuper(unit.tier);
   const hitRecords = ctx.recordLogs || ctx.recordTelemetry ? new Map<BattleUnitState, number>() : undefined;
   let hits = 0;
@@ -1524,9 +1531,10 @@ function tryCastTier3ShadowSlash(ctx: SimContext, unit: BattleUnitState, target:
     const ut = ctx.telemetryMap.get(unit.id);
     if (ut) ut.supersCast += 1;
   }
-  cancelKillVanish(ctx, unit, CLASS_DEFS.assassin.superName[unit.team]);
+  const assassinSide = resolveTeamClassSide(unit.team, ctx.playerFaction);
+  cancelKillVanish(ctx, unit, CLASS_DEFS.assassin.superName[assassinSide]);
   const castLog = ctx.recordLogs
-    ? addLog(ctx, unit.team, 'super', `${unitLabel(unit)} casts ${CLASS_DEFS.assassin.superName[unit.team]} with ${plan.clones.length} ${plan.clones.length === 1 ? 'clone' : 'clones'}!`, unit.id)
+    ? addLog(ctx, unit.team, 'super', `${unitLabel(unit, ctx.playerFaction)} casts ${CLASS_DEFS.assassin.superName[assassinSide]} with ${plan.clones.length} ${plan.clones.length === 1 ? 'clone' : 'clones'}!`, unit.id)
     : undefined;
   const originFacingDir = unit.facingDir;
   const results: ShadowSlashTier3Event['clones'] | undefined = ctx.recordSnapshots || castLog ? [] : undefined;
@@ -1544,7 +1552,7 @@ function tryCastTier3ShadowSlash(ctx: SimContext, unit: BattleUnitState, target:
       isRanged: false,
       isCrit: critical,
       ignoreDef,
-      label: CLASS_DEFS.assassin.superName[unit.team],
+      label: CLASS_DEFS.assassin.superName[assassinSide],
       batchedStrike: true,
     });
     totalSuperHpDamage += actualHPDamage;
@@ -1624,7 +1632,8 @@ function tryCastTier3ShadowSlash(ctx: SimContext, unit: BattleUnitState, target:
 
 function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitState): boolean {
   const enemies = ctx.units.filter((u) => u.alive && u.team !== unit.team);
-  const superName = unit.team === 'player' ? CLASS_DEFS[unit.classId].superName.player : CLASS_DEFS[unit.classId].superName.ai;
+  const unitSide = resolveTeamClassSide(unit.team, ctx.playerFaction);
+  const superName = unitSide === 'player' ? CLASS_DEFS[unit.classId].superName.player : CLASS_DEFS[unit.classId].superName.ai;
 
   switch (unit.classId) {
     case 'knight': {
@@ -1685,8 +1694,8 @@ function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitSta
         }
         addEffect(ctx, { type: 'aoe_ring', classId: 'knight', team: unit.team, q: unit.q, r: unit.r, radiusHexes, ttlTicks: 12 });
       }
-      const pres = getKnightReflectionPresentation(unit.team);
-      addLog(ctx, unit.team, 'super', `${unitLabel(unit)} casts ${superName} (+${Math.round(unit.shield)} shield, ${Math.round(reflectionPct * 100)}% ${pres.mechanicName})`, unit.id);
+      const pres = getKnightReflectionPresentation(unitSide);
+      addLog(ctx, unit.team, 'super', `${unitLabel(unit, ctx.playerFaction)} casts ${superName} (+${Math.round(unit.shield)} shield, ${Math.round(reflectionPct * 100)}% ${pres.mechanicName})`, unit.id);
       unit.energy = 0;
       unit.superWaitTicks = 0;
       startActiveCast(ctx, unit, 'knight_super_aegis');
@@ -1713,7 +1722,7 @@ function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitSta
         directions: [unit.facingDir],
         ttlTicks: 10,
       });
-      addLog(ctx, unit.team, 'super', `${unitLabel(unit)} casts ${superName}!`, unit.id);
+      addLog(ctx, unit.team, 'super', `${unitLabel(unit, ctx.playerFaction)} casts ${superName}!`, unit.id);
       const hitList: BattleUnitState[] = [];
       for (const n of neighbors) {
         const enemy = enemies.find((e) => e.q === n.q && e.r === n.r);
@@ -1754,7 +1763,7 @@ function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitSta
               enemy.stunTicks = stunDurationTicks;
               if (ctx.recordTelemetry) ctx.stunSourceByUnitId.set(enemy.id, unit.id);
             }
-            addLog(ctx, unit.team, 'status', `${unitLabel(enemy)} collided and is stunned for ${CLASS_BALANCE.barbarianStunSec}s`, unit.id, enemy.id);
+            addLog(ctx, unit.team, 'status', `${unitLabel(enemy, ctx.playerFaction)} collided and is stunned for ${CLASS_BALANCE.barbarianStunSec}s`, unit.id, enemy.id);
           } else {
             occupied.delete(hexKey(enemy.q, enemy.r));
             enemy.q = pushQ;
@@ -1767,7 +1776,7 @@ function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitSta
               enemy.stunTicks = stunDurationTicks;
               if (ctx.recordTelemetry) ctx.stunSourceByUnitId.set(enemy.id, unit.id);
             }
-            addLog(ctx, unit.team, 'status', `${unitLabel(enemy)} is knocked back and stunned for ${CLASS_BALANCE.barbarianStunSec}s`, unit.id, enemy.id);
+            addLog(ctx, unit.team, 'status', `${unitLabel(enemy, ctx.playerFaction)} is knocked back and stunned for ${CLASS_BALANCE.barbarianStunSec}s`, unit.id, enemy.id);
           }
         }
       }
@@ -1797,7 +1806,7 @@ function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitSta
 
       if (!chosenEnemy || !destHex) return false;
 
-      cancelKillVanish(ctx, unit, CLASS_DEFS.assassin.superName[unit.team]);
+      cancelKillVanish(ctx, unit, CLASS_DEFS.assassin.superName[unitSide]);
 
       const oldQ = unit.q;
       const oldR = unit.r;
@@ -1838,7 +1847,7 @@ function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitSta
         ttlTicks: 6,
       });
 
-      addLog(ctx, unit.team, 'super', `${unitLabel(unit)} blinks to ${unitLabel(chosenEnemy)} with ${superName}!`, unit.id, chosenEnemy.id);
+      addLog(ctx, unit.team, 'super', `${unitLabel(unit, ctx.playerFaction)} blinks to ${unitLabel(chosenEnemy, ctx.playerFaction)} with ${superName}!`, unit.id, chosenEnemy.id);
       const { actualHPDamage, killed } = applyDamage(ctx, unit, chosenEnemy, rawDamage, {
         sourceKind: 'assassin_super',
         isRanged: false,
@@ -1882,7 +1891,7 @@ function castSuper(ctx: SimContext, unit: BattleUnitState, target: BattleUnitSta
         sourceId: unit.id,
         ttlTicks: unit.tier === 3 ? Math.round(CLASS_BALANCE.mageFrostFieldSec * TICKS_PER_SECOND) : 14,
       });
-      addLog(ctx, unit.team, 'super', `${unitLabel(unit)} casts ${superName} at (${target.q},${target.r})!`, unit.id);
+      addLog(ctx, unit.team, 'super', `${unitLabel(unit, ctx.playerFaction)} casts ${superName} at (${target.q},${target.r})!`, unit.id);
 
       const freezeBase = unit.tier === 3 ? CLASS_BALANCE.mageSuperFreezeSecT3 : CLASS_BALANCE.mageSuperFreezeSecT1;
       const freezeDuration = getDominionTicks(ctx, unit, freezeBase);
@@ -1989,6 +1998,8 @@ function performBasicAttack(ctx: SimContext, unit: BattleUnitState, target: Batt
     }
   }
 
+  const unitSide = resolveTeamClassSide(unit.team, ctx.playerFaction);
+
   if (isRanged) {
     addEffect(ctx, {
       type: 'projectile',
@@ -1997,8 +2008,8 @@ function performBasicAttack(ctx: SimContext, unit: BattleUnitState, target: Batt
       r: unit.r,
       targetQ: target.q,
       targetR: target.r,
-      projectileStyle: unit.classId === 'mage' ? (unit.team === 'ai' ? 'twin_lightning' : 'orb') :
-        unit.team === 'ai' ? 'pulse' : 'arrow',
+      projectileStyle: unit.classId === 'mage' ? (unitSide === 'ai' ? 'twin_lightning' : 'orb') :
+        unitSide === 'ai' ? 'pulse' : 'arrow',
       isCrit,
       ttlTicks: 5,
     });
@@ -2020,7 +2031,7 @@ function performBasicAttack(ctx: SimContext, unit: BattleUnitState, target: Batt
     sourceKind: isRanged ? 'ranged_basic' : 'melee_basic',
     isRanged,
     isCrit,
-    label: ctx.recordLogs ? CLASS_DEFS[unit.classId].basicAttackName[unit.team] : undefined,
+    label: ctx.recordLogs ? CLASS_DEFS[unit.classId].basicAttackName[unitSide] : undefined,
     sourceHex: { q: unit.q, r: unit.r },
   });
 
@@ -2056,7 +2067,7 @@ function performBasicAttack(ctx: SimContext, unit: BattleUnitState, target: Batt
         const ut = ctx.telemetryMap.get(unit.id);
         if (ut) ut.passiveActivations += 1;
       }
-      if (ctx.recordLogs) addLog(ctx, unit.team, 'status', `${unitLabel(unit)} gains ${CLASS_DEFS.archer.passiveName[unit.team]} (${unit.atkSpeedStacks}/${maxStacks})`, unit.id);
+      if (ctx.recordLogs) addLog(ctx, unit.team, 'status', `${unitLabel(unit, ctx.playerFaction)} gains ${CLASS_DEFS.archer.passiveName[unitSide]} (${unit.atkSpeedStacks}/${maxStacks})`, unit.id);
     }
   }
 
@@ -2093,7 +2104,7 @@ function performBasicAttack(ctx: SimContext, unit: BattleUnitState, target: Batt
         sourceKind: 'mage_splash',
         isRanged: true,
         isCrit: false,
-        label: CLASS_DEFS.mage.passiveName[unit.team],
+        label: CLASS_DEFS.mage.passiveName[unitSide],
         sourceHex: { q: unit.q, r: unit.r },
       });
     }
@@ -2218,6 +2229,7 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
     recordSnapshots: !!options.recordSnapshots,
     recordLogs: !!options.recordLogs,
     recordTelemetry,
+    playerFaction: options.playerFaction ?? 'magic',
     logs: [],
     effects: [],
     effectSeq: 0,
@@ -2247,7 +2259,7 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
     for (const unit of ctx.units) {
       if (!isUnitInvisible(unit)) continue;
       if (ctx.recordLogs) {
-        addLog(ctx, unit.team, 'status', `${unitLabel(unit)} begins combat with ${unit.initialVanishTicks / TICKS_PER_SECOND}s initial invisibility`, unit.id);
+        addLog(ctx, unit.team, 'status', `${unitLabel(unit, ctx.playerFaction)} begins combat with ${unit.initialVanishTicks / TICKS_PER_SECOND}s initial invisibility`, unit.id);
       }
       addEffect(ctx, { type: 'aoe_ring', team: unit.team, q: unit.q, r: unit.r, ttlTicks: 12 });
     }
@@ -2324,7 +2336,7 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
             ctx,
             u.team === 'player' ? 'ai' : 'player',
             'kill',
-            `${unitLabel(u)} fell to Time-Up HP drain`,
+            `${unitLabel(u, ctx.playerFaction)} fell to Time-Up HP drain`,
             undefined,
             u.id
           );
@@ -2373,7 +2385,7 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
       for (const u of ctx.units) {
         if (u.alive) gainEnergy(u, 1);
       }
-      addLog(ctx, 'system', 'overclock', 'Singularity Overclock: +1 Mana to all units');
+      addLog(ctx, 'system', 'overclock', `Singularity Overclock: +1 ${getFactionResourceLabel(ctx.playerFaction)} to all units`);
     }
 
     // Tick down status timers, active casts, & cooldowns
@@ -2390,19 +2402,20 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
           if (ut) ut.passiveActivations += 1;
         }
         startActiveCast(ctx, u, 'barbarian_passive_frenzy');
-        addLog(ctx, u.team, 'status', `${unitLabel(u)} activates ${CLASS_DEFS.barbarian.passiveName[u.team]}`, u.id);
+        const barbSide = resolveTeamClassSide(u.team, ctx.playerFaction);
+        addLog(ctx, u.team, 'status', `${unitLabel(u, ctx.playerFaction)} activates ${CLASS_DEFS.barbarian.passiveName[barbSide]}`, u.id);
       }
       if (u.frenzyTicks > 0) u.frenzyTicks -= 1;
       if (u.initialVanishTicks > 0) {
         u.initialVanishTicks -= 1;
         if (ctx.recordLogs && u.initialVanishTicks === 0) {
-          addLog(ctx, u.team, 'status', `${unitLabel(u)}'s initial invisibility ends`, u.id);
+          addLog(ctx, u.team, 'status', `${unitLabel(u, ctx.playerFaction)}'s initial invisibility ends`, u.id);
         }
       }
       if (u.killVanishTicks > 0) {
         u.killVanishTicks -= 1;
         if (ctx.recordLogs && u.killVanishTicks === 0) {
-          addLog(ctx, u.team, 'status', `${unitLabel(u)}'s kill-triggered invisibility ends`, u.id);
+          addLog(ctx, u.team, 'status', `${unitLabel(u, ctx.playerFaction)}'s kill-triggered invisibility ends`, u.id);
         }
       }
       syncVanishTicks(u);
@@ -2441,12 +2454,13 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
           const casterId = ctx.shatterSourceByUnitId.get(u.id)!;
           ctx.shatterSourceByUnitId.delete(u.id);
           const caster = ctx.units.find((c) => c.id === casterId) ?? null;
+          const casterSide = resolveTeamClassSide(caster?.team ?? 'player', ctx.playerFaction);
           addEffect(ctx, { type: 'shatter', team: caster?.team ?? 'player', q: u.q, r: u.r, ttlTicks: 10 });
           applyDamage(ctx, caster, u, CLASS_BALANCE.mageSuperShatterBonus, {
             sourceKind: 'mage_shatter',
             isRanged: true,
             isCrit: false,
-            label: MAGE_STATUS.secondaryHit[caster?.team ?? 'player'],
+            label: MAGE_STATUS.secondaryHit[casterSide],
             skipProvocation: true,
           });
         }
@@ -2640,6 +2654,7 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
   return {
     battlefieldVersion: BATTLEFIELD_CONFIG.version,
     rulesVersion: COMBAT_RULES_VERSION,
+    playerFaction: ctx.playerFaction,
     winner,
     ticks: ctx.tick,
     durationMs: ctx.tick * CLASS_BALANCE.tickMs,

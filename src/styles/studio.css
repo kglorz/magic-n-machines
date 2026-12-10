@@ -1,0 +1,33 @@
+.studio-app {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+
+.studio-app .pixelated,
+.pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.studio-app .checker-bg,
+.checker-bg {
+  background:
+    linear-gradient(45deg, #1e2433 25%, transparent 25%),
+    linear-gradient(-45deg, #1e2433 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #1e2433 75%),
+    linear-gradient(-45deg, transparent 75%, #1e2433 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+  background-color: #151a24;
+}
+
+.studio-app .checker-bg-light,
+.checker-bg-light {
+  background:
+    linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+    linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+    linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+  background-color: #f8fafc;
+}

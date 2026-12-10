@@ -9,6 +9,7 @@ import {
   BattleResult,
   BattleTelemetrySummary,
   BattleUnitTelemetry,
+  PlayerFaction,
   Team,
   UnitClassId,
 } from './types';
@@ -167,18 +168,6 @@ function buildHighlights(unit: BattleUnitTelemetry, categories: MvpCategoryBreak
     });
   }
 
-  if ((unit.reflectedHpDamageDealt ?? 0) > 0) {
-    const refl = unit.reflectedHpDamageDealt ?? 0;
-    candidates.push({
-      priority: categories.offense * 0.8 + categories.healPrevention * 0.35 + 0.04,
-      metric: {
-        key: 'reflected',
-        label: 'REFLECTED',
-        value: Number.isInteger(refl) ? refl.toLocaleString('en-US') : String(Number(refl.toFixed(1))),
-      },
-    });
-  }
-
   const totalShieldPrevented = unit.shieldAbsorbed + unit.shieldAbsorbedForAllies;
   if (totalShieldPrevented > 0) {
     candidates.push({
@@ -282,14 +271,6 @@ function buildExplanationText(
   } else if (unit.shieldAbsorbed > 0) {
     clauses.push(`absorbed ${Math.round(unit.shieldAbsorbed)} damage with shields`);
   }
-  if ((unit.reflectedHpDamageDealt ?? 0) > 0) {
-    const refl = unit.reflectedHpDamageDealt ?? 0;
-    const reflText = Number.isInteger(refl) ? String(refl) : String(Number(refl.toFixed(1)));
-    const reflKills = unit.reflectedKills ?? 0;
-    clauses.push(
-      `reflected ${reflText} HP damage${reflKills > 0 ? ` (${reflKills} elimination${reflKills === 1 ? '' : 's'})` : ''}`
-    );
-  }
   if (unit.healingDone > 0) {
     clauses.push(`restored ${Math.round(unit.healingDone)} effective HP`);
   }
@@ -319,13 +300,15 @@ function buildExplanationText(
 
 export function computeBattleMvp(
   result: BattleResult,
-  providedTelemetry?: BattleTelemetrySummary
+  providedTelemetry?: BattleTelemetrySummary,
+  playerFaction?: PlayerFaction
 ): MvpAward | null {
-  const telemetry = providedTelemetry ?? getBattleTelemetry(result);
+  const resolvedFaction = playerFaction ?? result.playerFaction ?? 'magic';
+  const telemetry = providedTelemetry ?? getBattleTelemetry(result, resolvedFaction);
   const candidates = telemetry.units.filter((u) => u.team === result.winner);
   if (candidates.length === 0) return null;
 
-  const labels = getStableUnitLabels(candidates);
+  const labels = getStableUnitLabels(candidates, resolvedFaction);
   const totalDurationMs = Math.max(1, result.durationMs);
 
   const maxDamage = Math.max(0, ...candidates.map((u) => u.actualDamageDealt));
@@ -434,18 +417,20 @@ export function computeBattleMvp(
   });
 
   const winner = scored[0];
-  const displayName = labels.get(winner.unit.id) ?? getUnitDisplayName(winner.unit.team, winner.unit.classId);
+  const displayName =
+    labels.get(winner.unit.id) ??
+    getUnitDisplayName(winner.unit.team, winner.unit.classId, resolvedFaction);
   const title = chooseDynamicTitle(winner.unit, winner.categories, survivingTeammates, teamKills);
 
   return {
     unitId: winner.unit.id,
     displayName,
-    baseName: getUnitDisplayName(winner.unit.team, winner.unit.classId),
+    baseName: getUnitDisplayName(winner.unit.team, winner.unit.classId, resolvedFaction),
     team: winner.unit.team,
-    factionLabel: getUnitFactionLabel(winner.unit.team),
+    factionLabel: getUnitFactionLabel(winner.unit.team, resolvedFaction),
     classId: winner.unit.classId,
     tier: winner.unit.tier,
-    tierLabel: getUnitTierLabel(winner.unit.team, winner.unit.tier),
+    tierLabel: getUnitTierLabel(winner.unit.team, winner.unit.tier, resolvedFaction),
     title,
     totalScore: +winner.totalScore.toFixed(4),
     roleScore: +winner.roleScore.toFixed(4),

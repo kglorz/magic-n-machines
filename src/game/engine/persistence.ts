@@ -1,4 +1,5 @@
 import { CLASS_DEFS, COMBAT_RULES_VERSION, clonePSOProfile, getDefaultPSOProfile } from './classes';
+import { FINAL_CAMPAIGN_YEAR } from './economy';
 import { axialToOffset, BATTLEFIELD_CONFIG, deploymentDepth, deploymentHex, getTeamHexes, hexDistance, hexKey, isHexInTeamZone } from './hex';
 import { createEmptyNarrativeHistory, normalizeNarrativeHistory } from './narrative/NarrativeHistory';
 import {
@@ -7,12 +8,19 @@ import {
   CampaignState,
   GameSettings,
   PlacedUnit,
+  PlayerFaction,
+  SaveSlotId,
+  SaveSlotSummary,
   Team,
   YearLog,
 } from './types';
 
 const SAVE_KEY = 'epoch_campaign_save_v1';
+const SAVE_SLOTS_KEY = 'epoch_campaign_slots_v1';
 const SETTINGS_KEY = 'epoch_settings_v1';
+
+export const SAVE_SLOT_IDS: readonly SaveSlotId[] = [1, 2, 3];
+export const MACHINE_UNLOCK_REQUIRED_EPOCH = 3;
 
 export function getDefaultSettings(): GameSettings {
   return {
@@ -39,8 +47,14 @@ export function createEmptyBalanceStats(): BalanceStats {
   };
 }
 
-export function createInitialCampaignState(tutorialCompleted = false): CampaignState {
+export function createInitialCampaignState(
+  tutorialCompleted = false,
+  playerFaction: PlayerFaction = 'magic',
+  slotId?: SaveSlotId
+): CampaignState {
   return {
+    ...(slotId ? { slotId } : {}),
+    playerFaction,
     battlefieldVersion: BATTLEFIELD_CONFIG.version,
     rulesVersion: COMBAT_RULES_VERSION,
     screen: 'GAME',
@@ -74,16 +88,60 @@ export function createInitialCampaignState(tutorialCompleted = false): CampaignS
   };
 }
 
+function sanitizeCampaignForSave(state: CampaignState): CampaignState {
+  return {
+    ...state,
+    playerFaction: state.playerFaction ?? 'magic',
+    lastBattleResult: state.lastBattleResult
+      ? { ...state.lastBattleResult, snapshots: undefined }
+      : null,
+  };
+}
+
+export function getCampaignClearedEpoch(campaign: CampaignState | null | undefined): number {
+  if (!campaign) return 0;
+  let cleared = Math.max(0, campaign.epoch - 1);
+  const epochFinished =
+    campaign.playerWins >= 3 ||
+    campaign.aiWins >= 3 ||
+    campaign.year >= FINAL_CAMPAIGN_YEAR;
+  if (epochFinished && campaign.playerWins > campaign.aiWins) {
+    cleared = Math.max(cleared, campaign.epoch);
+  }
+  return cleared;
+}
+
+export function hasClearedEpoch3(campaign: CampaignState | null | undefined): boolean {
+  return getCampaignClearedEpoch(campaign) >= MACHINE_UNLOCK_REQUIRED_EPOCH;
+}
+
+export function createEmptySaveSlot(slotId: SaveSlotId): SaveSlotSummary {
+  return {
+    slotId,
+    machineUnlocked: false,
+    highestEpochCleared: 0,
+    lastPlayedFaction: null,
+    lastPlayedAt: null,
+    magic: null,
+    machine: null,
+  };
+}
+
+function createEmptySaveSlotMap(): Record<SaveSlotId, SaveSlotSummary> {
+  return {
+    1: createEmptySaveSlot(1),
+    2: createEmptySaveSlot(2),
+    3: createEmptySaveSlot(3),
+  };
+}
+
 export function saveCampaignState(state: CampaignState): void {
   try {
-    // Strip heavy snapshots from lastBattleResult before persisting
-    const sanitized: CampaignState = {
-      ...state,
-      lastBattleResult: state.lastBattleResult
-        ? { ...state.lastBattleResult, snapshots: undefined }
-        : null,
-    };
+    const sanitized = sanitizeCampaignForSave(state);
     localStorage.setItem(SAVE_KEY, JSON.stringify(sanitized));
+    if (sanitized.slotId === 1 || sanitized.slotId === 2 || sanitized.slotId === 3) {
+      saveCampaignToSlot(sanitized.slotId, sanitized);
+    }
   } catch {
     // Ignore storage quota errors cleanly
   }
@@ -272,6 +330,7 @@ export function migrateCampaignState(parsed: CampaignState): CampaignState | nul
 
   return {
     ...deployments,
+    playerFaction: parsed.playerFaction === 'machine' ? 'machine' : 'magic',
     battlefieldVersion: BATTLEFIELD_CONFIG.version,
     rulesVersion: COMBAT_RULES_VERSION,
     incompatibleDeployments: Object.keys(incompatible).length > 0
@@ -291,6 +350,140 @@ export function migrateCampaignState(parsed: CampaignState): CampaignState | nul
     narrativeHistory: normalizeNarrativeHistory(parsed.narrativeHistory),
     balanceStats: legacy ? createEmptyBalanceStats() : parsed.balanceStats,
   };
+}
+
+function parseMigratedCampaign(rawCampaign: unknown): CampaignState | null {
+  if (!rawCampaign || typeof rawCampaign !== 'object') return null;
+  const candidate = rawCampaign as CampaignState;
+  if (typeof candidate.epoch !== 'number' || typeof candidate.year !== 'number') {
+    return null;
+  }
+  return migrateCampaignState(candidate);
+}
+
+function writeSaveSlotsMap(slots: Record<SaveSlotId, SaveSlotSummary>): void {
+  try {
+    localStorage.setItem(SAVE_SLOTS_KEY, JSON.stringify(slots));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+export function loadSaveSlots(): Record<SaveSlotId, SaveSlotSummary> {
+  const slots = createEmptySaveSlotMap();
+  try {
+    const rawSlots = localStorage.getItem(SAVE_SLOTS_KEY);
+    if (rawSlots) {
+      const parsed = JSON.parse(rawSlots) as Partial<Record<string, Partial<SaveSlotSummary>>>;
+      for (const slotId of SAVE_SLOT_IDS) {
+        const entry = parsed?.[String(slotId)];
+        if (!entry) continue;
+        const magic = parseMigratedCampaign(entry.magic);
+        const machine = parseMigratedCampaign(entry.machine);
+        const stampedMagic = magic ? { ...magic, slotId, playerFaction: 'magic' as const } : null;
+        const stampedMachine = machine ? { ...machine, slotId, playerFaction: 'machine' as const } : null;
+        const highestEpochCleared = Math.max(
+          typeof entry.highestEpochCleared === 'number' ? entry.highestEpochCleared : 0,
+          getCampaignClearedEpoch(stampedMagic),
+          getCampaignClearedEpoch(stampedMachine)
+        );
+        const machineUnlocked = Boolean(entry.machineUnlocked) || highestEpochCleared >= MACHINE_UNLOCK_REQUIRED_EPOCH;
+        const lastPlayedFaction: PlayerFaction | null =
+          entry.lastPlayedFaction === 'machine' && stampedMachine
+            ? 'machine'
+            : entry.lastPlayedFaction === 'magic' && stampedMagic
+              ? 'magic'
+              : stampedMagic
+                ? 'magic'
+                : stampedMachine
+                  ? 'machine'
+                  : null;
+        slots[slotId] = {
+          slotId,
+          machineUnlocked,
+          highestEpochCleared,
+          lastPlayedFaction,
+          lastPlayedAt: typeof entry.lastPlayedAt === 'number' ? entry.lastPlayedAt : null,
+          magic: stampedMagic,
+          machine: stampedMachine,
+        };
+      }
+      return slots;
+    }
+
+    // Migrate pre-existing single-campaign save cleanly into Slot 1 on first load
+    const legacyCampaign = loadCampaignState();
+    if (legacyCampaign) {
+      const faction: PlayerFaction = legacyCampaign.playerFaction === 'machine' ? 'machine' : 'magic';
+      const stamped: CampaignState = { ...legacyCampaign, slotId: 1, playerFaction: faction };
+      const highestEpochCleared = getCampaignClearedEpoch(stamped);
+      slots[1] = {
+        slotId: 1,
+        machineUnlocked: highestEpochCleared >= MACHINE_UNLOCK_REQUIRED_EPOCH,
+        highestEpochCleared,
+        lastPlayedFaction: faction,
+        lastPlayedAt: Date.now(),
+        magic: faction === 'magic' ? stamped : null,
+        machine: faction === 'machine' ? stamped : null,
+      };
+      writeSaveSlotsMap(slots);
+    }
+  } catch {
+    return createEmptySaveSlotMap();
+  }
+  return slots;
+}
+
+export function saveCampaignToSlot(
+  slotId: SaveSlotId,
+  state: CampaignState
+): Record<SaveSlotId, SaveSlotSummary> {
+  const slots = loadSaveSlots();
+  const prev = slots[slotId];
+  const faction: PlayerFaction = state.playerFaction === 'machine' ? 'machine' : 'magic';
+  const sanitized: CampaignState = {
+    ...sanitizeCampaignForSave(state),
+    slotId,
+    playerFaction: faction,
+  };
+  const nextMagic = faction === 'magic' ? sanitized : prev.magic;
+  const nextMachine = faction === 'machine' ? sanitized : prev.machine;
+  const highestEpochCleared = Math.max(
+    prev.highestEpochCleared,
+    getCampaignClearedEpoch(nextMagic),
+    getCampaignClearedEpoch(nextMachine)
+  );
+  slots[slotId] = {
+    slotId,
+    machineUnlocked: prev.machineUnlocked || highestEpochCleared >= MACHINE_UNLOCK_REQUIRED_EPOCH,
+    highestEpochCleared,
+    lastPlayedFaction: faction,
+    lastPlayedAt: Date.now(),
+    magic: nextMagic,
+    machine: nextMachine,
+  };
+  writeSaveSlotsMap(slots);
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(sanitized));
+  } catch {
+    // Ignore storage quota errors
+  }
+  return slots;
+}
+
+export function clearSaveSlot(slotId: SaveSlotId): Record<SaveSlotId, SaveSlotSummary> {
+  const slots = loadSaveSlots();
+  slots[slotId] = createEmptySaveSlot(slotId);
+  writeSaveSlotsMap(slots);
+  try {
+    const active = loadCampaignState();
+    if (active?.slotId === slotId) {
+      localStorage.removeItem(SAVE_KEY);
+    }
+  } catch {
+    // Ignore
+  }
+  return slots;
 }
 
 export function loadCampaignState(): CampaignState | null {

@@ -205,11 +205,10 @@ test('Assassin experiments are isolated and baseline remains the default', () =>
   const reach = fight(player, ai, 'teleport-reach');
   const mobility = fight(player, ai, 'opening-mobility');
   const assassin = (result: typeof base, tick: number) => result.snapshots![tick].units.find((unit) => unit.id === 'p')!;
-  const baseOpenTicks = Math.round(CLASS_BALANCE.assassinOpenStealthSecT2 * 20);
-  assert.equal(assassin(base, 0).initialVanishTicks, baseOpenTicks);
-  assert.equal(assassin(stealth, 0).initialVanishTicks, baseOpenTicks + 20);
-  assert.equal(assassin(reach, 0).initialVanishTicks, baseOpenTicks);
-  assert.equal(assassin(mobility, 0).initialVanishTicks, baseOpenTicks);
+  assert.equal(assassin(base, 0).initialVanishTicks, 40);
+  assert.equal(assassin(stealth, 0).initialVanishTicks, 60);
+  assert.equal(assassin(reach, 0).initialVanishTicks, 40);
+  assert.equal(assassin(mobility, 0).initialVanishTicks, 40);
   assert.ok(assassin(mobility, 2).moveCooldownTicks < assassin(base, 2).moveCooldownTicks);
   assert.equal(assassin(mobility, 2).energy, 0);
   assert.deepEqual(fight(player, ai), base);

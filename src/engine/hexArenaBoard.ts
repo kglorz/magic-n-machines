@@ -470,10 +470,11 @@ const TEAM_CLASS_TO_SUITE_ID: Record<'player' | 'ai', Record<'knight' | 'barbari
 const FLOATING_SUITE_IDS = new Set(['mage', 'rzr', 'exe', 'z4p']);
 
 export function getSpriteSuiteUnitDef(
-  team: 'player' | 'ai',
+  team: 'player' | 'ai' | 'humanity' | 'machines',
   classId: 'knight' | 'barbarian' | 'assassin' | 'archer' | 'mage'
 ): UnitDef {
-  const targetId = TEAM_CLASS_TO_SUITE_ID[team][classId];
+  const normalizedTeam: 'player' | 'ai' = team === 'player' || team === 'humanity' ? 'player' : 'ai';
+  const targetId = TEAM_CLASS_TO_SUITE_ID[normalizedTeam][classId];
   return BATTLER_UNITS.find((u) => u.id === targetId) ?? BATTLER_UNITS[0];
 }
 

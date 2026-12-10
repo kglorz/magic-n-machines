@@ -78,7 +78,7 @@ export class AssetManager {
   }
 
   async preloadMatchUnits(
-    units: Array<{ team: 'player' | 'ai'; classId: UnitClassKey }>,
+    units: Array<{ team: 'player' | 'ai' | 'humanity' | 'machines'; classId: UnitClassKey }>,
     animations?: string[]
   ): Promise<void> {
     return this.loader.preloadMatchUnits(units, animations);

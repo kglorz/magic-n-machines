@@ -163,18 +163,12 @@ export function evaluateStrategicObservations(
       (knightStats.tauntAffectedEnemies >= 2 ||
         knightStats.tauntRedirects >= 2 ||
         (knightStats.tauntActivations >= 1 && knightStats.allyProtectionValue >= 15));
-    const strongReflection =
-      telAvail &&
-      knightStats.retaliationImpacts >= 1 &&
-      (knightStats.reflectedHpDamageDealt >= 15 || knightStats.reflectedKills >= 1) &&
-      (report.aiComposition.counts.archer > 0 || report.aiComposition.counts.mage > 0);
     const strongAbl = ablAvail && knightAbl >= 0.08;
     const knightCount = report.playerComposition.counts.knight;
 
     if (
       strongAbsorption ||
       strongControl ||
-      strongReflection ||
       strongAbl ||
       (knightCount >= 2 && knightStats.survivors > 0) ||
       (report.playerWon && knightStats.survivors > 0 && takenShare >= 0.25)
@@ -185,13 +179,11 @@ export function evaluateStrategicObservations(
       if (telAvail) {
         refs.push(
           makeEvidenceRef(
-            strongReflection ? 'knight_reflection' : 'knight_defense',
+            'knight_defense',
             'combat_telemetry',
-            strongReflection
-              ? 'Knight reactive shields reflected Machine ranged fire onto attacking units'
-              : strongControl
-                ? 'Expanded Knight taunt control and frontline protection recorded'
-                : 'Shield absorbed / damage absorbed / protection recorded',
+            strongControl
+              ? 'Expanded Knight taunt control and frontline protection recorded'
+              : 'Shield absorbed / damage absorbed / protection recorded',
             'available'
           )
         );
@@ -205,22 +197,17 @@ export function evaluateStrategicObservations(
         0.58 +
         (strongAbsorption ? 0.18 : 0) +
         (strongControl ? 0.16 : 0) +
-        (strongReflection ? 0.2 : 0) +
         (strongAbl ? 0.14 : 0) +
         (knightCount >= 2 ? 0.08 : 0);
       const imp =
         0.5 +
         (report.playerWon ? 0.2 : 0.05) +
-        Math.min(
-          0.25,
-          Math.max(takenShare * 0.4, knightAbl, strongControl ? 0.16 : 0, strongReflection ? 0.22 : 0)
-        );
+        Math.min(0.25, Math.max(takenShare * 0.4, knightAbl, strongControl ? 0.16 : 0));
       const evidenceKeys = ['knight_core'];
       if (strongControl) evidenceKeys.push('knight_control');
-      if (strongReflection) evidenceKeys.push('knight_reflection');
       finalizeCandidate(
         'frontline_durability',
-        strongReflection ? 'STRAT_RULE_REACTIVE_FRONTLINE' : 'STRAT_RULE_FRONTLINE_DURABILITY',
+        'STRAT_RULE_FRONTLINE_DURABILITY',
         'frontline_defense',
         ['playerFormation.knight', 'combat_or_ablation_defense'],
         refs,

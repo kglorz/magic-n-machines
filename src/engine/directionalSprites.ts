@@ -1243,7 +1243,7 @@ export function drawKnightDirectional(
         fx.grid.rect(Math.round((kcx + 3.8) * fx.scale), Math.round((hy - 0.6) * fx.scale), 2, 2, breathMist);
       }
     } else if (frame === 5 || frame === 6) {
-      // HEAVY CLANG #2 sparks on shield + outward ground dust puffs at boots (no circular shockwave!)
+      // HEAVY CLANG #2 sparks on shield + outward ground dust puffs at boots
       if (frame === 5) {
         fx.line(clangX - 2.6, clangY - 2.6, clangX + 2.6, clangY + 2.6, sparkWhite);
         fx.line(clangX - 2.6, clangY + 2.6, clangX + 2.6, clangY - 2.6, k.surpriseGold);
@@ -1268,49 +1268,23 @@ export function drawKnightDirectional(
         fx.set(kcx + 12.2, GROUND_Y - 2.4, k.dustLit);
       }
 
-      // Barbarian-style sonic rally shout shockwave arcs radiating around Knight's raised helmet
-      const hy = kcy - 7.5 + (frame === 6 ? 0.6 : 0);
-      const roarOriginX = kcx + Math.cos(rad) * 2.0;
-      const roarOriginY = hy + Math.sin(rad) * 1.2;
-      const roarGold: ColorRGBA = [254, 240, 138, 225];
-      const roarWhite: ColorRGBA = [255, 255, 255, 240];
-      const roarCyan: ColorRGBA = [186, 230, 253, 215];
-      const waveBaseR = frame === 5 ? 5.6 : 8.4;
-      const waveCount = 2;
-      for (let w = 0; w < waveCount; w++) {
-        const r = Math.min(13.2, waveBaseR - w * 2.7);
-        if (r < 3.4) continue;
-        const span = 1.05;
-        for (let i = 0; i <= 18; i++) {
-          const u = i / 18;
-          const a = rad - span + u * span * 2;
-          const px = roarOriginX + Math.cos(a) * r;
-          const py = roarOriginY + Math.sin(a) * r * 0.84;
-          if (px >= 0.8 && px <= 31.2 && py >= 0.8 && py <= 31.2) {
-            const col =
-              w === 0 && u > 0.28 && u < 0.72
-                ? roarWhite
-                : w === 0
-                  ? frame === 5
-                    ? roarGold
-                    : roarCyan
-                  : k.glowOuter;
-            fx.blend(px, py, col);
-          }
-        }
-        // Symmetrical side sonic pulse for commanding rally shout
-        for (let i = 0; i <= 10; i++) {
-          const u = i / 10;
-          const a = rad + Math.PI - 0.65 + u * 1.3;
-          const px = roarOriginX + Math.cos(a) * (r * 0.86);
-          const py = roarOriginY + Math.sin(a) * (r * 0.72);
-          if (px >= 0.8 && px <= 31.2 && py >= 0.8 && py <= 31.2) {
-            fx.blend(px, py, frame === 5 ? roarGold : roarCyan);
-          }
-        }
+      // Expanding blue barrier bubble pulse matching Aegis Slam super texture
+      const bCy = kcy - 1.5;
+      const bRx = frame === 5 ? 9.6 : 12.2;
+      const bRy = frame === 5 ? 9.6 : 12.2;
+      drawBlueBarrierBubble(fx, kcx, bCy, bRx, bRy, frame);
+      if (frame === 5) {
+        bgAura.ring(kcx, bCy, 10.8, 10.6, 0.9, [125, 211, 252, 165], true);
+      } else {
+        bgAura.ring(kcx, bCy, 13.4, 13.0, 0.85, [72, 199, 255, 115], true);
+        fx.line(kcx - 5.2, bCy - 9.8, kcx - 2.0, bCy - 10.9, [214, 244, 255, 235]);
       }
-      fx.line(kcx - 5.2, hy - 4.2, kcx - 7.0, hy - 6.0, k.surpriseGold);
-      fx.line(kcx + 5.2, hy - 4.2, kcx + 7.0, hy - 6.0, k.surpriseGold);
+    } else if (frame === 7) {
+      const bCy = kcy - 1.5;
+      fx.ring(kcx, bCy, 13.6, 13.2, 0.9, [72, 199, 255, 135], true);
+      fx.set(kcx - 7.4, bCy - 7.4, [214, 244, 255, 175]);
+      fx.set(kcx - 5.8, bCy - 8.6, [214, 244, 255, 160]);
+      fx.set(kcx + 6.8, bCy + 6.0, [214, 244, 255, 150]);
     }
   }
 
@@ -2367,15 +2341,15 @@ export const BATTLER_UNITS: UnitDef[] = [
       'Buckler bash with his steel-rimmed round buckler followed by a crescent-arc sword slash.',
     passiveName: 'Provocation',
     passiveDesc:
-      'Bangs his sword against his buckler twice (frames 2 & 6) with bright clang sparks, pulsing the adjacent 1-hex ground outward and spreading dust to taunt nearby foes without dealing damage.',
+      'Bangs his sword against his buckler twice (frames 2 & 6) with bright clang sparks, emitting an expanding blue barrier bubble pulse to taunt nearby foes without dealing damage.',
     passiveFrameLabels: [
       'Pull Sword',
       'Shield Bang 1!',
       'Recoil',
       'Raise Sword',
       'Deep Breath',
-      'Shield Bang 2!',
-      'Hex Pulse & Dust',
+      'Bubble Pulse',
+      'Bubble Expand',
       'Back to Guard',
     ],
     frontalReductionPct: 0,
@@ -2703,15 +2677,15 @@ export const BATTLER_UNITS: UnitDef[] = [
     ],
     passiveName: 'Provocation',
     passiveDesc:
-      'Braces on its back petal-legs and raises both front two petal-legs high to taunt the enemy (frames 1–4), flares narrow bright teal eye-lights, vents seam steam (frame 5), emits a red alarm pulse ring along the ground (frames 6–7), and snaps shut into Defense formation (frame 8).',
+      'Braces on its back petal-legs and raises both front two petal-legs high to taunt the enemy (frames 1–4), flares narrow bright teal eye-lights, vents seam steam (frame 5), emits an expanding crimson holographic barrier bubble pulse (frames 6–7), and snaps shut into Defense formation (frame 8).',
     passiveFrameLabels: [
       'Brace Back',
       'Raise Front Legs!',
       'Taunt Wave',
       'Taunt Shake',
       'Seam Steam',
-      'Red Alarm Ring',
-      'Pulse Expand',
+      'Holo Bubble',
+      'Bubble Expand',
       'Defense Lock',
     ],
     frontalReductionPct: 0,

@@ -292,8 +292,8 @@ test('synergy eligibility applies strictly to tagged contributor classes across 
     assert.equal(isClassEligibleForSynergy(nonVan, 'vanguard'), false);
     assert.equal(getEligibleVanguardHpThreshold(nonVan, { vanguard: 3 }), null);
   }
-  assert.equal(getEligibleVanguardHpThreshold('knight', { vanguard: 2 }), CLASS_BALANCE.vanguardManaHpThresholdT2);
-  assert.equal(getEligibleVanguardHpThreshold('barbarian', { vanguard: 3 }), CLASS_BALANCE.vanguardManaHpThresholdT3);
+  assert.equal(getEligibleVanguardHpThreshold('knight', { vanguard: 2 }), 10);
+  assert.equal(getEligibleVanguardHpThreshold('barbarian', { vanguard: 3 }), 8);
 
   assert.equal(getEligibleSkirmisherMoveBonus('barbarian', { skirmisher: 3 }), 0.2);
   assert.equal(getEligibleSkirmisherMoveBonus('assassin', { skirmisher: 2 }), 0.1);

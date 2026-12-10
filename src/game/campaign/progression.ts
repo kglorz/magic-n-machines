@@ -21,6 +21,7 @@ export function canAdvanceEpoch({ phase, year, playerWins, aiWins }: CampaignSta
 export function createYearLog(currentState: CampaignState, res: BattleResult): YearLog {
   return {
     battleId: `epoch-${currentState.epoch}-year-${currentState.year}`,
+    playerFaction: currentState.playerFaction ?? 'magic',
     recordedAt: Date.now(),
     budget: { armyCapacity: getSpaceCapForYear(currentState.year), playerValor: currentState.playerValorEarned, aiChips: currentState.aiValorEarned },
     activeSynergies: {

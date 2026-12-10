@@ -74,7 +74,7 @@ export const UnitRoster: React.FC<UnitRosterProps> = ({
                   classId={classId}
                   team={team}
                   variant="icon"
-                  size={34}
+                  size={32}
                 />
               </span>
               <span className="codex-roster-name">{displayName}</span>

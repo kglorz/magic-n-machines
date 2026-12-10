@@ -531,7 +531,7 @@ export function drawE403Directional(
     }
   } else if (state === 'passive') {
     // {PASSIVE} Provocation: braces on its back legs and raises BOTH front petal-legs upward to taunt the enemy,
-    // flares bright narrow eye-lights, vents seam steam, sends out a red alarm ring (frames 6–7), then closes to guard
+    // flares bright narrow eye-lights, vents seam steam, sends out a crimson holographic bubble pulse (frames 6–7), then closes to guard
     if (frame === 0) {
       offY = 0.4;
       pose.openness = 0.44;
@@ -1105,7 +1105,7 @@ export function drawE403Directional(
     fx.set(impactX + 1.5, impactY + 2.4, p.sparkTeal);
   }
 
-  // PASSIVE VFX (Provocation — raised front legs taunt + steam + red alarm ring)
+  // PASSIVE VFX (Provocation — raised front legs taunt + steam + crimson holographic barrier bubble pulse)
   if (state === 'passive') {
     if (frame === 1 || frame === 2) {
       const raiseY = cy - 4.8;
@@ -1125,17 +1125,23 @@ export function drawE403Directional(
       fx.set(cx - 8.8, ventY - 4.2, p.steamMid);
       fx.set(cx + 8.8, ventY - 4.2, p.steamMid);
     } else if (frame === 5 || frame === 6) {
-      const ringRx = frame === 5 ? 10.2 : 14.0;
-      const ringRy = frame === 5 ? 3.3 : 4.6;
-      const ringCol = frame === 5 ? p.alarmRedBright : p.alarmRedMid;
-      const outerCol = frame === 5 ? p.alarmRedMid : p.alarmRedOuter;
-      bgFx.ring(16, GROUND_Y - 0.1, ringRx, ringRy, 1.25, outerCol, true);
-      bgFx.ring(16, GROUND_Y - 0.1, Math.max(5, ringRx - 1.3), Math.max(2, ringRy - 0.5), 0.9, ringCol, true);
-
-      const hy = cy - 6.6;
-      fx.line(cx - 2.6, hy - 0.5, cx - 4.5, hy - 2.0, ringCol);
-      fx.line(cx + 2.6, hy - 0.5, cx + 4.5, hy - 2.0, ringCol);
-      fx.set(cx, hy - 2.4, p.alarmRedBright);
+      const ballCy = BASE_CY + dy + 0.6;
+      const bRx = frame === 5 ? 10.2 : 12.8;
+      const bRy = frame === 5 ? 9.7 : 12.2;
+      drawRedBarrierBubble(fx, cx, ballCy, bRx, bRy, frame);
+      if (frame === 5) {
+        bgFx.ring(cx, ballCy, 11.4, 10.8, 0.95, p.alarmRedMid, true);
+      } else {
+        bgFx.ring(cx, ballCy, 13.8, 13.2, 0.85, p.alarmRedOuter, true);
+        fx.line(cx - 5.2, ballCy - 10.4, cx - 1.8, ballCy - 11.5, p.barrierHi);
+      }
+    } else if (frame === 7) {
+      const ballCy = BASE_CY + dy + 0.6;
+      fx.ring(cx, ballCy, 13.8, 13.2, 0.9, [239, 68, 68, 145], true);
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i - Math.PI / 2;
+        fx.set(cx + Math.cos(a) * 13.8, ballCy + Math.sin(a) * 13.2, [254, 202, 202, 180]);
+      }
     }
   }
 

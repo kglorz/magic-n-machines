@@ -247,56 +247,18 @@ export function evaluateTacticalObservations(
     );
   }
 
-  // 4. inefficient_targeting (only when NOT forced by taunt and overkill/free attacks or retaliation exposure show waste)
+  // 4. inefficient_targeting (only when NOT forced by taunt and overkill/free attacks show waste)
   if (
     tacAvail &&
     telAvail &&
     aiTac &&
-    aiTac.freeTargetAttacks >= 2 &&
-    !isTauntDominant
+    aiTac.freeTargetAttacks >= 4 &&
+    !isTauntDominant &&
+    aiTac.attacksForcedByTaunt <= 1
   ) {
-    const playerKnight = report.playerCombat.byClass.knight;
-    const aiRangedCount = aiCounts.archer + aiCounts.mage;
-    const retaliationExposure =
-      report.playerComposition.counts.knight > 0 &&
-      aiRangedCount > 0 &&
-      report.playerUnitCount >= 2 &&
-      aiTac.attacksForcedByTaunt === 0 &&
-      playerKnight.eligibleRangedAttacksAbsorbed >= 2 &&
-      (playerKnight.retaliationImpacts >= 2 || playerKnight.reflectedHpDamageDealt >= 12);
-
     const aiOverkill = Object.values(aiClasses).reduce((s, c) => s + c.overkillDealt, 0);
-    const highWaste =
-      aiTac.freeTargetAttacks >= 4 &&
-      aiTac.attacksForcedByTaunt <= 1 &&
-      (aiOverkill >= 35 || (report.playerWon && report.aiCombat.kills === 0 && report.aiCombat.damageDealt >= 100));
-
-    if (retaliationExposure) {
-      const preferArcher = aiCounts.archer > 0;
-      finalizeCandidate(
-        'inefficient_targeting',
-        'TAC_RULE_RETALIATION_EXPOSURE',
-        'suboptimal_target_selection',
-        ['tactical.freeTargetAttacks', 'tactical.attacksForcedByTaunt', 'combat.knight.retaliationImpacts'],
-        [
-          makeEvidenceRef(
-            'retaliation_exposure',
-            'tactical_telemetry',
-            'Ranged Machine units freely targeted active Knight barriers despite feasible alternative targets and zero taunt lock',
-            'available'
-          ),
-        ],
-        0.74 + Math.min(0.18, playerKnight.retaliationImpacts * 0.04),
-        0.64 + (report.playerWon ? 0.18 : 0.06),
-        0.82,
-        {
-          relevantClass: preferArcher ? 'archer' : 'mage',
-          relatedParams: preferArcher ? ['w_effectiveDamage'] : ['w_splash'],
-          isSuccessObservation: false,
-          evidenceKeys: ['retaliation_exposure'],
-        }
-      );
-    } else if (highWaste) {
+    const highWaste = aiOverkill >= 35 || (report.playerWon && report.aiCombat.kills === 0 && report.aiCombat.damageDealt >= 100);
+    if (highWaste) {
       finalizeCandidate(
         'inefficient_targeting',
         'TAC_RULE_INEFFICIENT_TARGETING',
@@ -683,57 +645,42 @@ export function evaluateTacticalObservations(
     );
   }
 
-  // 13. effective_defensive_behavior (E-403 reflected ranged damage, intercepted hits, or absorbed shields effectively)
-  if (telAvail && aiCounts.knight > 0) {
-    const aiKnight = aiClasses.knight;
-    const strongReflection =
-      aiKnight.retaliationImpacts >= 1 &&
-      (aiKnight.reflectedHpDamageDealt >= 15 || aiKnight.reflectedKills >= 1);
-    const strongGuard =
-      ((aiKnight.allyProtectionValue >= 35 || aiKnight.shieldAbsorbed >= 55) &&
-        aiKnight.tauntedHitsIntercepted >= 1) ||
-      ((aiKnight.tauntAffectedEnemies >= 2 || aiKnight.tauntRedirects >= 2) &&
-        aiKnight.shieldAbsorbed >= 30);
-
-    if (strongReflection || strongGuard) {
-      const broadControl =
-        !strongReflection && (aiKnight.tauntAffectedEnemies >= 2 || aiKnight.tauntRedirects >= 2);
-      const evKey = strongReflection
-        ? 'knight_reflection_success'
-        : broadControl
-          ? 'knight_extended_taunt'
-          : 'knight_clean_guard';
-      finalizeCandidate(
-        'effective_defensive_behavior',
-        strongReflection ? 'TAC_RULE_REACTIVE_DEFENSE' : 'TAC_RULE_EFFECTIVE_DEFENSE',
-        'knight_vanguard_success',
-        strongReflection
-          ? ['combat.knight.retaliationImpacts', 'combat.knight.reflectedHpDamageDealt']
-          : ['combat.knight.shieldAbsorbed', 'combat.knight.tauntedHitsIntercepted', 'combat.knight.tauntAffectedEnemies'],
-        [
-          makeEvidenceRef(
-            evKey,
-            'combat_telemetry',
-            strongReflection
-              ? 'E-403 Code: Block shields absorbed ranged fire and delivered successful retaliation damage'
-              : broadControl
-                ? 'E-403 exerted wide taunt control and absorbed burst damage cleanly'
-                : 'E-403 intercepted enemy fire and absorbed significant damage via Code: Block',
-            'available'
-          ),
-        ],
-        strongReflection ? 0.8 : 0.76,
-        report.aiWon ? 0.66 : 0.52,
-        0.78,
-        {
-          relevantClass: 'knight',
-          relatedParams: strongReflection ? ['p_shield'] : ['w_allyProtection', 'p_shield'],
-          isSuccessObservation: true,
-          evidenceKeys: [evKey],
-          overrideResponseStatus: 'retain',
-        }
-      );
-    }
+  // 13. effective_defensive_behavior (E-403 intercepted hits / controlled enemies / absorbed shields effectively)
+  if (
+    telAvail &&
+    aiCounts.knight > 0 &&
+    (((aiClasses.knight.allyProtectionValue >= 35 || aiClasses.knight.shieldAbsorbed >= 55) &&
+      aiClasses.knight.tauntedHitsIntercepted >= 1) ||
+      ((aiClasses.knight.tauntAffectedEnemies >= 2 || aiClasses.knight.tauntRedirects >= 2) &&
+        aiClasses.knight.shieldAbsorbed >= 30))
+  ) {
+    const broadControl = aiClasses.knight.tauntAffectedEnemies >= 2 || aiClasses.knight.tauntRedirects >= 2;
+    finalizeCandidate(
+      'effective_defensive_behavior',
+      'TAC_RULE_EFFECTIVE_DEFENSE',
+      'knight_vanguard_success',
+      ['combat.knight.shieldAbsorbed', 'combat.knight.tauntedHitsIntercepted', 'combat.knight.tauntAffectedEnemies'],
+      [
+        makeEvidenceRef(
+          broadControl ? 'knight_extended_taunt' : 'knight_clean_guard',
+          'combat_telemetry',
+          broadControl
+            ? 'E-403 exerted wide taunt control and absorbed burst damage cleanly'
+            : 'E-403 intercepted enemy fire and absorbed significant damage via Code: Block',
+          'available'
+        ),
+      ],
+      0.76,
+      report.aiWon ? 0.64 : 0.52,
+      0.78,
+      {
+        relevantClass: 'knight',
+        relatedParams: ['w_allyProtection', 'p_shield'],
+        isSuccessObservation: true,
+        evidenceKeys: [broadControl ? 'knight_extended_taunt' : 'knight_clean_guard'],
+        overrideResponseStatus: 'retain',
+      }
+    );
   }
 
   // 14. effective_area_damage (Z4P splash/Thunder Pillar control + cluster hits)
