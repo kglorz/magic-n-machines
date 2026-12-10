@@ -1,0 +1,22 @@
+{
+  "action": "float",
+  "frames": 6,
+  "fps": 8,
+  "loop": true,
+  "width": 600,
+  "height": 800,
+  "frameWidth": 100,
+  "frameHeight": 100,
+  "rows": 8,
+  "columns": 6,
+  "directions": [
+    "N",
+    "NE",
+    "E",
+    "SE",
+    "S",
+    "SW",
+    "W",
+    "NW"
+  ]
+}

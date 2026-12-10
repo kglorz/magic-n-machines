@@ -1,0 +1,1776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>WorldBox-Inspired 2D Pixel Art Asset & 4x4 Sprite Sheet Suite</title>
+<style>
+  :root {
+    --bg: #161922;
+    --panel: #202532;
+    --border: #323a4f;
+    --text: #e6ebf5;
+    --muted: #98a4be;
+    --accent: #68c958;
+    --accent2: #4ba3e3;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  h1 { margin: 0; font-size: 1.4rem; }
+  p.sub { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+  nav.sections-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  nav.sections-nav a {
+    text-decoration: none;
+    color: #b7d7ff;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+  nav.sections-nav a:hover { background: #2b3345; }
+  button {
+    background: #2b3345;
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 8px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+  button:hover { background: #364057; }
+  button.primary { background: var(--accent); color: #0f1a0d; border-color: #54ad46; }
+  button.primary:hover { background: #79d869; }
+  button.secondary { background: var(--accent2); color: #091824; border-color: #3c8bc4; }
+  label.ctrl {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: var(--muted);
+    background: var(--panel);
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+  h2 {
+    margin: 28px 0 12px;
+    font-size: 1.1rem;
+    color: #b7d7ff;
+    border-left: 3px solid var(--accent2);
+    padding-left: 10px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+    gap: 16px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .card-title { font-weight: 700; font-size: 0.95rem; }
+  .card-meta { color: var(--muted); font-size: 0.78rem; font-family: monospace; }
+  .previews {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    background:
+      linear-gradient(45deg, #252b3b 25%, transparent 25%),
+      linear-gradient(-45deg, #252b3b 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #252b3b 75%),
+      linear-gradient(-45deg, transparent 75%, #252b3b 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+    background-color: #1c212e;
+    border-radius: 8px;
+    padding: 12px;
+    border: 1px solid #2b3347;
+  }
+  .sheet-wrap {
+    position: relative;
+    display: inline-block;
+  }
+  canvas.pixel {
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    display: block;
+  }
+  canvas.grid-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .anim-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 84px;
+  }
+  .anim-box span {
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+  .actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .actions button {
+    flex: 1;
+    font-size: 0.78rem;
+    padding: 6px 8px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>WorldBox-Inspired 2D Pixel Art &amp; 4×4 Sprite Sheet Suite</h1>
+    <p class="sub">Balanced ground tiles, calm layered water, swaying vegetation, weather ambiance, and 4×4 wildlife animations.</p>
+  </div>
+  <div class="toolbar">
+    <label class="ctrl">
+      <input type="checkbox" id="toggleGrid" checked />
+      4×4 Grid Overlay
+    </label>
+    <label class="ctrl">
+      FPS: <input type="range" id="fpsRange" min="4" max="20" value="10" />
+      <span id="fpsLabel">10</span>
+    </label>
+    <button class="primary" id="downloadAll1x">Download All 1× PNGs</button>
+    <button class="secondary" id="downloadAll4x">Download All 4× PNGs</button>
+  </div>
+</header>
+
+<nav class="sections-nav" id="secNav"></nav>
+<main id="app"></main>
+
+<script>
+(() => {
+  // ---------- Utilities ----------
+  function mulberry32(a) {
+    return function() {
+      let t = a += 0x6D2B79F5;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function hex(h, a = 255) {
+    const n = parseInt(h.replace('#', ''), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255, a];
+  }
+
+  class PixelGrid {
+    constructor(w, h) {
+      this.w = w;
+      this.h = h;
+      this.data = new Uint8ClampedArray(w * h * 4);
+    }
+    fill(col) {
+      for (let y = 0; y < this.h; y++)
+        for (let x = 0; x < this.w; x++) this.set(x, y, col);
+    }
+    set(x, y, col) {
+      x = Math.round(x); y = Math.round(y);
+      if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
+      const i = (y * this.w + x) * 4;
+      this.data[i] = col[0];
+      this.data[i + 1] = col[1];
+      this.data[i + 2] = col[2];
+      this.data[i + 3] = col[3] ?? 255;
+    }
+    setWrap(x, y, col) {
+      x = ((Math.round(x) % this.w) + this.w) % this.w;
+      y = ((Math.round(y) % this.h) + this.h) % this.h;
+      const i = (y * this.w + x) * 4;
+      this.data[i] = col[0];
+      this.data[i + 1] = col[1];
+      this.data[i + 2] = col[2];
+      this.data[i + 3] = col[3] ?? 255;
+    }
+    blend(x, y, col) {
+      x = Math.round(x); y = Math.round(y);
+      if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
+      const i = (y * this.w + x) * 4;
+      const sa = (col[3] ?? 255) / 255;
+      const da = this.data[i + 3] / 255;
+      const outA = sa + da * (1 - sa);
+      if (outA <= 0) return;
+      this.data[i] = (col[0] * sa + this.data[i] * da * (1 - sa)) / outA;
+      this.data[i + 1] = (col[1] * sa + this.data[i + 1] * da * (1 - sa)) / outA;
+      this.data[i + 2] = (col[2] * sa + this.data[i + 2] * da * (1 - sa)) / outA;
+      this.data[i + 3] = outA * 255;
+    }
+    rect(x, y, w, h, col) {
+      for (let yy = y; yy < y + h; yy++)
+        for (let xx = x; xx < x + w; xx++) this.set(xx, yy, col);
+    }
+    ellipse(cx, cy, rx, ry, col, blend = false) {
+      const x0 = Math.floor(cx - rx - 1), x1 = Math.ceil(cx + rx + 1);
+      const y0 = Math.floor(cy - ry - 1), y1 = Math.ceil(cy + ry + 1);
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const dx = (x - cx) / rx, dy = (y - cy) / ry;
+          if (dx * dx + dy * dy <= 1.0) {
+            blend ? this.blend(x, y, col) : this.set(x, y, col);
+          }
+        }
+      }
+    }
+    line(x0, y0, x1, y1, col) {
+      x0 = Math.round(x0); y0 = Math.round(y0);
+      x1 = Math.round(x1); y1 = Math.round(y1);
+      const dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
+      const dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+      let err = dx + dy;
+      while (true) {
+        this.set(x0, y0, col);
+        if (x0 === x1 && y0 === y1) break;
+        const e2 = 2 * err;
+        if (e2 >= dy) { err += dy; x0 += sx; }
+        if (e2 <= dx) { err += dx; y0 += sy; }
+      }
+    }
+    blob(cx, cy, rx, ry, pal, rng, density = 1) {
+      const x0 = Math.floor(cx - rx - 1), x1 = Math.ceil(cx + rx + 1);
+      const y0 = Math.floor(cy - ry - 1), y1 = Math.ceil(cy + ry + 1);
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const dx = (x - cx) / rx, dy = (y - cy) / ry;
+          const dist = dx * dx + dy * dy;
+          if (dist <= 1.0 && rng() <= density) {
+            const light = (-dx * 0.45 - dy * 0.65) + (rng() - 0.5) * 0.35;
+            let col = pal.mid;
+            if (light > 0.38) col = pal.hi;
+            else if (light > 0.12) col = pal.lit;
+            else if (light < -0.25) col = pal.dark;
+            this.set(x, y, col);
+          }
+        }
+      }
+    }
+    outline(col) {
+      const copy = new Uint8ClampedArray(this.data);
+      for (let y = 0; y < this.h; y++) {
+        for (let x = 0; x < this.w; x++) {
+          const i = (y * this.w + x) * 4;
+          if (copy[i + 3] === 0) {
+            const adj =
+              (x > 0 && copy[(y * this.w + x - 1) * 4 + 3] > 180) ||
+              (x < this.w - 1 && copy[(y * this.w + x + 1) * 4 + 3] > 180) ||
+              (y > 0 && copy[((y - 1) * this.w + x) * 4 + 3] > 180) ||
+              (y < this.h - 1 && copy[((y + 1) * this.w + x) * 4 + 3] > 180);
+            if (adj) this.set(x, y, col);
+          }
+        }
+      }
+    }
+    toCanvas() {
+      const c = document.createElement('canvas');
+      c.width = this.w;
+      c.height = this.h;
+      c.getContext('2d').putImageData(new ImageData(this.data, this.w, this.h), 0, 0);
+      return c;
+    }
+  }
+
+  function makeSheet(cellW, cellH, drawCellFn) {
+    const c = document.createElement('canvas');
+    c.width = cellW * 4;
+    c.height = cellH * 4;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 4; col++) {
+        ctx.drawImage(drawCellFn(row * 4 + col, row, col), col * cellW, row * cellH);
+      }
+    }
+    return c;
+  }
+
+  // ---------- Environment & Vegetation Palettes ----------
+  const PAL = {
+    grass: {
+      base: hex('#64b53c'), sub: hex('#5ca836'), litPatch: hex('#6fc245'),
+      dark: hex('#488f28'), lit: hex('#7fd44e'),
+      flower1: hex('#f5e256'), flower2: hex('#f0758b'), flower3: hex('#91e6ff'), flowerW: hex('#f7f4e8')
+    },
+    savanna: {
+      base: hex('#b5b846'), sub: hex('#a9ad3d'), litPatch: hex('#c2c450'),
+      dark: hex('#8a8d2c'), lit: hex('#d4d660')
+    },
+    dirt: {
+      base: hex('#8f6041'), sub: hex('#825537'), litPatch: hex('#9c6b49'),
+      dark: hex('#69432a'), lit: hex('#ad7855'),
+      pebble: hex('#7d7a74'), pebbleHi: hex('#a6a29a')
+    },
+    sand: {
+      base: hex('#edd287'), sub: hex('#e2c576'), litPatch: hex('#f5dc96'),
+      dark: hex('#cca95c'), lit: hex('#faeaaf'),
+      shell: hex('#f7ede2'), shellShadow: hex('#d1b39d'), coral: hex('#eb8673')
+    },
+    waterShallow: {
+      base: hex('#3595d4'), swell: hex('#3d9ede'), darkPatch: hex('#2f89c4'),
+      wave: hex('#4eb0eb'), glint: hex('#73c9f7'), trough: hex('#2a7db5')
+    },
+    waterDeep: {
+      base: hex('#256fae'), swell: hex('#2a78ba'), darkPatch: hex('#20629c'),
+      wave: hex('#3587c9'), glint: hex('#489ce0'), trough: hex('#1c588c')
+    },
+    stone: {
+      outline: hex('#232733'), dark: hex('#4c5569'), mid: hex('#6a748c'), lit: hex('#8994ad'), hi: hex('#b4bfd4')
+    },
+    oak: {
+      outline: hex('#1c2617'), dark: hex('#2e5926'), mid: hex('#437d31'), lit: hex('#5ea33b'), hi: hex('#86c449'),
+      barkDark: hex('#4a3022'), bark: hex('#6b4631'), barkHi: hex('#8a5d42')
+    },
+    pine: {
+      outline: hex('#13211b'), dark: hex('#1b4031'), mid: hex('#255941'), lit: hex('#347855'), hi: hex('#4c9c6b'),
+      barkDark: hex('#3b271e'), bark: hex('#573a2c')
+    },
+    autumn: {
+      outline: hex('#2b1714'), dark: hex('#8a3021'), mid: hex('#bd4b28'), lit: hex('#e37830'), hi: hex('#f7ad45'),
+      birch: hex('#e3ded3'), birchShade: hex('#bab3a4'), birchSpot: hex('#38332e')
+    },
+    palm: {
+      outline: hex('#1b2615'), dark: hex('#366b28'), mid: hex('#4f8f34'), lit: hex('#72b342'), hi: hex('#9bd154'),
+      barkDark: hex('#573b26'), bark: hex('#785235'), barkHi: hex('#9c6e49')
+    },
+    bush: {
+      outline: hex('#192416'), dark: hex('#2b5224'), mid: hex('#3e732f'), lit: hex('#56943c'), hi: hex('#78b54c'),
+      red: hex('#e03442'), redHi: hex('#ff828c'),
+      blue: hex('#387de0'), blueHi: hex('#8cd4ff'),
+      gold: hex('#eb9c26'), goldHi: hex('#ffdf73'),
+      dryDark: hex('#5c4f2b'), dryMid: hex('#7d6b39'), dryLit: hex('#9e894c')
+    }
+  };
+
+  // ---------- Wildlife Palettes ----------
+  const WPAL = {
+    bluebird: {
+      outline: hex('#1b2230'),
+      dark: hex('#345d9e'), mid: hex('#4f84cf'), lit: hex('#7eb4f5'),
+      belly: hex('#f2efe6'), beak: hex('#f2a538'), eye: hex('#141721')
+    },
+    robin: {
+      outline: hex('#291c18'),
+      dark: hex('#69412e'), mid: hex('#8c5a40'), lit: hex('#b07756'),
+      breast: hex('#e0643b'), beak: hex('#f0c854'), feet: hex('#d99b43'), eye: hex('#171210')
+    },
+    bunnyWhite: {
+      outline: hex('#2a2530'),
+      dark: hex('#b8b0c4'), mid: hex('#ded8e6'), lit: hex('#f7f5fa'),
+      pink: hex('#f299ad'), eye: hex('#1e1924')
+    },
+    bunnyBrown: {
+      outline: hex('#261a14'),
+      dark: hex('#6e462b'), mid: hex('#966440'), lit: hex('#ba8357'),
+      pink: hex('#de9b8e'), belly: hex('#e3ceb8'), eye: hex('#1c1410')
+    },
+    deerStag: {
+      outline: hex('#261812'),
+      dark: hex('#733f1b'), mid: hex('#9e5d2c'), lit: hex('#c27d44'),
+      cream: hex('#edd7ba'), antler: hex('#e3cca1'), hoof: hex('#2e231f'), eye: hex('#1a120e')
+    },
+    deerDoe: {
+      outline: hex('#291b14'),
+      dark: hex('#824b22'), mid: hex('#ad6b37'), lit: hex('#cf8d53'),
+      cream: hex('#f2dfc4'), spot: hex('#f5e8d3'), hoof: hex('#332722'), eye: hex('#1a120e')
+    },
+    mallard: {
+      outline: hex('#1a211d'),
+      headDark: hex('#1b4f35'), headMid: hex('#2a784e'), headLit: hex('#43a36a'),
+      ring: hex('#f2efe9'), chest: hex('#8a472e'),
+      bodyDark: hex('#6b5c4f'), bodyMid: hex('#8c7a6b'), bodyLit: hex('#b09c8b'),
+      bill: hex('#f0b63a'), eye: hex('#121614'),
+      foam: [200, 242, 255, 200], ripple: [82, 173, 224, 150]
+    },
+    pekin: {
+      outline: hex('#26242b'),
+      dark: hex('#b8bfd1'), mid: hex('#dfe2eb'), lit: hex('#f7f7fa'),
+      bill: hex('#f0952e'), eye: hex('#1c1a21')
+    },
+    wolf: {
+      outline: hex('#1c1e26'),
+      dark: hex('#484e5c'), mid: hex('#697182'), lit: hex('#919aad'),
+      belly: hex('#cfd6e3'), eye: hex('#f0c243'), nose: hex('#242026')
+    },
+    bear: {
+      outline: hex('#241610'),
+      dark: hex('#543220'), mid: hex('#784930'), lit: hex('#9c6344'),
+      muzzle: hex('#c78f6b'), darkFeature: hex('#1f1512')
+    },
+    sheep: {
+      outline: hex('#292529'),
+      woolDark: hex('#aba398'), woolMid: hex('#d6d0c5'), woolLit: hex('#ede9e1'), woolHi: hex('#ffffff'),
+      skinDark: hex('#242022'), skinMid: hex('#3d3639'), skinLit: hex('#595054'), eye: hex('#f2ede4')
+    },
+    monarch: {
+      outline: hex('#1f161b'),
+      border: hex('#1f1b24'), wingDark: hex('#d95e1a'), wingMid: hex('#f58220'), wingLit: hex('#ffbf47'),
+      spot: hex('#fff7eb')
+    },
+    morpho: {
+      outline: hex('#141c2e'),
+      border: hex('#182442'), wingDark: hex('#1f5ec2'), wingMid: hex('#2b87eb'), wingLit: hex('#5ed0ff'),
+      spot: hex('#d6f6ff')
+    }
+  };
+
+  // ---------- 1. TERRAIN (BALANCED WORLDBOX DETAIL & CALM LAYERED WATER) ----------
+  function addSoftPatches(g, colA, colB, seed) {
+    const rng = mulberry32(seed);
+    for (let i = 0; i < 4; i++) {
+      const px = 1 + Math.floor(rng() * 12);
+      const py = 1 + Math.floor(rng() * 12);
+      const col = i % 2 === 0 ? colA : colB;
+      g.set(px, py, col);
+      g.set(px + 1, py, col);
+      if (rng() > 0.35) g.set(px + 1, py + 1, col);
+      if (rng() > 0.5) g.set(px, py + 1, col);
+    }
+  }
+
+  function drawTuft(g, x, y, dark, lit, tall = false) {
+    g.set(x, y, dark);
+    g.set(x + 1, y, dark);
+    g.set(x, y - 1, lit);
+    g.set(x + 2, y - 1, lit);
+    if (tall) g.set(x + 1, y - 2, lit);
+  }
+
+  function drawGroundTile(idx, row, col) {
+    const g = new PixelGrid(16, 16);
+
+    if (row === 0) { // Lush Grass
+      g.fill(PAL.grass.base);
+      addSoftPatches(g, PAL.grass.sub, PAL.grass.litPatch, 500 + col * 31);
+      if (col === 0) {
+        drawTuft(g, 3, 6, PAL.grass.dark, PAL.grass.lit);
+        drawTuft(g, 10, 12, PAL.grass.dark, PAL.grass.lit);
+        g.set(12, 4, PAL.grass.sub);
+      } else if (col === 1) {
+        drawTuft(g, 2, 5, PAL.grass.dark, PAL.grass.lit, true);
+        drawTuft(g, 10, 4, PAL.grass.dark, PAL.grass.lit);
+        drawTuft(g, 5, 12, PAL.grass.dark, PAL.grass.lit);
+        drawTuft(g, 11, 11, PAL.grass.dark, PAL.grass.lit, true);
+      } else if (col === 2) {
+        drawTuft(g, 3, 11, PAL.grass.dark, PAL.grass.lit);
+        // Wildflowers
+        g.set(4, 4, PAL.grass.flower1); g.set(5, 4, PAL.grass.flower1); g.set(4, 5, PAL.grass.dark);
+        g.set(11, 6, PAL.grass.flower2); g.set(12, 7, PAL.grass.flower2); g.set(11, 7, PAL.grass.dark);
+        g.set(9, 12, PAL.grass.flowerW); g.set(9, 13, PAL.grass.dark);
+      } else {
+        // Clover & blue blossoms + pebble
+        g.set(3, 4, PAL.grass.dark); g.set(4, 3, PAL.grass.lit); g.set(4, 5, PAL.grass.lit);
+        g.set(11, 4, PAL.grass.flower3); g.set(12, 4, PAL.grass.flower3); g.set(11, 5, PAL.grass.dark);
+        g.set(5, 11, PAL.grass.flower1); g.set(5, 12, PAL.grass.dark);
+        g.set(10, 12, PAL.dirt.pebble); g.set(11, 12, PAL.dirt.pebbleHi);
+      }
+    } else if (row === 1) { // Savanna / Dry Grass
+      g.fill(PAL.savanna.base);
+      addSoftPatches(g, PAL.savanna.sub, PAL.savanna.litPatch, 620 + col * 37);
+      if (col === 0) {
+        drawTuft(g, 4, 6, PAL.savanna.dark, PAL.savanna.lit);
+        drawTuft(g, 10, 12, PAL.savanna.dark, PAL.savanna.lit);
+      } else if (col === 1) {
+        drawTuft(g, 3, 5, PAL.savanna.dark, PAL.savanna.lit, true);
+        drawTuft(g, 10, 6, PAL.savanna.dark, PAL.savanna.lit, true);
+        drawTuft(g, 5, 13, PAL.savanna.dark, PAL.savanna.lit, true);
+        drawTuft(g, 11, 11, PAL.savanna.dark, PAL.savanna.lit);
+      } else if (col === 2) {
+        // Small dry earth peek
+        g.rect(7, 7, 3, 2, PAL.dirt.base); g.set(7, 7, PAL.dirt.litPatch); g.set(9, 8, PAL.dirt.dark);
+        drawTuft(g, 3, 11, PAL.savanna.dark, PAL.savanna.lit);
+        drawTuft(g, 11, 4, PAL.savanna.dark, PAL.savanna.lit);
+      } else {
+        drawTuft(g, 4, 5, PAL.savanna.dark, PAL.savanna.lit);
+        drawTuft(g, 9, 11, PAL.savanna.dark, PAL.savanna.lit, true);
+        g.set(11, 5, PAL.dirt.pebble); g.set(12, 5, PAL.dirt.pebbleHi);
+      }
+    } else if (row === 2) { // Dirt / Soil
+      g.fill(PAL.dirt.base);
+      addSoftPatches(g, PAL.dirt.sub, PAL.dirt.litPatch, 740 + col * 41);
+      if (col === 0) {
+        g.set(4, 5, PAL.dirt.dark); g.set(5, 5, PAL.dirt.dark);
+        g.set(11, 11, PAL.dirt.dark);
+        g.set(9, 4, PAL.dirt.lit);
+      } else if (col === 1) {
+        // Pebbles with highlight & shadow
+        g.set(3, 9, PAL.dirt.pebbleHi); g.set(4, 9, PAL.dirt.pebble); g.set(3, 10, PAL.dirt.pebble); g.set(4, 10, PAL.dirt.dark);
+        g.set(11, 4, PAL.dirt.pebbleHi); g.set(12, 4, PAL.dirt.pebble); g.set(12, 5, PAL.dirt.dark);
+        g.set(8, 12, PAL.dirt.pebble); g.set(9, 12, PAL.dirt.pebbleHi);
+      } else if (col === 2) {
+        // Dry crack + pebble
+        g.set(4, 5, PAL.dirt.dark); g.set(5, 5, PAL.dirt.dark); g.set(5, 6, PAL.dirt.dark); g.set(6, 6, PAL.dirt.dark);
+        g.set(10, 10, PAL.dirt.dark); g.set(11, 10, PAL.dirt.dark);
+        g.set(10, 4, PAL.dirt.pebble); g.set(11, 4, PAL.dirt.pebbleHi);
+      } else {
+        // Grass sprouts on soil
+        drawTuft(g, 4, 6, PAL.grass.dark, PAL.grass.lit);
+        drawTuft(g, 10, 12, PAL.grass.dark, PAL.grass.lit);
+        g.set(12, 5, PAL.dirt.pebble);
+      }
+    } else { // Sand / Beach
+      g.fill(PAL.sand.base);
+      addSoftPatches(g, PAL.sand.sub, PAL.sand.litPatch, 860 + col * 43);
+      if (col === 0) {
+        g.set(4, 5, PAL.sand.dark); g.set(5, 5, PAL.sand.dark);
+        g.set(10, 11, PAL.sand.dark); g.set(11, 10, PAL.sand.lit);
+      } else if (col === 1) {
+        // Wind ripples
+        g.set(3, 4, PAL.sand.dark); g.set(4, 4, PAL.sand.dark); g.set(5, 4, PAL.sand.lit);
+        g.set(9, 8, PAL.sand.dark); g.set(10, 8, PAL.sand.dark); g.set(11, 8, PAL.sand.lit);
+        g.set(4, 12, PAL.sand.dark); g.set(5, 12, PAL.sand.dark); g.set(6, 12, PAL.sand.lit);
+      } else if (col === 2) {
+        // Seashells + ripple
+        g.set(9, 4, PAL.sand.shell); g.set(10, 4, PAL.sand.shell); g.set(9, 5, PAL.sand.shellShadow); g.set(10, 5, PAL.sand.dark);
+        g.set(4, 11, PAL.sand.shell); g.set(4, 12, PAL.sand.shellShadow);
+        g.set(10, 11, PAL.sand.dark); g.set(11, 11, PAL.sand.lit);
+      } else {
+        // Coral/starfish fleck + ripples
+        g.set(5, 5, PAL.sand.coral); g.set(4, 5, PAL.sand.coral); g.set(5, 4, PAL.sand.coral); g.set(5, 6, PAL.sand.dark);
+        g.set(9, 10, PAL.sand.dark); g.set(10, 10, PAL.sand.dark); g.set(11, 10, PAL.sand.lit);
+        g.set(3, 12, PAL.sand.dark); g.set(4, 12, PAL.sand.dark);
+      }
+    }
+    return g.toCanvas();
+  }
+
+  function drawWaterCalm(pal, frame) {
+    const g = new PixelGrid(16, 16);
+    g.fill(pal.base);
+
+    const t = (frame / 16) * Math.PI * 2;
+
+    // Soft drifting water depth patches (very low contrast, no checkerboard)
+    const pShift = Math.round(Math.sin(t) * 1.4);
+    g.ellipse(4 + pShift, 5, 2.5, 1.3, pal.swell);
+    g.ellipse(11 - pShift, 12, 2.6, 1.3, pal.darkPatch);
+    g.ellipse(12 + pShift, 3, 2.0, 1.1, pal.darkPatch);
+    g.ellipse(4 - pShift, 11, 2.2, 1.1, pal.swell);
+
+    // 4 staggered calm horizontal wavelets
+    const wavelets = [
+      { x0: 2,  y0: 2,  len: 4, phase: 0.0 },
+      { x0: 9,  y0: 6,  len: 4, phase: 1.6 },
+      { x0: 4,  y0: 10, len: 5, phase: 3.1 },
+      { x0: 10, y0: 14, len: 4, phase: 4.7 }
+    ];
+
+    for (let wIdx = 0; wIdx < wavelets.length; wIdx++) {
+      const w = wavelets[wIdx];
+      const dx = Math.round(Math.sin(t + w.phase) * 1.5);
+      const crest = Math.sin(t + w.phase);
+      const xStart = w.x0 + dx;
+
+      for (let i = 0; i < w.len; i++) {
+        // Gentle 1px curve at ends for wave shape
+        const yOff = (i === w.len - 1 && crest > 0.25) ? -1 : 0;
+        const col = (i === 1 && crest > 0.55) ? pal.glint : pal.wave;
+        g.setWrap(xStart + i, w.y0 + yOff, col);
+
+        // Soft trough pixel directly underneath middle of wavelet
+        if (i >= 1 && i <= w.len - 2) {
+          g.setWrap(xStart + i, w.y0 + 1, pal.trough);
+        }
+      }
+    }
+
+    return g.toCanvas();
+  }
+
+  // ---------- 2. VEGETATION: TREES, BUSHES, LEAF PILES ----------
+  function drawOakTree(frame) {
+    const out = new PixelGrid(24, 24);
+    const fg = new PixelGrid(24, 24);
+    const rng = mulberry32(2025);
+    const t = (frame / 16) * Math.PI * 2;
+    const swayTop = Math.round(Math.sin(t) * 1.4);
+    const swayMid = Math.round(Math.sin(t - 0.5) * 0.9);
+    const swayBob = Math.round(Math.cos(t * 2) * 0.5);
+
+    out.ellipse(12, 20.5, 6.5, 2.3, [12, 20, 12, 95], true);
+
+    for (let y = 13; y <= 19; y++) {
+      const lean = y < 16 ? Math.round(swayMid * 0.4) : 0;
+      fg.set(11 + lean, y, PAL.oak.barkHi);
+      fg.set(12 + lean, y, PAL.oak.bark);
+      fg.set(13 + lean, y, PAL.oak.barkDark);
+    }
+    fg.set(10, 19, PAL.oak.bark);
+    fg.set(14, 19, PAL.oak.barkDark);
+
+    fg.blob(12 + swayMid, 11 + swayBob, 6.5, 4.5, PAL.oak, rng);
+    fg.blob(9 + swayMid, 9 + swayBob, 4.2, 3.5, PAL.oak, rng);
+    fg.blob(15 + swayMid, 10 + swayBob, 4.0, 3.2, PAL.oak, rng);
+    fg.blob(12 + swayTop, 7 + swayBob, 4.8, 3.8, PAL.oak, rng);
+
+    fg.outline(PAL.oak.outline);
+    const res = out.toCanvas();
+    res.getContext('2d').drawImage(fg.toCanvas(), 0, 0);
+    return res;
+  }
+
+  function drawPineTree(frame) {
+    const out = new PixelGrid(24, 24);
+    const fg = new PixelGrid(24, 24);
+    const t = (frame / 16) * Math.PI * 2;
+    const s1 = Math.round(Math.sin(t) * 0.6);
+    const s2 = Math.round(Math.sin(t - 0.5) * 1.1);
+    const s3 = Math.round(Math.sin(t - 1.0) * 1.6);
+
+    out.ellipse(12, 21, 5.5, 2.0, [10, 18, 14, 95], true);
+
+    for (let y = 17; y <= 20; y++) {
+      fg.set(11, y, PAL.pine.bark);
+      fg.set(12, y, PAL.pine.barkDark);
+    }
+
+    const tiers = [
+      { topY: 11, h: 6, maxW: 6, sway: s1 },
+      { topY: 7,  h: 6, maxW: 5, sway: s2 },
+      { topY: 3,  h: 5, maxW: 3, sway: s3 }
+    ];
+    for (const tr of tiers) {
+      for (let dy = 0; dy <= tr.h; dy++) {
+        const w = Math.max(0, Math.round((dy / tr.h) * tr.maxW));
+        const cx = 12 + Math.round(tr.sway * (1 - dy / tr.h));
+        for (let dx = -w; dx <= w; dx++) {
+          let col = PAL.pine.mid;
+          if (dx < -w * 0.3 && dy < tr.h * 0.7) col = PAL.pine.hi;
+          else if (dx < 0) col = PAL.pine.lit;
+          else if (dx > w * 0.35 || dy === tr.h) col = PAL.pine.dark;
+          fg.set(cx + dx, tr.topY + dy, col);
+        }
+      }
+    }
+    fg.outline(PAL.pine.outline);
+    const res = out.toCanvas();
+    res.getContext('2d').drawImage(fg.toCanvas(), 0, 0);
+    return res;
+  }
+
+  function drawAutumnTree(frame) {
+    const out = new PixelGrid(24, 24);
+    const fg = new PixelGrid(24, 24);
+    const rng = mulberry32(7711);
+    const t = (frame / 16) * Math.PI * 2;
+    const swayTop = Math.round(Math.sin(t) * 1.4);
+    const swayMid = Math.round(Math.sin(t - 0.5) * 0.9);
+
+    out.ellipse(12, 20.5, 6, 2.2, [22, 16, 12, 90], true);
+
+    for (let y = 13; y <= 19; y++) {
+      const lean = y < 16 ? Math.round(swayMid * 0.4) : 0;
+      fg.set(11 + lean, y, PAL.autumn.birch);
+      fg.set(12 + lean, y, y % 3 === 0 ? PAL.autumn.birchSpot : PAL.autumn.birch);
+      fg.set(13 + lean, y, PAL.autumn.birchShade);
+    }
+
+    fg.blob(12 + swayMid, 11, 6, 4.2, PAL.autumn, rng);
+    fg.blob(9 + swayMid, 9, 4, 3.2, PAL.autumn, rng);
+    fg.blob(15 + swayMid, 9.5, 3.8, 3, PAL.autumn, rng);
+    fg.blob(12 + swayTop, 7, 4.5, 3.4, PAL.autumn, rng);
+
+    fg.outline(PAL.autumn.outline);
+
+    const ly = 13 + Math.floor((frame / 16) * 7);
+    const lx = 17 + Math.round(Math.sin(t * 2) * 1.5);
+    fg.set(lx, ly, frame % 2 === 0 ? PAL.autumn.hi : PAL.autumn.lit);
+
+    const res = out.toCanvas();
+    res.getContext('2d').drawImage(fg.toCanvas(), 0, 0);
+    return res;
+  }
+
+  function drawPalmTree(frame) {
+    const out = new PixelGrid(24, 24);
+    const fg = new PixelGrid(24, 24);
+    const t = (frame / 16) * Math.PI * 2;
+    const sway = Math.sin(t) * 1.3;
+
+    out.ellipse(11, 21, 5.5, 1.8, [25, 22, 12, 85], true);
+
+    let topX = 12, topY = 9;
+    for (let i = 0; i <= 11; i++) {
+      const p = i / 11;
+      const x = Math.round(10 + Math.sin(p * 1.4) * 2.5 + sway * p * 0.8);
+      const y = 20 - i;
+      fg.set(x, y, i % 2 === 0 ? PAL.palm.barkHi : PAL.palm.bark);
+      fg.set(x + 1, y, PAL.palm.barkDark);
+      if (i === 11) { topX = x; topY = y; }
+    }
+
+    const fronds = [
+      { ang: -2.6, len: 6.5, phase: 0.2 },
+      { ang: -1.9, len: 5.5, phase: 0.6 },
+      { ang: -0.4, len: 6.5, phase: 1.0 },
+      { ang: 0.35, len: 6.0, phase: 1.4 },
+      { ang: 1.2,  len: 4.5, phase: 1.8 }
+    ];
+    for (const f of fronds) {
+      const wave = Math.sin(t + f.phase) * 0.22;
+      for (let s = 1; s <= f.len; s++) {
+        const p = s / f.len;
+        const a = f.ang + wave * p + p * 0.45;
+        const fx = Math.round(topX + Math.cos(a) * s);
+        const fy = Math.round(topY + Math.sin(a) * s * 0.8);
+        const col = p < 0.35 ? PAL.palm.hi : (p < 0.7 ? PAL.palm.lit : PAL.palm.mid);
+        fg.set(fx, fy, col);
+        fg.set(fx, fy + 1, PAL.palm.dark);
+      }
+    }
+    fg.set(topX, topY, PAL.palm.barkDark);
+    fg.set(topX + 1, topY + 1, PAL.palm.bark);
+
+    fg.outline(PAL.palm.outline);
+    const res = out.toCanvas();
+    res.getContext('2d').drawImage(fg.toCanvas(), 0, 0);
+    return res;
+  }
+
+  function drawBushSprite(type, frame = 0, seed = 900) {
+    const out = new PixelGrid(16, 16);
+    const fg = new PixelGrid(16, 16);
+    const rng = mulberry32(seed);
+    const t = (frame / 16) * Math.PI * 2;
+    const dx = Math.round(Math.sin(t) * 0.75);
+    const dy = Math.round(Math.cos(t * 2) * 0.35);
+
+    out.ellipse(8, 12.5, 5, 1.8, [14, 20, 14, 90], true);
+
+    if (type === 'dry') {
+      fg.blob(8 + dx, 9 + dy, 4.5, 3.5, { dark: PAL.bush.dryDark, mid: PAL.bush.dryMid, lit: PAL.bush.dryLit, hi: PAL.bush.dryLit }, rng);
+      fg.set(5 + dx, 7 + dy, PAL.bush.dryDark);
+      fg.set(11 + dx, 7 + dy, PAL.bush.dryDark);
+    } else {
+      fg.blob(8 + dx, 9.5 + dy, 5, 3.5, PAL.bush, rng);
+      fg.blob(6.5 + dx, 8.5 + dy, 3, 2.5, PAL.bush, rng);
+      fg.blob(9.5 + dx, 8.5 + dy, 3, 2.5, PAL.bush, rng);
+    }
+
+    if (type === 'flower') {
+      fg.set(6 + dx, 8 + dy, PAL.grass.flower1);
+      fg.set(10 + dx, 9 + dy, PAL.grass.flower2);
+      fg.set(8 + dx, 7 + dy, PAL.grass.flower3);
+    } else if (type === 'red' || type === 'blue' || type === 'gold') {
+      const c = type === 'red' ? PAL.bush.red : (type === 'blue' ? PAL.bush.blue : PAL.bush.gold);
+      const hi = type === 'red' ? PAL.bush.redHi : (type === 'blue' ? PAL.bush.blueHi : PAL.bush.goldHi);
+      const glint = (frame % 8 === 0 || frame % 8 === 1);
+      const pts = [[5, 9], [8, 7], [10, 10], [7, 11], [11, 8]];
+      pts.forEach(([bx, by], i) => {
+        fg.set(bx + dx, by + dy, (glint && i === (frame >> 2)) ? hi : c);
+      });
+    } else if (type === 'rock') {
+      fg.blob(10, 11, 2.5, 2, PAL.stone, rng);
+    }
+
+    fg.outline(PAL.bush.outline);
+    const res = out.toCanvas();
+    res.getContext('2d').drawImage(fg.toCanvas(), 0, 0);
+    return res;
+  }
+
+  function drawBushVariations(idx) {
+    const types = [
+      'normal', 'normal', 'flower', 'flower',
+      'red', 'red', 'blue', 'blue',
+      'gold', 'gold', 'dry', 'dry',
+      'rock', 'normal', 'red', 'gold'
+    ];
+    return drawBushSprite(types[idx], 0, 1200 + idx * 53);
+  }
+
+  function drawLeafPile(palType, variation, frame = 0) {
+    const out = new PixelGrid(16, 16);
+    const fg = new PixelGrid(16, 16);
+    const rng = mulberry32(3300 + variation * 61);
+    const t = (frame / 16) * Math.PI * 2;
+    const rustle = Math.round(Math.sin(t) * 0.7);
+
+    const pal = palType === 'green' ? PAL.oak
+      : palType === 'autumn' ? PAL.autumn
+      : palType === 'gold' ? { dark: hex('#996c1d'), mid: hex('#c99426'), lit: hex('#ebba38'), hi: hex('#ffe066'), outline: hex('#33230d') }
+      : PAL.autumn;
+
+    out.ellipse(8, 12, 5.5, 2, [20, 16, 12, 80], true);
+    const rx = 4 + (variation % 2) * 1.2;
+    const ry = 2.4 + (variation > 1 ? 0.6 : 0);
+    fg.blob(8, 10.5, rx, ry, pal, rng, 0.92);
+    fg.blob(7 + rustle, 9.2, rx * 0.65, ry * 0.7, pal, rng, 0.9);
+
+    if (palType === 'mixed') {
+      fg.set(6, 10, PAL.oak.lit); fg.set(10, 10, PAL.oak.mid); fg.set(8 + rustle, 9, PAL.autumn.hi);
+    }
+    fg.set(3, 12, pal.mid);
+    fg.set(13, 11, pal.lit);
+    if (frame > 0 && frame % 4 < 2) fg.set(11 + rustle, 8, pal.hi);
+
+    fg.outline(pal.outline);
+    const res = out.toCanvas();
+    res.getContext('2d').drawImage(fg.toCanvas(), 0, 0);
+    return res;
+  }
+
+  function drawLeafPileVariations(idx, row, col) {
+    const types = ['green', 'autumn', 'gold', 'mixed'];
+    return drawLeafPile(types[row], col, 0);
+  }
+
+  // ---------- 3. AMBIANCE: WIND & FLYING LEAVES ----------
+  function drawWindAnim(strong, frame) {
+    const g = new PixelGrid(32, 32);
+    const p = frame / 16;
+    const streaks = strong ? [
+      { y0: 7,  len: 15, speed: 1, amp: 2.2, curl: true },
+      { y0: 15, len: 18, speed: 1, amp: 1.8, curl: false },
+      { y0: 23, len: 13, speed: 1, amp: 2.4, curl: true },
+      { y0: 11, len: 10, speed: 2, amp: 1.2, curl: false }
+    ] : [
+      { y0: 10, len: 14, speed: 1, amp: 1.8, curl: true },
+      { y0: 20, len: 12, speed: 1, amp: 1.5, curl: false }
+    ];
+
+    for (let sIdx = 0; sIdx < streaks.length; sIdx++) {
+      const s = streaks[sIdx];
+      const headX = ((p * s.speed + sIdx * 0.28) % 1) * 44 - 6;
+      for (let i = 0; i < s.len; i++) {
+        const x = Math.round(headX - i);
+        if (x < 0 || x >= 32) continue;
+        const frac = i / s.len;
+        let y = s.y0 + Math.sin((x * 0.25) + p * Math.PI * 2) * s.amp;
+        if (s.curl && i < 5) {
+          const ca = (i / 5) * Math.PI * 1.4;
+          y -= Math.sin(ca) * 2.5;
+        }
+        const alpha = Math.round((1 - frac) * (i === 0 ? 180 : 230));
+        const col = frac < 0.35 ? [235, 250, 255, alpha] : [180, 230, 255, alpha];
+        g.blend(x, Math.round(y), col);
+        if (strong && i > 2 && i < s.len - 4 && i % 3 === 0) {
+          g.blend(x, Math.round(y) + 1, [160, 215, 250, Math.round(alpha * 0.55)]);
+        }
+      }
+    }
+    return g.toCanvas();
+  }
+
+  function drawFlyingLeaves(autumn, frame) {
+    const g = new PixelGrid(32, 32);
+    const p = frame / 16;
+    const leafColors = autumn
+      ? [PAL.autumn.hi, PAL.autumn.lit, PAL.autumn.mid, hex('#ffe066')]
+      : [PAL.oak.hi, PAL.oak.lit, PAL.oak.mid, PAL.palm.lit];
+    const outline = autumn ? PAL.autumn.outline : PAL.oak.outline;
+
+    const leaves = [
+      { x0: 2,  y0: 7,  vx: 1, vy: 0, amp: 3.0, phase: 0.0, col: 0 },
+      { x0: 14, y0: 13, vx: 1, vy: 1, amp: 2.5, phase: 1.7, col: 1 },
+      { x0: 24, y0: 20, vx: 1, vy: 0, amp: 3.2, phase: 3.1, col: 2 },
+      { x0: 8,  y0: 25, vx: 1, vy: 1, amp: 2.2, phase: 4.5, col: 3 },
+      { x0: 20, y0: 4,  vx: 2, vy: 0, amp: 2.0, phase: 2.3, col: 0 }
+    ];
+
+    for (let i = 0; i < leaves.length; i++) {
+      const lf = leaves[i];
+      const lx = Math.round(((lf.x0 + p * 32 * lf.vx) % 32 + 32) % 32);
+      const ly = Math.round(((lf.y0 + p * 32 * lf.vy + Math.sin(p * Math.PI * 2 + lf.phase) * lf.amp) % 32 + 32) % 32);
+      const rot = (frame + i) % 4;
+      const c = leafColors[lf.col];
+      const cDark = autumn ? PAL.autumn.dark : PAL.oak.dark;
+
+      if (rot === 0) {
+        g.set(lx, ly, c); g.set(lx + 1, ly, c); g.set(lx + 1, ly + 1, cDark);
+      } else if (rot === 1) {
+        g.set(lx, ly, c); g.set(lx + 1, ly + 1, cDark);
+      } else if (rot === 2) {
+        g.set(lx, ly, c); g.set(lx, ly + 1, cDark);
+      } else {
+        g.set(lx + 1, ly, c); g.set(lx, ly + 1, cDark);
+      }
+      g.blend(lx - 1, ly, [outline[0], outline[1], outline[2], 90]);
+    }
+    return g.toCanvas();
+  }
+
+  // ---------- 4. WILDLIFE ----------
+  function drawBirdFly(frame) {
+    const out = new PixelGrid(16, 16);
+    const fg = new PixelGrid(16, 16);
+    const p = WPAL.bluebird;
+    const t = (frame / 16) * Math.PI * 2;
+    const bob = Math.round(Math.sin(t) * 1.1);
+    const flap = frame % 4;
+
+    const shRx = 2.6 + (bob * 0.3);
+    out.ellipse(8, 13.5, shRx, 1.1, [16, 20, 26, 80], true);
+
+    const by = 8 + bob;
+    if (flap === 0) {
+      fg.line(7, by - 1, 5, by - 4, p.dark);
+      fg.line(8, by - 1, 6, by - 4, p.mid);
+    } else if (flap === 1) {
+      fg.line(7, by - 1, 4, by - 2, p.dark);
+    }
+
+    fg.set(4, by + 1, p.dark);
+    fg.set(5, by + 1, p.dark);
+    fg.set(5, by, p.mid);
+
+    fg.ellipse(8, by, 2.5, 1.7, p.mid);
+    fg.set(7, by - 1, p.lit); fg.set(8, by - 1, p.lit);
+    fg.set(7, by + 1, p.belly); fg.set(8, by + 1, p.belly); fg.set(9, by + 1, p.belly);
+
+    fg.ellipse(10, by - 1.5, 1.7, 1.5, p.mid);
+    fg.set(10, by - 2.5, p.lit);
+    fg.set(11, by - 2, p.eye);
+    fg.set(12, by - 1, p.beak);
+    fg.set(13, by - 1, p.beak);
+
+    if (flap === 0) {
+      fg.line(7, by, 9, by - 4, p.lit);
+      fg.line(8, by, 10, by - 3, p.mid);
+    } else if (flap === 1) {
+      fg.line(7, by, 11, by - 1, p.lit);
+      fg.line(6, by, 10, by, p.mid);
+    } else if (flap === 2) {
+      fg.line(7, by, 6, by + 3, p.lit);
+      fg.line(8, by, 7, by + 3, p.dark);
+    } else {
+      fg.line(6, by, 9, by + 1, p.lit);
+      fg.set(7, by + 1, p.dark);
+    }
+
+    fg.outline(p.outline);
+    const res = out.toCanvas();
+    res.getContext('2d').drawImage(fg.toCanvas(), 0, 0);
+    return res;
+  }
+
+  function drawBirdHop(frame) {
+    const out = new PixelGrid(16, 16);
+    const fg = new PixelGrid(16, 16);
+    const p = WPAL.robin;
+
+    let hopY = 0;
+    let peck = false;
+    if (frame >= 4 && frame <= 7) {
+      hopY = (frame === 5 || frame === 6) ? -2 : -1;
+    } else if (frame >= 9 && frame <= 11) {
+      peck = true;
+    }
+
+    const shRx = hopY < 0 ? 2.1 : 2.9;
+    out.ellipse(8, 13, shRx, 1.1, [20, 16, 14, 85], true);
+
+    const by = 9 + hopY;
+    if (hopY === 0) {
+      fg.set(7, 12, p.feet); fg.set(9, 12, p.feet);
+    } else {
+      fg.set(7, by + 2, p.feet); fg.set(9, by + 2, p.feet);
+    }
+
+    const tailY = peck ? by - 2 : by;
+    fg.set(4, tailY, p.dark);
+    fg.set(5, tailY + 1, p.dark);
+
+    fg.ellipse(8, by, 2.6, 2.0, p.mid);
+    fg.set(7, by - 1, p.lit); fg.set(8, by - 1, p.lit);
+    fg.set(9, by, p.breast); fg.set(9, by + 1, p.breast); fg.set(10, by + 1, p.breast);
+
+    const hx = peck ? 11 : 10;
+    const hy = peck ? by + 1 : by - 2;
+    fg.ellipse(hx, hy, 1.7, 1.6, p.mid);
+    fg.set(hx, hy - 1, p.lit);
+
+    if (frame !== 2) fg.set(hx + 1, hy, p.eye);
+
+    if (peck) {
+      fg.set(hx + 1, hy + 2, p.beak);
+      fg.set(hx + 2, hy + 2, p.beak);
+    } else {
+      fg.set(hx + 2, hy, p.beak);
+    }
+
+    fg.outline(p.outline);
+    const res = out.toCanvas();
+    res.getContext('2d').drawImage(fg.toCanvas(), 0, 0);
+    return res;
+  }
+
+  function drawBunny(pal, frame) {
+    const out = new PixelGrid(16, 16);
+    const fg = new PixelGrid(16, 16);
+
+    let jumpY = 0;
+    let squash = 0;
+    let earTilt = 0;
+    if (frame === 2 || frame === 14) earTilt = 1;
+    if (frame === 5 || frame === 6 || frame === 12) squash = 1;
+    if (frame >= 7 && frame <= 11) {
+      const arc = [-1, -3, -3, -2, -1];
+      jumpY = arc[frame - 7];
+      squash = (frame === 8 || frame === 9) ? -1 : 0;
+    }
+
+    const shRx = jumpY < -1 ? 2.4 : (squash > 0 ? 4.2 : 3.5);
+    out.ellipse(8, 13, shRx, 1.3, [18, 16, 22, 85], true);
+
+    const by = 10 + jumpY + (squash > 0 ? 1 : 0);
+
+    const tailX = squash < 0 ? 3 : 4;
+    fg.ellipse(tailX, by + 0.5, 1.2, 1.2, pal.lit);
+
+    const rx = squash > 0 ? 3.4 : (squash < 0 ? 3.2 : 2.9);
+    const ry = squash > 0 ? 1.8 : 2.3;
+    fg.ellipse(7.5, by, rx, ry, pal.mid);
+    fg.ellipse(7.2, by - 0.6, rx * 0.75, ry * 0.65, pal.lit);
+    if (pal.belly) fg.set(8, by + 1, pal.belly);
+    fg.set(6, by + 1.5, pal.dark);
+
+    if (squash < 0) {
+      fg.set(4, by + 2, pal.dark); fg.set(5, by + 2, pal.mid);
+      fg.set(11, by + 2, pal.lit);
+    } else {
+      fg.set(6, 12, pal.dark); fg.set(7, 12, pal.mid);
+      fg.set(10, 12, pal.lit);
+    }
+
+    const hx = 10 + (squash < 0 ? 1 : 0);
+    const hy = by - 2.5 + (squash > 0 ? 0.5 : 0);
+    fg.ellipse(hx, hy, 2.2, 2.0, pal.lit);
+    fg.set(hx - 1, hy + 1, pal.mid);
+
+    const eBack = squash < 0 ? -1 : 0;
+    fg.line(hx - 1, hy - 2, hx - 1 + eBack + earTilt, hy - 5, pal.mid);
+    fg.set(hx - 1 + eBack + earTilt, hy - 4, pal.pink);
+    fg.line(hx, hy - 2, hx + eBack, hy - 5, pal.lit);
+    fg.set(hx + eBack, hy - 3, pal.pink);
+
+    fg.set(hx + 1, hy - 0.5, pal.eye);
+    fg.set(hx + 2, hy + 0.5, pal.pink);
+
+    fg.outline(pal.outline);
+    const res = out.toCanvas();
+    res.getContext('2d').drawImage(fg.toCanvas(), 0, 0);
+    return res;
+  }
+
+  function drawDeerWalk(frame) {
+    const out = new PixelGrid(24, 24);
+    const fg = new PixelGrid(24, 24);
+    const p = WPAL.deerStag;
+
+    const stride = (frame % 8) / 8 * Math.PI * 2;
+    const bob = Math.round(Math.abs(Math.sin(stride)) * 0.8);
+
+    out.ellipse(12, 20.5, 6.2, 1.9, [20, 14, 10, 85], true);
+    const by = 13 - bob;
+
+    function drawLeg(hipX, hipY, phaseOffset, far) {
+      const swing = Math.sin(stride + phaseOffset) * 2.2;
+      const lift = Math.max(0, Math.cos(stride + phaseOffset)) * 1.4;
+      const footX = Math.round(hipX + swing);
+      const footY = Math.round(20 - lift);
+      const col = far ? p.dark : p.mid;
+      fg.line(hipX, hipY, footX, footY - 1, col);
+      fg.set(footX, footY, p.hoof);
+      if (!far) fg.set(hipX, hipY + 1, p.lit);
+    }
+
+    drawLeg(9, by + 2, Math.PI, true);
+    drawLeg(15, by + 2, 0, true);
+
+    fg.set(6, by - 1, p.cream);
+    fg.set(6, by, p.dark);
+
+    fg.ellipse(11.5, by, 4.6, 2.4, p.mid);
+    fg.ellipse(11.5, by - 0.8, 3.6, 1.2, p.lit);
+    fg.line(9, by + 2, 14, by + 2, p.cream);
+
+    drawLeg(8, by + 2, 0, false);
+    drawLeg(14, by + 2, Math.PI, false);
+
+    fg.line(15, by, 16, by - 4, p.mid);
+    fg.line(14, by, 15, by - 3, p.lit);
+    fg.set(15, by + 1, p.cream);
+
+    const hy = by - 5;
+    fg.ellipse(17, hy, 2.2, 1.5, p.lit);
+    fg.set(19, hy, p.mid);
+    fg.set(19, hy + 1, p.dark);
+    fg.set(17, hy, p.eye);
+    fg.set(15, hy - 2, p.mid);
+
+    fg.line(16, hy - 2, 15, hy - 5, p.antler);
+    fg.set(14, hy - 4, p.antler);
+    fg.set(16, hy - 4, p.antler);
+    fg.set(17, hy - 5, p.antler);
+
+    fg.outline(p.outline);
+    const res = out.toCanvas();
+    res.getContext('2d').drawImage(fg.toCanvas(), 0, 0);
+    return res;
+  }
+
+  function drawDeerGraze(frame) {
+    const out = new PixelGrid(24, 24);
+    const fg = new PixelGrid(24, 24);
+    const p = WPAL.deerDoe;
+
+    out.ellipse(12, 20.5, 6.2, 1.9, [20, 14, 10, 85], true);
+
+    let graze = 0;
+    if (frame === 4 || frame === 13) graze = 0.35;
+    else if (frame === 5 || frame === 12) graze = 0.7;
+    else if (frame >= 6 && frame <= 11) graze = 1.0;
+
+    const munch = (graze === 1 && frame % 2 === 1) ? 1 : 0;
+    const by = 13;
+
+    const legs = [
+      { x: 9, far: true }, { x: 15, far: true },
+      { x: 8, far: false }, { x: 14, far: false }
+    ];
+    for (const lg of legs) {
+      fg.line(lg.x, by + 2, lg.x, 19, lg.far ? p.dark : p.mid);
+      fg.set(lg.x, 20, p.hoof);
+    }
+
+    const tailUp = (frame === 2 || frame === 9) ? -1 : 0;
+    fg.set(6, by - 1 + tailUp, p.cream);
+    fg.set(6, by + tailUp, p.dark);
+
+    fg.ellipse(11.5, by, 4.5, 2.4, p.mid);
+    fg.ellipse(11.5, by - 0.8, 3.6, 1.2, p.lit);
+    fg.line(9, by + 2, 14, by + 2, p.cream);
+    fg.set(9, by - 1, p.spot);
+    fg.set(11, by, p.spot);
+    fg.set(13, by - 1, p.spot);
+
+    const hx = Math.round(16.5 + graze * 2.5);
+    const hy = Math.round(8 + graze * 9 + munch);
+
+    fg.line(15, by, hx - 1, hy + 1, p.mid);
+    fg.line(14, by, hx - 2, hy + 1, p.lit);
+    fg.set(15, by + 1, p.cream);
+
+    fg.ellipse(hx, hy, 2.0, 1.4, p.lit);
+    fg.set(hx + 2, hy + (graze > 0.5 ? 1 : 0), p.mid);
+    fg.set(hx, hy, p.eye);
+
+    const earOff = frame === 1 ? -1 : 0;
+    fg.line(hx - 1, hy - 1, hx - 2, hy - 3 + earOff, p.mid);
+    fg.set(hx - 1, hy - 2 + earOff, p.cream);
+
+    fg.outline(p.outline);
+    const res = out.toCanvas();
+    res.getContext('2d').drawImage(fg.toCanvas(), 0, 0);
+    return res;
+  }
+
+  function drawDuckSwim(frame) {
+    const out = new PixelGrid(16, 16);
+    const fg = new PixelGrid(16, 16);
+    const p = WPAL.mallard;
+    const t = (frame / 16) * Math.PI * 2;
+    const bob = Math.round(Math.sin(t) * 0.6);
+
+    const rShift = (frame % 4);
+    for (let x = 3; x <= 12; x++) {
+      if ((x + rShift) % 3 !== 0) out.blend(x, 12, p.ripple);
+    }
+    out.blend(5, 11, p.foam); out.blend(6, 11, p.foam);
+    out.blend(9, 11, p.foam); out.blend(10, 11, p.foam);
+    if (frame % 2 === 0) out.blend(2, 12, p.ripple);
+
+    const by = 9 + bob;
+    const tailWag = (frame === 4 || frame === 5) ? -1 : 0;
+    fg.set(3, by - 1 + tailWag, p.bodyDark);
+    fg.set(4, by + tailWag, p.bodyMid);
+
+    fg.ellipse(7.5, by, 3.2, 1.8, p.bodyMid);
+    fg.ellipse(7.0, by - 0.8, 2.2, 0.9, p.bodyLit);
+    fg.set(9, by + 1, p.chest); fg.set(10, by, p.chest); fg.set(10, by + 1, p.chest);
+
+    fg.set(9, by - 1, p.ring); fg.set(10, by - 1, p.ring);
+    fg.ellipse(10.5, by - 3, 1.6, 1.5, p.headMid);
+    fg.set(10, by - 4, p.headLit);
+    fg.set(11, by - 3, p.eye);
+
+    fg.set(12, by - 3, p.bill);
+    fg.set(13, by - 3, p.bill);
+    if (frame === 11 || frame === 12) {
+      fg.set(13, by - 2, p.bill);
+    }
+
+    fg.outline(p.outline);
+    const res = out.toCanvas();
+    res.getContext('2d').drawImage(fg.toCanvas(), 0, 0);
+    return res;
+  }
+
+  function drawDuckWaddle(frame) {
+    const out = new PixelGrid(16, 16);
+    const fg = new PixelGrid(16, 16);
+    const p = WPAL.pekin;
+    const t = (frame / 16) * Math.PI * 2;
+    const bob = Math.round(Math.abs(Math.sin(t * 2)) * 0.7);
+    const step = frame % 8;
+
+    out.ellipse(8, 13, 3.5, 1.2, [18, 20, 26, 80], true);
+
+    const leftX = step < 4 ? 7 : 6;
+    const rightX = step < 4 ? 9 : 10;
+    const leftY = (step === 1 || step === 2) ? 12 : 13;
+    const rightY = (step === 5 || step === 6) ? 12 : 13;
+    fg.set(leftX, leftY, p.bill);
+    fg.set(rightX, rightY, p.bill);
+
+    const by = 9 - bob;
+    const tailY = (frame === 3 || frame === 11) ? by - 2 : by - 1;
+    fg.set(3, tailY, p.mid);
+    fg.set(4, by, p.lit);
+
+    fg.ellipse(7.5, by, 3.1, 2.1, p.mid);
+    fg.ellipse(7.2, by - 0.7, 2.3, 1.1, p.lit);
+    fg.set(6, by + 1, p.dark); fg.set(7, by + 1, p.dark);
+
+    fg.ellipse(10, by - 3, 1.7, 1.6, p.lit);
+    fg.set(9, by - 1.5, p.mid);
+    fg.set(11, by - 3, p.eye);
+    fg.set(12, by - 3, p.bill);
+    fg.set(13, by - 2, p.bill);
+
+    fg.outline(p.outline);
+    const res = out.toCanvas();
+    res.getContext('2d').drawImage(fg.toCanvas(), 0, 0);
+    return res;
+  }
+
+  function drawWolfWalk(frame) {
+    const out = new PixelGrid(24, 24);
+    const fg = new PixelGrid(24, 24);
+    const p = WPAL.wolf;
+    const stride = ((frame % 8) / 8) * Math.PI * 2;
+    const bob = Math.round(Math.abs(Math.sin(stride)) * 0.7);
+
+    out.ellipse(12, 20.5, 6.6, 1.9, [16, 18, 24, 85], true);
+    const by = 14 - bob;
+
+    function leg(hx, hy, phase, far) {
+      const swing = Math.sin(stride + phase) * 2.3;
+      const lift = Math.max(0, Math.cos(stride + phase)) * 1.4;
+      const fx = Math.round(hx + swing);
+      const fy = Math.round(20 - lift);
+      fg.line(hx, hy, fx, fy, far ? p.dark : p.mid);
+      if (!far) fg.set(hx, hy + 1, p.lit);
+    }
+
+    leg(8, by + 1, Math.PI, true);
+    leg(15, by + 1, 0, true);
+
+    const tailBob = Math.round(Math.sin((frame / 16) * Math.PI * 2) * 0.9);
+    fg.line(7, by - 1, 3, by + 1 + tailBob, p.dark);
+    fg.line(7, by, 4, by + 1 + tailBob, p.mid);
+    fg.set(3, by + 1 + tailBob, p.belly);
+
+    fg.ellipse(11, by, 4.6, 2.3, p.mid);
+    fg.ellipse(11, by - 0.8, 3.6, 1.1, p.lit);
+    fg.line(9, by + 2, 14, by + 2, p.belly);
+    fg.ellipse(14.5, by - 0.5, 2.0, 2.2, p.lit);
+    fg.set(15, by + 1, p.belly);
+
+    leg(7, by + 1, 0, false);
+    leg(14, by + 1, Math.PI, false);
+
+    const hy = by - 2;
+    fg.ellipse(17, hy, 2.2, 1.7, p.mid);
+    fg.set(16, hy - 1, p.lit);
+    fg.set(19, hy, p.lit);
+    fg.set(20, hy, p.nose);
+    fg.set(18, hy + 1, p.belly);
+    fg.set(17, hy - 1, p.eye);
+
+    fg.line(15, hy - 2, 15, hy - 4, p.dark);
+    fg.line(17, hy - 2, 17, hy - 4, p.mid);
+
+    fg.outline(p.outline);
+    const res = out.toCanvas();
+    res.getContext('2d').drawImage(fg.toCanvas(), 0, 0);
+    return res;
+  }
+
+  function drawWolfHowl(frame) {
+    const out = new PixelGrid(24, 24);
+    const fg = new PixelGrid(24, 24);
+    const p = WPAL.wolf;
+
+    out.ellipse(12, 20.5, 6.4, 1.9, [16, 18, 24, 85], true);
+
+    let tilt = 0;
+    if (frame === 4 || frame === 13) tilt = 0.4;
+    else if (frame === 5 || frame === 12) tilt = 0.75;
+    else if (frame >= 6 && frame <= 11) tilt = 1.0;
+
+    const by = 14;
+    [8, 15].forEach(x => fg.line(x, by + 1, x, 20, p.dark));
+    [7, 14].forEach(x => fg.line(x, by + 1, x, 20, p.mid));
+
+    const tailLow = tilt > 0.5 ? 1 : 0;
+    fg.line(7, by, 3, by + 2 + tailLow, p.dark);
+    fg.line(7, by - 1, 4, by + 1 + tailLow, p.mid);
+
+    fg.ellipse(11, by, 4.5, 2.3, p.mid);
+    fg.ellipse(11, by - 0.8, 3.5, 1.1, p.lit);
+    fg.line(9, by + 2, 14, by + 2, p.belly);
+    fg.ellipse(14.5, by - 0.8, 2.1, 2.2, p.lit);
+    fg.set(15, by + 1, p.belly);
+
+    const hx = Math.round(16.5 - tilt * 1.0);
+    const hy = Math.round(11.5 - tilt * 2.5);
+    fg.ellipse(hx, hy, 2.1, 1.7, p.mid);
+    fg.set(hx - 1, hy - 1, p.lit);
+
+    if (tilt < 0.5) {
+      fg.set(hx + 2, hy, p.lit);
+      fg.set(hx + 3, hy, p.nose);
+      fg.set(hx + 1, hy - 1, p.eye);
+      fg.line(hx - 1, hy - 2, hx - 1, hy - 4, p.mid);
+    } else {
+      fg.line(hx + 1, hy - 1, hx + 2, hy - 3, p.lit);
+      fg.set(hx + 2, hy - 4, p.nose);
+      if (tilt === 1.0 && frame % 2 === 0) {
+        fg.set(hx + 2, hy - 2, p.outline);
+      }
+      fg.set(hx, hy - 1, p.eye);
+      fg.line(hx - 2, hy - 1, hx - 3, hy - 3, p.dark);
+    }
+
+    fg.outline(p.outline);
+    const res = out.toCanvas();
+    res.getContext('2d').drawImage(fg.toCanvas(), 0, 0);
+    return res;
+  }
+
+  function drawBearWalk(frame) {
+    const out = new PixelGrid(24, 24);
+    const fg = new PixelGrid(24, 24);
+    const p = WPAL.bear;
+    const stride = ((frame % 8) / 8) * Math.PI * 2;
+    const bob = Math.round(Math.abs(Math.sin(stride)) * 0.8);
+
+    out.ellipse(12, 21, 7.6, 2.1, [20, 14, 10, 90], true);
+    const by = 13 + bob;
+
+    function thickLeg(hx, hy, phase, far) {
+      const swing = Math.sin(stride + phase) * 1.8;
+      const lift = Math.max(0, Math.cos(stride + phase)) * 1.1;
+      const fx = Math.round(hx + swing);
+      const fy = Math.round(20 - lift);
+      const col = far ? p.dark : p.mid;
+      fg.line(hx, hy, fx, fy, col);
+      fg.line(hx + 1, hy, fx + 1, fy, col);
+      if (!far) fg.set(hx, hy + 1, p.lit);
+    }
+
+    thickLeg(8, by + 2, Math.PI, true);
+    thickLeg(14, by + 2, 0, true);
+
+    fg.set(5, by - 1, p.dark); fg.set(5, by, p.mid);
+
+    fg.ellipse(11, by, 5.6, 3.4, p.mid);
+    fg.ellipse(13.5, by - 2.1, 3.0, 2.0, p.lit);
+    fg.ellipse(10, by - 1.5, 3.2, 1.5, p.lit);
+    fg.ellipse(11, by + 2.2, 4.4, 1.1, p.dark);
+
+    thickLeg(7, by + 2, 0, false);
+    thickLeg(13, by + 2, Math.PI, false);
+
+    const hy = by - 1;
+    fg.ellipse(17, hy, 2.7, 2.3, p.mid);
+    fg.set(16, hy - 1, p.lit);
+    fg.set(19, hy, p.muzzle);
+    fg.set(19, hy + 1, p.muzzle);
+    fg.set(20, hy, p.darkFeature);
+    fg.set(18, hy - 1, p.darkFeature);
+
+    fg.set(15, hy - 3, p.dark); fg.set(16, hy - 3, p.mid);
+    fg.set(18, hy - 3, p.lit);
+
+    fg.outline(p.outline);
+    const res = out.toCanvas();
+    res.getContext('2d').drawImage(fg.toCanvas(), 0, 0);
+    return res;
+  }
+
+  function drawSheep(grazeMode, frame) {
+    const out = new PixelGrid(16, 16);
+    const fg = new PixelGrid(16, 16);
+    const p = WPAL.sheep;
+
+    let bounce = 0;
+    let step = 0;
+    let headDip = 0;
+
+    if (!grazeMode) {
+      step = frame % 8;
+      bounce = (step === 1 || step === 2 || step === 5 || step === 6) ? -1 : 0;
+    } else {
+      if (frame === 4 || frame === 13) headDip = 1;
+      else if (frame === 5 || frame === 12) headDip = 2;
+      else if (frame >= 6 && frame <= 11) headDip = 3;
+      if (headDip === 3 && frame % 2 === 1) headDip = 2;
+    }
+
+    out.ellipse(8, 13.2, 4.5, 1.3, [18, 18, 22, 85], true);
+
+    if (!grazeMode) {
+      const l1 = (step < 4) ? 5 : 6;
+      const l2 = (step < 4) ? 10 : 9;
+      fg.line(l1, 11, l1, 13, p.skinDark);
+      fg.line(l2, 11, l2, 13, p.skinDark);
+      fg.line(6, 11, 6, 13, p.skinMid);
+      fg.line(9, 11, 9, 13, p.skinMid);
+    } else {
+      fg.line(5, 11, 5, 13, p.skinDark);
+      fg.line(10, 11, 10, 13, p.skinDark);
+      fg.line(6, 11, 6, 13, p.skinMid);
+      fg.line(9, 11, 9, 13, p.skinMid);
+    }
+
+    const wy = 8.5 + bounce;
+    fg.ellipse(7.5, wy + 0.5, 3.8, 2.8, p.woolMid);
+    fg.ellipse(6.0, wy - 0.5, 2.3, 2.1, p.woolLit);
+    fg.ellipse(8.8, wy - 0.7, 2.3, 2.1, p.woolHi);
+    fg.ellipse(5.5, wy + 1.2, 1.9, 1.4, p.woolDark);
+    fg.ellipse(9.2, wy + 1.0, 1.9, 1.5, p.woolMid);
+
+    const hx = 11.2 + (headDip > 1 ? 1 : 0);
+    const hy = 8.2 + bounce + headDip;
+    fg.ellipse(hx, hy, 1.7, 1.6, p.skinMid);
+    fg.set(hx, hy - 1, p.skinLit);
+    fg.set(hx + 1, hy + 1, p.skinDark);
+    fg.set(hx + 1, hy - 0.5, p.eye);
+    const earFlick = (grazeMode && frame === 1) ? -1 : 0;
+    fg.set(hx - 1.5, hy - 1 + earFlick, p.skinDark);
+    fg.set(hx - 0.5, hy - 1.8, p.woolHi);
+
+    fg.outline(p.outline);
+    const res = out.toCanvas();
+    res.getContext('2d').drawImage(fg.toCanvas(), 0, 0);
+    return res;
+  }
+
+  function drawButterfly(pal, frame) {
+    const out = new PixelGrid(16, 16);
+    const fg = new PixelGrid(16, 16);
+    const t = (frame / 16) * Math.PI * 2;
+
+    const dx = Math.round(Math.sin(t) * 1.4);
+    const dy = Math.round(Math.sin(t * 2) * 1.2);
+    const cx = 8 + dx;
+    const cy = 7 + dy;
+
+    out.ellipse(cx, 13.5, 2.1, 0.8, [16, 18, 24, 65], true);
+
+    const wingPhase = frame % 4;
+
+    if (wingPhase === 0) {
+      fg.ellipse(cx - 2.5, cy - 1.2, 2.0, 1.5, pal.wingMid);
+      fg.set(cx - 3, cy - 2, pal.wingLit);
+      fg.set(cx - 4, cy - 2, pal.border); fg.set(cx - 4, cy - 1, pal.spot);
+      fg.ellipse(cx - 2.0, cy + 1.2, 1.4, 1.2, pal.wingDark);
+
+      fg.ellipse(cx + 2.5, cy - 1.2, 2.0, 1.5, pal.wingMid);
+      fg.set(cx + 3, cy - 2, pal.wingLit);
+      fg.set(cx + 4, cy - 2, pal.border); fg.set(cx + 4, cy - 1, pal.spot);
+      fg.ellipse(cx + 2.0, cy + 1.2, 1.4, 1.2, pal.wingDark);
+    } else if (wingPhase === 1 || wingPhase === 3) {
+      fg.line(cx - 1, cy, cx - 3, cy - 3, pal.wingMid);
+      fg.line(cx - 1, cy + 1, cx - 2, cy - 1, pal.wingLit);
+      fg.set(cx - 3, cy - 3, pal.border);
+
+      fg.line(cx + 1, cy, cx + 3, cy - 3, pal.wingMid);
+      fg.line(cx + 1, cy + 1, cx + 2, cy - 1, pal.wingLit);
+      fg.set(cx + 3, cy - 3, pal.border);
+    } else {
+      fg.ellipse(cx, cy - 2.2, 1.0, 2.1, pal.wingDark);
+      fg.set(cx, cy - 3, pal.wingLit);
+      fg.set(cx, cy - 4, pal.border);
+      fg.set(cx + 1, cy - 2, pal.spot);
+    }
+
+    fg.line(cx, cy - 1, cx, cy + 2, pal.border);
+    fg.set(cx - 1, cy - 2, pal.border);
+    fg.set(cx + 1, cy - 2, pal.border);
+
+    fg.outline(pal.outline);
+    const res = out.toCanvas();
+    res.getContext('2d').drawImage(fg.toCanvas(), 0, 0);
+    return res;
+  }
+
+  // ---------- Registry & UI ----------
+  const SECTIONS = [
+    {
+      id: 'sec-terrain',
+      short: 'Terrain (3)',
+      title: '1. Environment — Balanced Ground Tiles & Calm Water',
+      items: [
+        { name: 'terrain_ground_tiles', label: 'Ground Tiles (16 Variations)', cellW: 16, cellH: 16, animated: false, fn: drawGroundTile },
+        { name: 'terrain_water_shallow_4x4', label: 'Shallow Water — Gentle Ripples (4×4)', cellW: 16, cellH: 16, animated: true, fn: (i) => drawWaterCalm(PAL.waterShallow, i) },
+        { name: 'terrain_water_deep_4x4', label: 'Deep Water — Gentle Swells (4×4)', cellW: 16, cellH: 16, animated: true, fn: (i) => drawWaterCalm(PAL.waterDeep, i) }
+      ]
+    },
+    {
+      id: 'sec-vegetation',
+      short: 'Vegetation (10)',
+      title: '2. Vegetation — Trees, Bushes & Leaf Piles',
+      items: [
+        { name: 'veg_trees_oak_4x4', label: 'Oak Tree Sway (4×4 Anim)', cellW: 24, cellH: 24, animated: true, fn: (i) => drawOakTree(i) },
+        { name: 'veg_trees_pine_4x4', label: 'Pine Tree Sway (4×4 Anim)', cellW: 24, cellH: 24, animated: true, fn: (i) => drawPineTree(i) },
+        { name: 'veg_trees_autumn_4x4', label: 'Autumn Birch Sway (4×4 Anim)', cellW: 24, cellH: 24, animated: true, fn: (i) => drawAutumnTree(i) },
+        { name: 'veg_trees_palm_4x4', label: 'Palm Tree Sway (4×4 Anim)', cellW: 24, cellH: 24, animated: true, fn: (i) => drawPalmTree(i) },
+        { name: 'veg_bushes_variations', label: 'Bush Variations (Normal, Fruit, Dry, Rock)', cellW: 16, cellH: 16, animated: false, fn: drawBushVariations },
+        { name: 'veg_bushes_normal_4x4', label: 'Normal Bush Rustle (4×4 Anim)', cellW: 16, cellH: 16, animated: true, fn: (i) => drawBushSprite('normal', i, 900) },
+        { name: 'veg_bushes_fruit_red_4x4', label: 'Red Berry Bush (4×4 Anim)', cellW: 16, cellH: 16, animated: true, fn: (i) => drawBushSprite('red', i, 905) },
+        { name: 'veg_bushes_fruit_blue_4x4', label: 'Blueberry Bush (4×4 Anim)', cellW: 16, cellH: 16, animated: true, fn: (i) => drawBushSprite('blue', i, 910) },
+        { name: 'veg_leaf_piles', label: 'Leaf Pile Variations (16 Styles)', cellW: 16, cellH: 16, animated: false, fn: drawLeafPileVariations },
+        { name: 'veg_leaf_piles_4x4', label: 'Leaf Pile Rustle (4×4 Anim)', cellW: 16, cellH: 16, animated: true, fn: (i) => drawLeafPile('autumn', 1, i) }
+      ]
+    },
+    {
+      id: 'sec-ambiance',
+      short: 'Ambiance (4)',
+      title: '3. Ambiance — Wind & Flying Leaves',
+      items: [
+        { name: 'amb_wind_breeze_4x4', label: 'Gentle Breeze (4×4 Anim)', cellW: 32, cellH: 32, animated: true, fn: (i) => drawWindAnim(false, i) },
+        { name: 'amb_wind_gust_4x4', label: 'Strong Wind Gust (4×4 Anim)', cellW: 32, cellH: 32, animated: true, fn: (i) => drawWindAnim(true, i) },
+        { name: 'amb_leaves_flying_green_4x4', label: 'Flying Green Leaves (4×4 Anim)', cellW: 32, cellH: 32, animated: true, fn: (i) => drawFlyingLeaves(false, i) },
+        { name: 'amb_leaves_flying_autumn_4x4', label: 'Flying Autumn Leaves (4×4 Anim)', cellW: 32, cellH: 32, animated: true, fn: (i) => drawFlyingLeaves(true, i) }
+      ]
+    },
+    {
+      id: 'sec-wildlife',
+      short: 'Wildlife (15)',
+      title: '4. Wildlife — Birds, Bunnies, Deer, Ducks, Wolves, Bears, Sheep & Butterflies',
+      items: [
+        { name: 'wildlife_bird_fly_4x4', label: 'Songbird — Flying (4×4)', cellW: 16, cellH: 16, animated: true, fn: drawBirdFly },
+        { name: 'wildlife_bird_hop_4x4', label: 'Robin — Hop & Peck (4×4)', cellW: 16, cellH: 16, animated: true, fn: drawBirdHop },
+        { name: 'wildlife_bunny_white_4x4', label: 'White Bunny — Hop & Twitch (4×4)', cellW: 16, cellH: 16, animated: true, fn: (i) => drawBunny(WPAL.bunnyWhite, i) },
+        { name: 'wildlife_bunny_brown_4x4', label: 'Wild Bunny — Hop & Nibble (4×4)', cellW: 16, cellH: 16, animated: true, fn: (i) => drawBunny(WPAL.bunnyBrown, i) },
+        { name: 'wildlife_deer_stag_4x4', label: 'Stag — Walk Cycle (4×4)', cellW: 24, cellH: 24, animated: true, fn: drawDeerWalk },
+        { name: 'wildlife_deer_graze_4x4', label: 'Doe — Graze & Alert (4×4)', cellW: 24, cellH: 24, animated: true, fn: drawDeerGraze },
+        { name: 'wildlife_duck_swim_4x4', label: 'Mallard Duck — Swim & Quack (4×4)', cellW: 16, cellH: 16, animated: true, fn: drawDuckSwim },
+        { name: 'wildlife_duck_waddle_4x4', label: 'White Duck — Land Waddle (4×4)', cellW: 16, cellH: 16, animated: true, fn: drawDuckWaddle },
+        { name: 'wildlife_wolf_walk_4x4', label: 'Timber Wolf — Prowl Walk (4×4)', cellW: 24, cellH: 24, animated: true, fn: drawWolfWalk },
+        { name: 'wildlife_wolf_howl_4x4', label: 'Timber Wolf — Idle & Howl (4×4)', cellW: 24, cellH: 24, animated: true, fn: drawWolfHowl },
+        { name: 'wildlife_bear_walk_4x4', label: 'Grizzly Bear — Heavy Walk (4×4)', cellW: 24, cellH: 24, animated: true, fn: drawBearWalk },
+        { name: 'wildlife_sheep_walk_4x4', label: 'Sheep — Bouncy Walk (4×4)', cellW: 16, cellH: 16, animated: true, fn: (i) => drawSheep(false, i) },
+        { name: 'wildlife_sheep_graze_4x4', label: 'Sheep — Idle & Graze (4×4)', cellW: 16, cellH: 16, animated: true, fn: (i) => drawSheep(true, i) },
+        { name: 'wildlife_butterfly_monarch_4x4', label: 'Monarch Butterfly — Flutter (4×4)', cellW: 16, cellH: 16, animated: true, fn: (i) => drawButterfly(WPAL.monarch, i) },
+        { name: 'wildlife_butterfly_morpho_4x4', label: 'Blue Morpho Butterfly — Flutter (4×4)', cellW: 16, cellH: 16, animated: true, fn: (i) => drawButterfly(WPAL.morpho, i) }
+      ]
+    }
+  ];
+
+  function downloadCanvas(canvas, filename, scale = 1) {
+    let out = canvas;
+    if (scale > 1) {
+      out = document.createElement('canvas');
+      out.width = canvas.width * scale;
+      out.height = canvas.height * scale;
+      const ctx = out.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(canvas, 0, 0, out.width, out.height);
+    }
+    const a = document.createElement('a');
+    a.href = out.toDataURL('image/png');
+    a.download = filename;
+    a.click();
+  }
+
+  const app = document.getElementById('app');
+  const nav = document.getElementById('secNav');
+  const animPlayers = [];
+  const allSheets = [];
+  const overlays = [];
+
+  for (const sec of SECTIONS) {
+    const link = document.createElement('a');
+    link.href = `#${sec.id}`;
+    link.textContent = sec.short;
+    nav.appendChild(link);
+
+    const h2 = document.createElement('h2');
+    h2.id = sec.id;
+    h2.textContent = sec.title;
+    app.appendChild(h2);
+
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+    app.appendChild(grid);
+
+    for (const item of sec.items) {
+      const sheet = makeSheet(item.cellW, item.cellH, item.fn);
+      allSheets.push({ name: item.name, sheet });
+
+      const displayScale = item.cellW <= 16 ? 2.5 : (item.cellW <= 24 ? 1.8 : 1.35);
+      const dispW = Math.round(sheet.width * displayScale);
+      const dispH = Math.round(sheet.height * displayScale);
+
+      const card = document.createElement('div');
+      card.className = 'card';
+
+      const head = document.createElement('div');
+      head.className = 'card-head';
+      head.innerHTML = `<span class="card-title">${item.label}</span><span class="card-meta">${sheet.width}×${sheet.height}px (${item.cellW}×${item.cellH})</span>`;
+      card.appendChild(head);
+
+      const previews = document.createElement('div');
+      previews.className = 'previews';
+
+      const wrap = document.createElement('div');
+      wrap.className = 'sheet-wrap';
+      sheet.className = 'pixel';
+      sheet.style.width = dispW + 'px';
+      sheet.style.height = dispH + 'px';
+      wrap.appendChild(sheet);
+
+      const ov = document.createElement('canvas');
+      ov.className = 'grid-overlay';
+      ov.width = dispW;
+      ov.height = dispH;
+      const octx = ov.getContext('2d');
+      octx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+      octx.lineWidth = 1;
+      for (let i = 1; i < 4; i++) {
+        const x = Math.round((dispW / 4) * i) + 0.5;
+        const y = Math.round((dispH / 4) * i) + 0.5;
+        octx.beginPath(); octx.moveTo(x, 0); octx.lineTo(x, dispH); octx.stroke();
+        octx.beginPath(); octx.moveTo(0, y); octx.lineTo(dispW, y); octx.stroke();
+      }
+      wrap.appendChild(ov);
+      overlays.push(ov);
+      previews.appendChild(wrap);
+
+      if (item.animated) {
+        const abox = document.createElement('div');
+        abox.className = 'anim-box';
+        const ac = document.createElement('canvas');
+        ac.className = 'pixel';
+        ac.width = item.cellW;
+        ac.height = item.cellH;
+        const pScale = item.cellW <= 16 ? 4 : (item.cellW <= 24 ? 3 : 2.25);
+        ac.style.width = Math.round(item.cellW * pScale) + 'px';
+        ac.style.height = Math.round(item.cellH * pScale) + 'px';
+        abox.appendChild(ac);
+        const lbl = document.createElement('span');
+        lbl.textContent = 'Live 4×4';
+        abox.appendChild(lbl);
+        previews.appendChild(abox);
+        animPlayers.push({ canvas: ac, sheet, cellW: item.cellW, cellH: item.cellH });
+      }
+
+      card.appendChild(previews);
+
+      const acts = document.createElement('div');
+      acts.className = 'actions';
+      const b1 = document.createElement('button');
+      b1.textContent = 'Download PNG (1×)';
+      b1.onclick = () => downloadCanvas(sheet, `${item.name}.png`, 1);
+      const b4 = document.createElement('button');
+      b4.textContent = 'Download PNG (4×)';
+      b4.onclick = () => downloadCanvas(sheet, `${item.name}_4x.png`, 4);
+      acts.append(b1, b4);
+      card.appendChild(acts);
+
+      grid.appendChild(card);
+    }
+  }
+
+  let fps = 10, frame = 0, last = 0;
+
+  document.getElementById('fpsRange').addEventListener('input', (e) => {
+    fps = Number(e.target.value);
+    document.getElementById('fpsLabel').textContent = fps;
+  });
+  document.getElementById('toggleGrid').addEventListener('change', (e) => {
+    const show = e.target.checked;
+    overlays.forEach(ov => ov.style.display = show ? 'block' : 'none');
+  });
+  document.getElementById('downloadAll1x').onclick = () => {
+    allSheets.forEach((s, idx) => setTimeout(() => downloadCanvas(s.sheet, `${s.name}.png`, 1), idx * 200));
+  };
+  document.getElementById('downloadAll4x').onclick = () => {
+    allSheets.forEach((s, idx) => setTimeout(() => downloadCanvas(s.sheet, `${s.name}_4x.png`, 4), idx * 200));
+  };
+
+  function tick(ts) {
+    if (ts - last >= 1000 / fps) {
+      last = ts;
+      const col = frame % 4;
+      const row = Math.floor(frame / 4) % 4;
+      for (const p of animPlayers) {
+        const ctx = p.canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, p.cellW, p.cellH);
+        ctx.drawImage(p.sheet, col * p.cellW, row * p.cellH, p.cellW, p.cellH, 0, 0, p.cellW, p.cellH);
+      }
+      frame = (frame + 1) % 16;
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

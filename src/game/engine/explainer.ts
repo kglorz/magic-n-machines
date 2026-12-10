@@ -1,0 +1,524 @@
+import { CLASS_DEFS } from './classes';
+import { generateHimNarrative } from './narrative';
+import { makeSeedList } from './rng';
+import { runBattleSimulation } from './simulator';
+import {
+  AblationImpact,
+  BattleExplanation,
+  BattleResult,
+  BattleTelemetrySummary,
+  ClassPSOProfile,
+  Difficulty,
+  GAResultPayload,
+  HimIntelBlock,
+  NarrativeHistoryState,
+  PlacedUnit,
+  PSOResultPayload,
+  PSOWeights,
+  PsoWeightChange,
+  Team,
+  UnitClassId,
+  YearLog,
+} from './types';
+
+const PSO_PARAM_META: Record<
+  UnitClassId,
+  Array<{ key: keyof PSOWeights; label: string }>
+> = {
+  knight: [
+    { key: 'w_allyProtection', label: 'Ally Guard' },
+    { key: 'w_engagement', label: 'Frontline' },
+    { key: 'p_shield', label: 'Shield Hold' },
+  ],
+  barbarian: [
+    { key: 'w_cluster', label: 'Cluster Focus' },
+    { key: 'w_nearest', label: 'Close Focus' },
+    { key: 'p_cleave', label: 'Cleave Hold' },
+  ],
+  assassin: [
+    { key: 'w_execute', label: 'Execute' },
+    { key: 'w_backline', label: 'Backline Dive' },
+    { key: 'p_shadowSlash', label: 'Shadow Slash' },
+  ],
+  archer: [
+    { key: 'w_effectiveDamage', label: 'Target DPS' },
+    { key: 'd_kite', label: 'Kite Range' },
+    { key: 'p_volley', label: 'Volley Hold' },
+  ],
+  mage: [
+    { key: 'w_splash', label: 'Splash Focus' },
+    { key: 'd_kite', label: 'Kite Range' },
+    { key: 'p_freeze', label: 'Freeze Hold' },
+  ],
+};
+
+function computePsoWeightChanges(
+  deployedClasses: UnitClassId[],
+  previousWeights: ClassPSOProfile | undefined,
+  currentWeights: ClassPSOProfile,
+  team: Team
+): PsoWeightChange[] {
+  if (!previousWeights) return [];
+  const changes: PsoWeightChange[] = [];
+  for (const cls of deployedClasses) {
+    const prevUnit = previousWeights[cls];
+    const currUnit = currentWeights[cls];
+    if (!prevUnit || !currUnit) continue;
+    for (const { key, label } of PSO_PARAM_META[cls]) {
+      const prevVal = prevUnit[key] ?? 0.5;
+      const currVal = currUnit[key] ?? 0.5;
+      const delta = +(currVal - prevVal).toFixed(3);
+      if (Math.abs(delta) >= 0.015) {
+        changes.push({
+          classId: cls,
+          unitName: team === 'ai' ? CLASS_DEFS[cls].aiName : CLASS_DEFS[cls].playerName,
+          paramKey: key,
+          label,
+          previous: +prevVal.toFixed(2),
+          current: +currVal.toFixed(2),
+          delta,
+        });
+      }
+    }
+  }
+  changes.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) || a.unitName.localeCompare(b.unitName));
+  return changes;
+}
+
+function summarizeClasses(formation: readonly PlacedUnit[], side: Team): string {
+  const counts = new Map<UnitClassId, number>();
+  for (const u of formation) {
+    counts.set(u.classId, (counts.get(u.classId) ?? 0) + 1);
+  }
+  return Array.from(counts.entries())
+    .map(([cls, n]) => `${n}x ${side === 'ai' ? CLASS_DEFS[cls].aiName : CLASS_DEFS[cls].playerName}`)
+    .join(', ');
+}
+
+export function buildBattleExplanation(params: {
+  epoch: number;
+  year: number;
+  playerFormation: readonly PlacedUnit[];
+  aiFormation: readonly PlacedUnit[];
+  playerWeights: ClassPSOProfile;
+  aiWeights: ClassPSOProfile;
+  previousAiWeights?: ClassPSOProfile;
+  previousPlayerWeights?: ClassPSOProfile;
+  playerPsoEnabled?: boolean;
+  currentEpochLogs: readonly YearLog[];
+  trainingHistory: readonly YearLog[];
+  isOverclock: boolean;
+  seed: number;
+  aiValidated: boolean;
+  gaStats?: GAResultPayload | null;
+  psoStats?: PSOResultPayload | null;
+  telemetry?: BattleTelemetrySummary | null;
+  battleResult?: BattleResult | null;
+  difficulty?: Difficulty;
+  narrativeHistory?: NarrativeHistoryState | null;
+  winner?: Team;
+  isEpochFinished?: boolean;
+}): BattleExplanation {
+  const {
+    playerFormation,
+    aiFormation,
+    playerWeights,
+    aiWeights,
+    previousAiWeights,
+    previousPlayerWeights,
+    playerPsoEnabled,
+    currentEpochLogs,
+    trainingHistory,
+    gaStats,
+    psoStats,
+    telemetry,
+    battleResult,
+    difficulty,
+    narrativeHistory,
+    winner,
+    isEpochFinished,
+  } = params;
+
+  const evalWinRate = (pForm: readonly PlacedUnit[]): number => {
+    if (pForm.length === 0) return 1.0;
+    const seeds = makeSeedList(params.seed + 331, 8);
+    let aiWins = 0;
+    for (const s of seeds) {
+      const res = runBattleSimulation({
+        playerFormation: pForm,
+        aiFormation,
+        playerWeights,
+        aiWeights,
+        seed: s,
+        isOverclock: params.isOverclock,
+        recordSnapshots: false,
+        recordLogs: false,
+        recordTelemetry: false,
+      });
+      if (res.winner === 'ai') aiWins++;
+    }
+    return aiWins / seeds.length;
+  };
+
+  const baseAiWinRate = evalWinRate(playerFormation);
+  const classCounts = new Map<UnitClassId, number>();
+  for (const u of playerFormation) {
+    classCounts.set(u.classId, (classCounts.get(u.classId) ?? 0) + 1);
+  }
+
+  const ablations: AblationImpact[] = [];
+  for (const [cls, count] of classCounts.entries()) {
+    const ablated = playerFormation.filter((u) => u.classId !== cls);
+    const ablatedAiWinRate = ablated.length === 0 ? 1.0 : evalWinRate(ablated);
+    ablations.push({
+      classId: cls,
+      count,
+      baseAiWinRate,
+      ablatedAiWinRate,
+      deltaWinRate: +(ablatedAiWinRate - baseAiWinRate).toFixed(3),
+    });
+  }
+  ablations.sort((a, b) => b.deltaWinRate - a.deltaWinRate);
+
+  const history = [...trainingHistory, ...currentEpochLogs];
+  const aiCounts = new Map<UnitClassId, number>();
+  for (const u of aiFormation) {
+    aiCounts.set(u.classId, (aiCounts.get(u.classId) ?? 0) + 1);
+  }
+  const deployedAiClasses = Array.from(aiCounts.keys());
+  const deployedPlayerClasses = Array.from(classCounts.keys());
+  const aiSummary = summarizeClasses(aiFormation, 'ai');
+  const playerSummary = summarizeClasses(playerFormation, 'player');
+
+  const psoRan = psoStats ? psoStats.battlesSimulated > 0 : false;
+  const weightChanges = psoRan
+    ? computePsoWeightChanges(deployedAiClasses, previousAiWeights, aiWeights, 'ai')
+    : [];
+  const playerAutoTuned = Boolean(
+    psoRan &&
+      (playerPsoEnabled ||
+        (psoStats &&
+          (psoStats.playerValidated ||
+            psoStats.playerTunedFitness > 0 ||
+            psoStats.playerDefaultFitness > 0)))
+  );
+  const playerWeightChanges = playerAutoTuned
+    ? computePsoWeightChanges(deployedPlayerClasses, previousPlayerWeights, playerWeights, 'player')
+    : [];
+
+  const postBattleObservations: string[] = [];
+
+  if (telemetry) {
+    const aiTeam = telemetry.teams.ai;
+    const plTeam = telemetry.teams.player;
+    postBattleObservations.push(
+      `Machines cast ${aiTeam.supersCast} super${aiTeam.supersCast === 1 ? '' : 's'} and dealt ${Math.round(aiTeam.actualDamageDealt)} HP damage vs Humanity's ${Math.round(plTeam.actualDamageDealt)}.`
+    );
+    if (aiTeam.ccInflictedMs > 0 || aiTeam.shieldAbsorbed > 0) {
+      const parts: string[] = [];
+      if (aiTeam.shieldAbsorbed > 0) parts.push(`${Math.round(aiTeam.shieldAbsorbed)} shield absorbed`);
+      if (aiTeam.ccInflictedMs > 0) parts.push(`${(aiTeam.ccInflictedMs / 1000).toFixed(1)}s CC applied`);
+      postBattleObservations.push(`Observed AI defensive/control output: ${parts.join(', ')}.`);
+    }
+    if (telemetry.enteredSuddenDeath) {
+      postBattleObservations.push(
+        `Match entered Sudden Death for ${(telemetry.suddenDeathDurationMs / 1000).toFixed(1)}s (${Math.round(aiTeam.suddenDeathDamageTaken + plTeam.suddenDeathDamageTaken)} Overclock HP drained).`
+      );
+    }
+  }
+
+  const pendingNote = psoStats?.aiCampaignValidated
+    ? 'This tactical profile passed cross-matchup trials and is eligible for Epoch policy review.'
+    : isEpochFinished ? 'Won Epochs can commit their records for future policy reviews.'
+      : 'Match tactics apply to this Year. Campaign revisions are reviewed at the Epoch boundary.';
+
+  const totalLogs = history.length;
+  let bestHistClass: UnitClassId | null = null;
+  let bestPct = 0;
+  if (totalLogs > 0) {
+    for (const cls of ['knight', 'archer', 'mage', 'barbarian', 'assassin'] as UnitClassId[]) {
+      const yearsWith = history.filter((l) => l.playerFormation.some((u) => u.classId === cls)).length;
+      const pct = Math.round((yearsWith / totalLogs) * 100);
+      if (pct > bestPct) {
+        bestPct = pct;
+        bestHistClass = cls;
+      }
+    }
+  }
+
+  const resolvedWinner: Team = winner ?? battleResult?.winner ?? 'ai';
+  const narrativeOut = generateHimNarrative({
+    epoch: params.epoch,
+    year: params.year,
+    seed: params.seed,
+    difficulty,
+    winner: resolvedWinner,
+    isEpochFinished,
+    playerFormation,
+    aiFormation,
+    playerWeights,
+    aiWeights,
+    previousAiWeights,
+    previousPlayerWeights,
+    aiWeightChanges: weightChanges,
+    playerWeightChanges,
+    currentEpochLogs,
+    trainingHistory,
+    ablations,
+    battleResult,
+    telemetry: telemetry ?? battleResult?.telemetry ?? null,
+    gaStats,
+    psoStats,
+    narrativeHistory,
+  });
+
+  const himQuote = narrativeOut.quote;
+  const himQuoteCompact = narrativeOut.compactQuote;
+  const himPersonalityStage = narrativeOut.personality.stage;
+  const himQuoteId = narrativeOut.quoteId;
+
+  const gaBlock: HimIntelBlock = {
+    narrative: narrativeOut.strategic.statement,
+    compactNarrative: narrativeOut.strategic.compactStatement,
+    primaryLabel: narrativeOut.strategic.observationLabel,
+    primaryValue: narrativeOut.strategic.observationTitle,
+    secondaryLabel: narrativeOut.strategic.objectiveLabel,
+    secondaryValue: narrativeOut.strategic.nextObjective,
+    observationId: narrativeOut.strategic.id,
+    templateId: narrativeOut.strategic.templateId,
+    responseStatus: narrativeOut.strategic.responseStatus,
+    relatedClass: narrativeOut.strategic.primaryClass,
+    confidence: narrativeOut.strategic.confidence,
+    observed:
+      totalLogs === 0
+        ? `No prior battles on record; scanned your ${playerSummary || 'opening'} ranks.`
+        : bestHistClass && totalLogs >= 3 && bestPct >= 65
+          ? `Recorded your ${CLASS_DEFS[bestHistClass].playerName} deployments across ${totalLogs} prior clashes.`
+          : `Reviewed ${totalLogs} prior engagements for formation patterns.`,
+    optimized: `Deployed ${aiSummary}.`,
+    next: narrativeOut.strategic.nextObjective,
+  };
+
+  const enemyPsoBlock: HimIntelBlock = {
+    narrative: narrativeOut.tactical.statement,
+    compactNarrative: narrativeOut.tactical.compactStatement,
+    primaryLabel: narrativeOut.tactical.observationLabel,
+    primaryValue: narrativeOut.tactical.observationTitle,
+    secondaryLabel: narrativeOut.tactical.adjustmentLabel,
+    secondaryValue: narrativeOut.tactical.candidateAdjustment,
+    observationId: narrativeOut.tactical.id,
+    templateId: narrativeOut.tactical.templateId,
+    responseStatus: narrativeOut.tactical.responseStatus,
+    relatedClass: narrativeOut.tactical.relevantClass,
+    relatedParams: narrativeOut.tactical.relatedParams,
+    confidence: narrativeOut.tactical.confidence,
+    observed: narrativeOut.tactical.observationTitle,
+    optimized: !psoRan
+      ? 'Machines fought using standard 0.50 combat instincts.'
+      : weightChanges.length > 0
+        ? `Shifted ${weightChanges.length} Machine ${weightChanges.length === 1 ? 'instinct' : 'instincts'} for this duel:`
+        : 'Kept saved Machine combat instincts intact after pre-battle trials.',
+    next: narrativeOut.tactical.candidateAdjustment,
+    changes: weightChanges.slice(0, 2),
+  };
+
+  const humanityPsoBlock: HimIntelBlock = !psoRan
+    ? {
+        observed: 'Heroes engaged with standard tactical instincts.',
+        optimized: 'No automated hero recalibration ran for this difficulty.',
+        next: 'Countermeasures engage automatically on Normal and Hard.',
+      }
+    : !playerAutoTuned
+      ? {
+          observed: 'Hero Auto-Tune is toggled off in Prep.',
+          optimized: 'Your champions relied on balanced baseline priorities.',
+          next: 'Enable Auto-Tune in Prep to let heroes adapt countermeasures.',
+        }
+      : {
+          observed:
+            playerWeightChanges.length > 0
+              ? 'Spotted openings in Machine positioning and cast cadence.'
+              : 'Measured your champions against the incoming Machine squad.',
+          optimized:
+            playerWeightChanges.length > 0
+              ? `Adjusted ${playerWeightChanges.length} hero counter-${playerWeightChanges.length === 1 ? 'timing' : 'timings'}:`
+              : 'Kept hero combat instincts steady against this Machine draft.',
+          next: 'Hero Auto-Tune runs again when the next matchup is revealed.',
+          changes: playerWeightChanges.slice(0, 2),
+        };
+
+  const telemetryBlock: HimIntelBlock = telemetry
+    ? {
+        observed: `Machines dealt ${Math.round(telemetry.teams.ai.actualDamageDealt)} dmg, cast ${telemetry.teams.ai.supersCast} super${telemetry.teams.ai.supersCast === 1 ? '' : 's'}, ${telemetry.teams.ai.survivingUnits}/${telemetry.teams.ai.unitCount} survived.`,
+        optimized:
+          telemetry.teams.ai.shieldAbsorbed > 0 || telemetry.teams.ai.ccInflictedMs > 0
+            ? `Absorbed ${Math.round(telemetry.teams.ai.shieldAbsorbed)} via shields; ${(telemetry.teams.ai.ccInflictedMs / 1000).toFixed(1)}s control applied.`
+            : telemetry.enteredSuddenDeath
+              ? `Sustained ${(telemetry.suddenDeathDurationMs / 1000).toFixed(1)}s inside Overclock attrition.`
+              : `Secured ${telemetry.teams.ai.kills} clean combat elimination${telemetry.teams.ai.kills === 1 ? '' : 's'}.`,
+        next: telemetry.enteredSuddenDeath
+          ? 'Evaluating higher burst finishers to prevent Overclock stalls.'
+          : 'Weighing Machine survival margin against raw damage next Year.',
+      }
+    : {
+        observed: `${aiFormation.length} Machine unit${aiFormation.length === 1 ? '' : 's'} deployed in this clash.`,
+        optimized: 'Archived combat outcome telemetry recorded.',
+        next: 'Full combat telemetry updates on live engagements.',
+      };
+
+  const himReport = {
+    ga: gaBlock,
+    enemyPso: enemyPsoBlock,
+    humanityPso: humanityPsoBlock,
+    telemetry: telemetryBlock,
+  };
+
+  if (history.length === 0) {
+    const headline = `Epoch ${params.epoch}, Year ${params.year}: H.I.M. compiled ${aiSummary} for its opening squad.`;
+    const compositionReasons = [
+      `No prior match logs existed yet, so the Genetic Algorithm evolved ${aiSummary} through ${gaStats ? `${gaStats.generationsRun} sparring generations` : 'synthetic sparring simulations'}.`,
+      'This match has been logged and will inform counter-evolution from the next Year onward.',
+    ];
+    const tacticalReasons = psoRan
+      ? params.aiValidated
+        ? ['Pre-battle PSO matched-seed validation passed for this opening deployment.']
+        : ['Pre-battle PSO ran matched-seed trials; campaign incumbent weights stayed near balanced 0.50 defaults.']
+      : ['PSO tuning did not run for this match; units used baseline 0.50 tactical weights.'];
+
+    return {
+      headline,
+      compositionReasons,
+      tacticalReasons,
+      ablations,
+      himQuote,
+      himQuoteCompact,
+      himPersonalityStage,
+      himQuoteId,
+      updatedNarrativeHistory: narrativeOut.updatedHistory,
+      gaInsights: {
+        summary: `Opening baseline: evolved ${aiSummary} without prior player match history.`,
+        findings: compositionReasons,
+      },
+      psoInsights: {
+        ran: psoRan,
+        validated: Boolean(psoStats?.aiValidated ?? params.aiValidated),
+        summary: tacticalReasons[0],
+        weightChanges,
+        playerWeightChanges,
+        postBattleObservations,
+        pendingNote,
+      },
+      himReport,
+    };
+  }
+
+  const compositionReasons: string[] = [];
+  const safeTotalLogs = Math.max(1, totalLogs);
+
+  const learning = gaStats?.intelligence;
+  if (learning && gaStats) {
+    const qualified = gaStats.candidateCount > 0;
+    const source = learning.source === 'elite' ? 'reused a validated archive formation'
+      : learning.source === 'pattern' ? 'adapted a validated deployment pattern'
+        : 'selected a formation from the current search';
+    const historyNotes = learning.observedClass && learning.predictedOpponents
+      ? `Humanity frequently fielded ${CLASS_DEFS[learning.observedClass].playerName} across ${learning.observationCount} committed records. Predicted deployments based on those records entered the trials. `
+      : learning.historicalOpponents ? `${learning.historicalOpponents} historical deployments entered the trials. ` : '';
+    compositionReasons.push(qualified
+      ? `${historyNotes}H.I.M. ${source} after paired simulations.`
+      : 'The search reached its time limit before a finalist completed evaluation. H.I.M. deployed a legal starting formation.');
+  } else if (bestHistClass) {
+    compositionReasons.push(
+      `Across ${safeTotalLogs} recorded match${safeTotalLogs === 1 ? '' : 'es'}, you fielded ${CLASS_DEFS[bestHistClass].playerName} in ${bestPct}% of logs.`
+    );
+  } else {
+    compositionReasons.push(`H.I.M. deployed ${aiSummary}.`);
+  }
+
+  if (ablations.length > 0) {
+    const topThreat = ablations[0];
+    const deltaPp = Math.round(topThreat.deltaWinRate * 100);
+    if (deltaPp > 0) {
+      compositionReasons.push(
+        `Counterfactual sim (8 seeds): removing your ${CLASS_DEFS[topThreat.classId].playerName} shifts simulated AI win rate by +${deltaPp} pp.`
+      );
+    } else if (deltaPp < 0) {
+      compositionReasons.push(
+        `Counterfactual sim (8 seeds): removing your ${CLASS_DEFS[topThreat.classId].playerName} shifts simulated AI win rate by ${deltaPp} pp.`
+      );
+    } else {
+      compositionReasons.push(
+        `Counterfactual sim (8 seeds): your ${CLASS_DEFS[topThreat.classId].playerName} showed neutral 0 pp win-rate swing on these seeds.`
+      );
+    }
+  }
+
+  const tacticalReasons: string[] = [];
+  if (!psoRan) {
+    tacticalReasons.push('Pre-battle PSO tuning did not run; units used default 0.50 tactical weights.');
+  } else if (!params.aiValidated) {
+    tacticalReasons.push(
+      `Matched-seed validation (${psoStats?.validationSeeds ?? 0} seeds) kept the saved campaign incumbent unchanged.`
+    );
+  } else {
+    for (const cls of deployedAiClasses) {
+      const w = aiWeights[cls];
+      const name = CLASS_DEFS[cls].aiName;
+      if (cls === 'archer' || cls === 'mage') {
+        const kite = w.d_kite ?? 0.5;
+        if (kite >= 0.65) {
+          tacticalReasons.push(`${name} used a longer preferred ranged distance (d_kite ${kite.toFixed(2)}).`);
+        } else if (kite <= 0.35) {
+          tacticalReasons.push(`${name} used a shorter preferred ranged distance (d_kite ${kite.toFixed(2)}).`);
+        }
+      }
+      const targeting = w.w_execute ?? w.w_effectiveDamage ?? w.w_splash ?? w.w_cluster ?? w.w_allyProtection ?? 0.5;
+      if (targeting >= 0.68) {
+        tacticalReasons.push(`${name} emphasized class targeting priority (${targeting.toFixed(2)}).`);
+      }
+      const cast = w.p_shield ?? w.p_cleave ?? w.p_shadowSlash ?? w.p_volley ?? w.p_freeze ?? 0.5;
+      if (cast >= 0.68) {
+        tacticalReasons.push(`${name} held ${CLASS_DEFS[cls].superName.ai} for higher utility (${cast.toFixed(2)} threshold).`);
+      }
+    }
+    if (tacticalReasons.length === 0) {
+      tacticalReasons.push('Validated pre-battle weights stayed near balanced 0.50 role defaults.');
+    }
+  }
+
+  const gaSummary = gaStats
+    ? `Searched ${gaStats.uniqueFormationsEvaluated} distinct formations over ${gaStats.generationsRun} completed generations.`
+    : `Deployed ${aiSummary}.`;
+
+  const psoSummary = !psoRan
+    ? 'PSO tuning skipped; Machines fought with baseline 0.50 tactical weights.'
+    : params.aiValidated
+      ? `Validated match weights across ${psoStats?.validationSeeds ?? 0} matched seeds (${weightChanges.length} adjusted parameter${weightChanges.length === 1 ? '' : 's'}).`
+      : `Evaluated ${psoStats?.battlesSimulated ?? 0} swarm trials (${psoStats?.validationSeeds ?? 0} validation seeds); challenger did not clear retention rule.`;
+
+  return {
+    headline: `H.I.M. fielded ${aiSummary}`,
+    compositionReasons,
+    tacticalReasons,
+    ablations,
+    himQuote,
+    himQuoteCompact,
+    himPersonalityStage,
+    himQuoteId,
+    updatedNarrativeHistory: narrativeOut.updatedHistory,
+    gaInsights: {
+      summary: gaSummary,
+      findings: compositionReasons,
+    },
+    psoInsights: {
+      ran: psoRan,
+      validated: Boolean(psoStats?.aiValidated ?? params.aiValidated),
+      summary: psoSummary,
+      weightChanges,
+      playerWeightChanges,
+      postBattleObservations,
+      pendingNote,
+    },
+    himReport,
+  };
+}

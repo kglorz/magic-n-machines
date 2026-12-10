@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "assets": {
+    "panels": {
+      "file": "panels.png",
+      "width": 192,
+      "height": 132
+    },
+    "buttons": {
+      "file": "buttons.png",
+      "width": 316,
+      "height": 140
+    },
+    "icons": {
+      "file": "icons.png",
+      "width": 186,
+      "height": 82
+    },
+    "synergy_humanity": {
+      "file": "synergy_humanity.png",
+      "width": 156,
+      "height": 96
+    },
+    "synergy_machines": {
+      "file": "synergy_machines.png",
+      "width": 156,
+      "height": 96
+    },
+    "bench_humanity": {
+      "file": "bench_humanity.png",
+      "width": 232,
+      "height": 136
+    },
+    "bench_machines": {
+      "file": "bench_machines.png",
+      "width": 232,
+      "height": 136
+    },
+    "discard_humanity": {
+      "file": "discard_humanity.png",
+      "width": 680,
+      "height": 72
+    },
+    "discard_machines": {
+      "file": "discard_machines.png",
+      "width": 680,
+      "height": 72
+    },
+    "tooltips": {
+      "file": "tooltips.png",
+      "width": 216,
+      "height": 192
+    },
+    "banners": {
+      "file": "banners.png",
+      "width": 184,
+      "height": 214
+    },
+    "cursors": {
+      "file": "cursors.png",
+      "width": 112,
+      "height": 78
+    }
+  }
+}

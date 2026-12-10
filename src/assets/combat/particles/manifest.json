@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "particles": {
+    "ambient_arena_wind": {
+      "id": "ambient_arena_wind",
+      "effectKind": "arena_wind",
+      "file": "ambient_arena_wind.png",
+      "width": 768,
+      "height": 48,
+      "rows": 1,
+      "columns": 8,
+      "framesPerDirection": 8,
+      "frameWidth": 96,
+      "frameHeight": 48,
+      "fps": 8,
+      "loop": true,
+      "padding": 0,
+      "spacing": 0
+    },
+    "ambient_ashen_embers": {
+      "id": "ambient_ashen_embers",
+      "effectKind": "ashen_embers",
+      "file": "ambient_ashen_embers.png",
+      "width": 512,
+      "height": 64,
+      "rows": 1,
+      "columns": 8,
+      "framesPerDirection": 8,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "fps": 8,
+      "loop": true,
+      "padding": 0,
+      "spacing": 0
+    },
+    "ambient_biome_motes": {
+      "id": "ambient_biome_motes",
+      "effectKind": "biome_motes",
+      "file": "ambient_biome_motes.png",
+      "width": 512,
+      "height": 64,
+      "rows": 1,
+      "columns": 8,
+      "framesPerDirection": 8,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "fps": 8,
+      "loop": true,
+      "padding": 0,
+      "spacing": 0
+    }
+  }
+}

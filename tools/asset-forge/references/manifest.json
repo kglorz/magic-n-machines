@@ -1,0 +1,232 @@
+[
+  {
+    "id": "master:mage",
+    "category": "character",
+    "faction": "humanity",
+    "classId": "mage",
+    "file": "src/assets/units/humanity/mage/portraits/full_body.png",
+    "metadata": "src/assets/units/humanity/mage/manifest.json#/portraits/full_body",
+    "purpose": "Primary approved female Mage reference for chunky character proportions, palette and outlines"
+  },
+  {
+    "id": "humanity:knight:idle",
+    "category": "animation",
+    "faction": "humanity",
+    "classId": "knight",
+    "animation": "idle",
+    "file": "src/assets/units/humanity/knight/sprites/idle.png",
+    "metadata": "src/assets/units/humanity/knight/manifest.json#/animations/idle",
+    "purpose": "Approved resting stance and unit design"
+  },
+  {
+    "id": "humanity:knight:attack",
+    "category": "animation",
+    "faction": "humanity",
+    "classId": "knight",
+    "animation": "attack",
+    "file": "src/assets/units/humanity/knight/sprites/attack.png",
+    "metadata": "src/assets/units/humanity/knight/manifest.json#/animations/attack",
+    "purpose": "Approved action rhythm, equipment and sprite scale"
+  },
+  {
+    "id": "humanity:barbarian:idle",
+    "category": "animation",
+    "faction": "humanity",
+    "classId": "barbarian",
+    "animation": "idle",
+    "file": "src/assets/units/humanity/barbarian/sprites/idle.png",
+    "metadata": "src/assets/units/humanity/barbarian/manifest.json#/animations/idle",
+    "purpose": "Approved resting stance and unit design"
+  },
+  {
+    "id": "humanity:barbarian:attack",
+    "category": "animation",
+    "faction": "humanity",
+    "classId": "barbarian",
+    "animation": "attack",
+    "file": "src/assets/units/humanity/barbarian/sprites/attack.png",
+    "metadata": "src/assets/units/humanity/barbarian/manifest.json#/animations/attack",
+    "purpose": "Approved action rhythm, equipment and sprite scale"
+  },
+  {
+    "id": "humanity:assassin:idle",
+    "category": "animation",
+    "faction": "humanity",
+    "classId": "assassin",
+    "animation": "idle",
+    "file": "src/assets/units/humanity/assassin/sprites/idle.png",
+    "metadata": "src/assets/units/humanity/assassin/manifest.json#/animations/idle",
+    "purpose": "Approved resting stance and unit design"
+  },
+  {
+    "id": "humanity:assassin:attack",
+    "category": "animation",
+    "faction": "humanity",
+    "classId": "assassin",
+    "animation": "attack",
+    "file": "src/assets/units/humanity/assassin/sprites/attack.png",
+    "metadata": "src/assets/units/humanity/assassin/manifest.json#/animations/attack",
+    "purpose": "Approved action rhythm, equipment and sprite scale"
+  },
+  {
+    "id": "humanity:archer:idle",
+    "category": "animation",
+    "faction": "humanity",
+    "classId": "archer",
+    "animation": "idle",
+    "file": "src/assets/units/humanity/archer/sprites/idle.png",
+    "metadata": "src/assets/units/humanity/archer/manifest.json#/animations/idle",
+    "purpose": "Approved resting stance and unit design"
+  },
+  {
+    "id": "humanity:archer:attack",
+    "category": "animation",
+    "faction": "humanity",
+    "classId": "archer",
+    "animation": "attack",
+    "file": "src/assets/units/humanity/archer/sprites/attack.png",
+    "metadata": "src/assets/units/humanity/archer/manifest.json#/animations/attack",
+    "purpose": "Approved action rhythm, equipment and sprite scale"
+  },
+  {
+    "id": "humanity:mage:idle",
+    "category": "animation",
+    "faction": "humanity",
+    "classId": "mage",
+    "animation": "idle",
+    "file": "src/assets/units/humanity/mage/sprites/idle.png",
+    "metadata": "src/assets/units/humanity/mage/manifest.json#/animations/idle",
+    "purpose": "Approved resting stance and unit design"
+  },
+  {
+    "id": "humanity:mage:attack",
+    "category": "animation",
+    "faction": "humanity",
+    "classId": "mage",
+    "animation": "attack",
+    "file": "src/assets/units/humanity/mage/sprites/attack.png",
+    "metadata": "src/assets/units/humanity/mage/manifest.json#/animations/attack",
+    "purpose": "Approved action rhythm, equipment and sprite scale"
+  },
+  {
+    "id": "machines:knight:idle",
+    "category": "animation",
+    "faction": "machines",
+    "classId": "knight",
+    "animation": "idle",
+    "file": "src/assets/units/machines/E-403/sprites/idle.png",
+    "metadata": "src/assets/units/machines/E-403/manifest.json#/animations/idle",
+    "purpose": "Approved resting stance and unit design"
+  },
+  {
+    "id": "machines:knight:attack",
+    "category": "animation",
+    "faction": "machines",
+    "classId": "knight",
+    "animation": "attack",
+    "file": "src/assets/units/machines/E-403/sprites/attack.png",
+    "metadata": "src/assets/units/machines/E-403/manifest.json#/animations/attack",
+    "purpose": "Approved action rhythm, equipment and sprite scale"
+  },
+  {
+    "id": "machines:barbarian:idle",
+    "category": "animation",
+    "faction": "machines",
+    "classId": "barbarian",
+    "animation": "idle",
+    "file": "src/assets/units/machines/rzr/sprites/idle.png",
+    "metadata": "src/assets/units/machines/rzr/manifest.json#/animations/idle",
+    "purpose": "Approved resting stance and unit design"
+  },
+  {
+    "id": "machines:barbarian:attack",
+    "category": "animation",
+    "faction": "machines",
+    "classId": "barbarian",
+    "animation": "attack",
+    "file": "src/assets/units/machines/rzr/sprites/attack.png",
+    "metadata": "src/assets/units/machines/rzr/manifest.json#/animations/attack",
+    "purpose": "Approved action rhythm, equipment and sprite scale"
+  },
+  {
+    "id": "machines:assassin:idle",
+    "category": "animation",
+    "faction": "machines",
+    "classId": "assassin",
+    "animation": "idle",
+    "file": "src/assets/units/machines/.exe/sprites/idle.png",
+    "metadata": "src/assets/units/machines/.exe/manifest.json#/animations/idle",
+    "purpose": "Approved resting stance and unit design"
+  },
+  {
+    "id": "machines:assassin:attack",
+    "category": "animation",
+    "faction": "machines",
+    "classId": "assassin",
+    "animation": "attack",
+    "file": "src/assets/units/machines/.exe/sprites/attack.png",
+    "metadata": "src/assets/units/machines/.exe/manifest.json#/animations/attack",
+    "purpose": "Approved action rhythm, equipment and sprite scale"
+  },
+  {
+    "id": "machines:archer:idle",
+    "category": "animation",
+    "faction": "machines",
+    "classId": "archer",
+    "animation": "idle",
+    "file": "src/assets/units/machines/eq_eq_gt/sprites/idle.png",
+    "metadata": "src/assets/units/machines/eq_eq_gt/manifest.json#/animations/idle",
+    "purpose": "Approved resting stance and unit design"
+  },
+  {
+    "id": "machines:archer:attack",
+    "category": "animation",
+    "faction": "machines",
+    "classId": "archer",
+    "animation": "attack",
+    "file": "src/assets/units/machines/eq_eq_gt/sprites/attack.png",
+    "metadata": "src/assets/units/machines/eq_eq_gt/manifest.json#/animations/attack",
+    "purpose": "Approved action rhythm, equipment and sprite scale"
+  },
+  {
+    "id": "machines:mage:idle",
+    "category": "animation",
+    "faction": "machines",
+    "classId": "mage",
+    "animation": "idle",
+    "file": "src/assets/units/machines/Z4P/sprites/idle.png",
+    "metadata": "src/assets/units/machines/Z4P/manifest.json#/animations/idle",
+    "purpose": "Approved resting stance and unit design"
+  },
+  {
+    "id": "machines:mage:attack",
+    "category": "animation",
+    "faction": "machines",
+    "classId": "mage",
+    "animation": "attack",
+    "file": "src/assets/units/machines/Z4P/sprites/attack.png",
+    "metadata": "src/assets/units/machines/Z4P/manifest.json#/animations/attack",
+    "purpose": "Approved action rhythm, equipment and sprite scale"
+  },
+  {
+    "id": "effect:glacier-nova",
+    "category": "effect",
+    "file": "src/assets/combat/effects/glacier_nova_t1.png",
+    "metadata": "src/assets/combat/effects/manifest.json#/effects/glacier_nova_t1",
+    "purpose": "Approved hard-edge ice effect"
+  },
+  {
+    "id": "environment:ashen-clearing",
+    "category": "environment",
+    "file": "src/assets/battlefield/ashen_clearing.png",
+    "metadata": "src/assets/battlefield/manifest.json#/assets/ashen_clearing",
+    "purpose": "Approved terrain palette and hex footprint"
+  },
+  {
+    "id": "interface:forged-iron",
+    "category": "interface",
+    "file": "src/assets/ui/panels.png",
+    "metadata": "src/assets/ui/manifest.json#/assets/panels",
+    "purpose": "Approved beveled Forged Iron panel edges"
+  }
+]

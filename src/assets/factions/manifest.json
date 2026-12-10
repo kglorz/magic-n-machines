@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "assets": {
+    "humanity_emblem": {
+      "file": "humanity_emblem.png",
+      "width": 182,
+      "height": 80,
+      "columns": 4,
+      "rows": 1
+    },
+    "machines_emblem": {
+      "file": "machines_emblem.png",
+      "width": 182,
+      "height": 80,
+      "columns": 4,
+      "rows": 1
+    }
+  }
+}

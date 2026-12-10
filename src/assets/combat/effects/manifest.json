@@ -1,0 +1,469 @@
+{
+  "schemaVersion": 1,
+  "effects": {
+    "whirlwind_cleave": {
+      "id": "whirlwind_cleave",
+      "file": "whirlwind_cleave.png",
+      "sourceUnitId": "barbarian",
+      "effectKind": "whirlwind",
+      "anchorMode": "caster",
+      "spreadTier": 1,
+      "width": 2400,
+      "height": 200,
+      "rows": 1,
+      "columns": 12,
+      "framesPerDirection": 12,
+      "frameWidth": 200,
+      "frameHeight": 200,
+      "directions": [
+        "SE"
+      ],
+      "directionOrder": [
+        "SE"
+      ],
+      "fps": 12,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "core_split_saw": {
+      "id": "core_split_saw",
+      "file": "core_split_saw.png",
+      "sourceUnitId": "rzr",
+      "effectKind": "sawstorm",
+      "anchorMode": "caster",
+      "spreadTier": 1,
+      "width": 2400,
+      "height": 200,
+      "rows": 1,
+      "columns": 12,
+      "framesPerDirection": 12,
+      "frameWidth": 200,
+      "frameHeight": 200,
+      "directions": [
+        "SE"
+      ],
+      "directionOrder": [
+        "SE"
+      ],
+      "fps": 12,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "fireball_cascade_t1": {
+      "id": "fireball_cascade_t1",
+      "file": "fireball_cascade_t1.png",
+      "sourceUnitId": "mage",
+      "effectKind": "fireball",
+      "anchorMode": "target",
+      "spreadTier": 1,
+      "width": 2400,
+      "height": 200,
+      "rows": 1,
+      "columns": 12,
+      "framesPerDirection": 12,
+      "frameWidth": 200,
+      "frameHeight": 200,
+      "directions": [
+        "SE"
+      ],
+      "directionOrder": [
+        "SE"
+      ],
+      "fps": 12,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "fireball_cascade_t2": {
+      "id": "fireball_cascade_t2",
+      "file": "fireball_cascade_t2.png",
+      "sourceUnitId": "mage",
+      "effectKind": "fireball",
+      "anchorMode": "target",
+      "spreadTier": 2,
+      "width": 2400,
+      "height": 200,
+      "rows": 1,
+      "columns": 12,
+      "framesPerDirection": 12,
+      "frameWidth": 200,
+      "frameHeight": 200,
+      "directions": [
+        "SE"
+      ],
+      "directionOrder": [
+        "SE"
+      ],
+      "fps": 12,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "glacier_nova_t1": {
+      "id": "glacier_nova_t1",
+      "file": "glacier_nova_t1.png",
+      "sourceUnitId": "mage",
+      "effectKind": "glacier",
+      "anchorMode": "target",
+      "spreadTier": 1,
+      "width": 2400,
+      "height": 200,
+      "rows": 1,
+      "columns": 12,
+      "framesPerDirection": 12,
+      "frameWidth": 200,
+      "frameHeight": 200,
+      "directions": [
+        "SE"
+      ],
+      "directionOrder": [
+        "SE"
+      ],
+      "fps": 12,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "glacier_nova_t3": {
+      "id": "glacier_nova_t3",
+      "file": "glacier_nova_t3.png",
+      "sourceUnitId": "mage",
+      "effectKind": "glacier",
+      "anchorMode": "target",
+      "spreadTier": 3,
+      "width": 2400,
+      "height": 200,
+      "rows": 1,
+      "columns": 12,
+      "framesPerDirection": 12,
+      "frameWidth": 200,
+      "frameHeight": 200,
+      "directions": [
+        "SE"
+      ],
+      "directionOrder": [
+        "SE"
+      ],
+      "fps": 12,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "shadow_x_slash": {
+      "id": "shadow_x_slash",
+      "file": "shadow_x_slash.png",
+      "sourceUnitId": "assassin",
+      "effectKind": "shadow_x_slash",
+      "anchorMode": "target",
+      "spreadTier": 1,
+      "width": 2400,
+      "height": 200,
+      "rows": 1,
+      "columns": 12,
+      "framesPerDirection": 12,
+      "frameWidth": 200,
+      "frameHeight": 200,
+      "directions": [
+        "SE"
+      ],
+      "directionOrder": [
+        "SE"
+      ],
+      "fps": 12,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "exe_cyber_slash": {
+      "id": "exe_cyber_slash",
+      "file": "exe_cyber_slash.png",
+      "sourceUnitId": "exe",
+      "effectKind": "cyber_glitch_slash",
+      "anchorMode": "target",
+      "spreadTier": 1,
+      "width": 2000,
+      "height": 200,
+      "rows": 1,
+      "columns": 10,
+      "framesPerDirection": 10,
+      "frameWidth": 200,
+      "frameHeight": 200,
+      "directions": [
+        "SE"
+      ],
+      "directionOrder": [
+        "SE"
+      ],
+      "fps": 12,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "archer_lightning_volley": {
+      "id": "archer_lightning_volley",
+      "file": "archer_lightning_volley.png",
+      "sourceUnitId": "archer",
+      "effectKind": "lightning_arrows",
+      "anchorMode": "target",
+      "spreadTier": 1,
+      "width": 2400,
+      "height": 200,
+      "rows": 1,
+      "columns": 12,
+      "framesPerDirection": 12,
+      "frameWidth": 200,
+      "frameHeight": 200,
+      "directions": [
+        "SE"
+      ],
+      "directionOrder": [
+        "SE"
+      ],
+      "fps": 12,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "archer_lightning_volley_t3": {
+      "id": "archer_lightning_volley_t3",
+      "file": "archer_lightning_volley_t3.png",
+      "sourceUnitId": "archer",
+      "effectKind": "lightning_arrows",
+      "anchorMode": "target",
+      "spreadTier": 3,
+      "width": 2400,
+      "height": 200,
+      "rows": 1,
+      "columns": 12,
+      "framesPerDirection": 12,
+      "frameWidth": 200,
+      "frameHeight": 200,
+      "directions": [
+        "SE"
+      ],
+      "directionOrder": [
+        "SE"
+      ],
+      "fps": 12,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "strider_plasma_volley": {
+      "id": "strider_plasma_volley",
+      "file": "strider_plasma_volley.png",
+      "sourceUnitId": "strider",
+      "effectKind": "plasma_beams",
+      "anchorMode": "target",
+      "spreadTier": 1,
+      "width": 2400,
+      "height": 200,
+      "rows": 1,
+      "columns": 12,
+      "framesPerDirection": 12,
+      "frameWidth": 200,
+      "frameHeight": 200,
+      "directions": [
+        "SE"
+      ],
+      "directionOrder": [
+        "SE"
+      ],
+      "fps": 12,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "strider_plasma_volley_t3": {
+      "id": "strider_plasma_volley_t3",
+      "file": "strider_plasma_volley_t3.png",
+      "sourceUnitId": "strider",
+      "effectKind": "plasma_beams",
+      "anchorMode": "target",
+      "spreadTier": 3,
+      "width": 2400,
+      "height": 200,
+      "rows": 1,
+      "columns": 12,
+      "framesPerDirection": 12,
+      "frameWidth": 200,
+      "frameHeight": 200,
+      "directions": [
+        "SE"
+      ],
+      "directionOrder": [
+        "SE"
+      ],
+      "fps": 12,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "z4p_chain_lightning": {
+      "id": "z4p_chain_lightning",
+      "file": "z4p_chain_lightning.png",
+      "sourceUnitId": "z4p",
+      "effectKind": "chain_lightning",
+      "anchorMode": "target",
+      "spreadTier": 1,
+      "width": 2400,
+      "height": 200,
+      "rows": 1,
+      "columns": 12,
+      "framesPerDirection": 12,
+      "frameWidth": 200,
+      "frameHeight": 200,
+      "directions": [
+        "SE"
+      ],
+      "directionOrder": [
+        "SE"
+      ],
+      "fps": 12,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "z4p_chain_lightning_t2": {
+      "id": "z4p_chain_lightning_t2",
+      "file": "z4p_chain_lightning_t2.png",
+      "sourceUnitId": "z4p",
+      "effectKind": "chain_lightning",
+      "anchorMode": "target",
+      "spreadTier": 2,
+      "width": 2400,
+      "height": 200,
+      "rows": 1,
+      "columns": 12,
+      "framesPerDirection": 12,
+      "frameWidth": 200,
+      "frameHeight": 200,
+      "directions": [
+        "SE"
+      ],
+      "directionOrder": [
+        "SE"
+      ],
+      "fps": 12,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "z4p_thunder_signal": {
+      "id": "z4p_thunder_signal",
+      "file": "z4p_thunder_signal.png",
+      "sourceUnitId": "z4p",
+      "effectKind": "thunder_signal",
+      "anchorMode": "target",
+      "spreadTier": 1,
+      "width": 2400,
+      "height": 200,
+      "rows": 1,
+      "columns": 12,
+      "framesPerDirection": 12,
+      "frameWidth": 200,
+      "frameHeight": 200,
+      "directions": [
+        "SE"
+      ],
+      "directionOrder": [
+        "SE"
+      ],
+      "fps": 12,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "z4p_thunder_signal_t3": {
+      "id": "z4p_thunder_signal_t3",
+      "file": "z4p_thunder_signal_t3.png",
+      "sourceUnitId": "z4p",
+      "effectKind": "thunder_signal",
+      "anchorMode": "target",
+      "spreadTier": 3,
+      "width": 2400,
+      "height": 200,
+      "rows": 1,
+      "columns": 12,
+      "framesPerDirection": 12,
+      "frameWidth": 200,
+      "frameHeight": 200,
+      "directions": [
+        "SE"
+      ],
+      "directionOrder": [
+        "SE"
+      ],
+      "fps": 12,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "padding": 0,
+      "spacing": 0
+    }
+  }
+}

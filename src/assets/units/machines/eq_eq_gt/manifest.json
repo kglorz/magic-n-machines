@@ -1,0 +1,534 @@
+{
+  "schemaVersion": 1,
+  "unitId": "strider",
+  "classId": "archer",
+  "faction": "machines",
+  "displayName": "==>",
+  "folder": "units/machines/eq_eq_gt",
+  "defaultFps": 8,
+  "cellWidth": 100,
+  "cellHeight": 100,
+  "directionOrder": [
+    "N",
+    "NE",
+    "E",
+    "SE",
+    "S",
+    "SW",
+    "W",
+    "NW"
+  ],
+  "portraits": {
+    "icon": {
+      "file": "portraits/icon.png",
+      "width": 32,
+      "height": 32
+    },
+    "bust": {
+      "file": "portraits/bust.png",
+      "width": 64,
+      "height": 64
+    },
+    "full_body": {
+      "file": "portraits/full_body.png",
+      "width": 100,
+      "height": 100
+    }
+  },
+  "animations": {
+    "idle": {
+      "file": "sprites/idle.png",
+      "width": 800,
+      "height": 800,
+      "rows": 8,
+      "columns": 8,
+      "framesPerDirection": 8,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "directions": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "directionOrder": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "fps": 8,
+      "loop": true,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.85
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "move": {
+      "file": "sprites/move.png",
+      "width": 800,
+      "height": 800,
+      "rows": 8,
+      "columns": 8,
+      "framesPerDirection": 8,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "directions": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "directionOrder": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "fps": 8,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.85
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "attack": {
+      "file": "sprites/attack.png",
+      "width": 800,
+      "height": 800,
+      "rows": 8,
+      "columns": 8,
+      "framesPerDirection": 8,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "directions": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "directionOrder": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "fps": 8,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.85
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "hit": {
+      "file": "sprites/hit.png",
+      "width": 800,
+      "height": 800,
+      "rows": 8,
+      "columns": 8,
+      "framesPerDirection": 8,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "directions": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "directionOrder": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "fps": 8,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.85
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "death": {
+      "file": "sprites/death.png",
+      "width": 800,
+      "height": 800,
+      "rows": 8,
+      "columns": 8,
+      "framesPerDirection": 8,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "directions": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "directionOrder": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "fps": 8,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.85
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "passive": {
+      "file": "sprites/passive.png",
+      "width": 800,
+      "height": 800,
+      "rows": 8,
+      "columns": 8,
+      "framesPerDirection": 8,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "directions": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "directionOrder": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "fps": 8,
+      "loop": true,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.85
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "super": {
+      "file": "sprites/super.png",
+      "width": 1200,
+      "height": 800,
+      "rows": 8,
+      "columns": 12,
+      "framesPerDirection": 12,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "directions": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "directionOrder": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "fps": 12,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.85
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "lift": {
+      "file": "sprites/lift.png",
+      "width": 800,
+      "height": 800,
+      "rows": 8,
+      "columns": 8,
+      "framesPerDirection": 8,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "directions": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "directionOrder": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "fps": 8,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.85
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "float": {
+      "file": "sprites/float.png",
+      "width": 800,
+      "height": 800,
+      "rows": 8,
+      "columns": 8,
+      "framesPerDirection": 8,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "directions": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "directionOrder": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "fps": 8,
+      "loop": true,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.85
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "drop": {
+      "file": "sprites/drop.png",
+      "width": 800,
+      "height": 800,
+      "rows": 8,
+      "columns": 8,
+      "framesPerDirection": 8,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "directions": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "directionOrder": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "fps": 8,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.85
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "level_up": {
+      "file": "sprites/level_up.png",
+      "width": 800,
+      "height": 800,
+      "rows": 8,
+      "columns": 8,
+      "framesPerDirection": 8,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "directions": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "directionOrder": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "fps": 8,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.85
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "victory": {
+      "file": "sprites/victory.png",
+      "width": 800,
+      "height": 800,
+      "rows": 8,
+      "columns": 8,
+      "framesPerDirection": 8,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "directions": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "directionOrder": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "fps": 8,
+      "loop": true,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.85
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "sit": {
+      "file": "sprites/sit.png",
+      "width": 800,
+      "height": 800,
+      "rows": 8,
+      "columns": 8,
+      "framesPerDirection": 8,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "directions": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "directionOrder": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "fps": 8,
+      "loop": false,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.85
+      },
+      "padding": 0,
+      "spacing": 0
+    }
+  }
+}

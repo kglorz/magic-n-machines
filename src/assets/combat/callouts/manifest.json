@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "callouts": {
+    "taunted_callout": {
+      "id": "taunted_callout",
+      "effectKind": "taunted",
+      "file": "taunted_callout.png",
+      "width": 288,
+      "height": 32,
+      "rows": 1,
+      "columns": 8,
+      "framesPerDirection": 8,
+      "frameWidth": 36,
+      "frameHeight": 32,
+      "fps": 8,
+      "loop": true,
+      "anchor": {
+        "x": 4,
+        "y": 26
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "angry_callout": {
+      "id": "angry_callout",
+      "effectKind": "angry",
+      "file": "angry_callout.png",
+      "width": 288,
+      "height": 32,
+      "rows": 1,
+      "columns": 8,
+      "framesPerDirection": 8,
+      "frameWidth": 36,
+      "frameHeight": 32,
+      "fps": 8,
+      "loop": true,
+      "anchor": {
+        "x": 4,
+        "y": 26
+      },
+      "padding": 0,
+      "spacing": 0
+    }
+  }
+}

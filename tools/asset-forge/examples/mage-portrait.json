@@ -1,0 +1,26 @@
+{
+  "id": "mage-portrait-study",
+  "category": "character",
+  "faction": "humanity",
+  "classId": "mage",
+  "appearance": "Draw the approved witch-hatted female Mage with the same proportions, purple hat, violet palette, and wooden flying broom. Match the established reference.",
+  "instructions": "One full-body character in a centered three-quarter pose on a clean transparent canvas.",
+  "layout": {
+    "frameWidth": 100,
+    "frameHeight": 100,
+    "rows": 1,
+    "columns": 1
+  },
+  "provider": {
+    "kind": "gemini",
+    "model": "gemini-2.5-flash-image",
+    "aspectRatio": "1:1"
+  },
+  "processing": {
+    "alphaThreshold": 128,
+    "resize": "nearest"
+  },
+  "target": {
+    "portrait": "full_body"
+  }
+}

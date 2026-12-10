@@ -1,0 +1,715 @@
+.campaign-summary {
+  --campaign-accent: var(--fi-human-gold-bright);
+  --campaign-edge: var(--fi-human-gold-antique);
+  --campaign-tint: #533522;
+  --campaign-rgb: 228 169 99;
+  --campaign-frame: var(--px-panel-humanity);
+  --campaign-compact-frame: var(--px-panel-humanityCompact);
+  --campaign-score-frame: var(--px-panel-humanityInset);
+}
+
+.epoch-chronicle {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  background: radial-gradient(ellipse at 50% 0%, #20242a, transparent 68%), var(--fi-bg-screen);
+}
+
+.campaign-summary.is-machines {
+  --campaign-accent: var(--fi-machine-cyan);
+  --campaign-edge: #427b81;
+  --campaign-tint: #14393e;
+  --campaign-rgb: 100 191 197;
+  --campaign-frame: var(--px-panel-machines);
+  --campaign-compact-frame: var(--px-panel-machinesCompact);
+  --campaign-score-frame: var(--px-panel-machinesInset);
+}
+
+.campaign-summary.is-neutral {
+  --campaign-accent: var(--text-secondary);
+  --campaign-edge: var(--fi-border-standard);
+  --campaign-tint: #2a3339;
+  --campaign-rgb: 178 195 206;
+  --campaign-frame: var(--px-panel-modal);
+  --campaign-compact-frame: var(--px-panel-standard);
+  --campaign-score-frame: var(--px-panel-darkInset);
+}
+
+.epoch-chronicle-topbar {
+  background: #151a1f;
+  border-bottom: 1px solid var(--border-subtle);
+  box-shadow: 0 2px #0b0d10;
+}
+
+.epoch-chronicle-topbar-inner {
+  min-height: 46px;
+  width: min(100% - 48px, 1200px);
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.epoch-chronicle-topbar-inner > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--gold);
+  font: 400 10px/1.5 var(--font-display);
+  text-transform: uppercase;
+}
+
+.epoch-chronicle-main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1;
+  width: min(100% - 48px, 1200px);
+  margin-inline: auto;
+  padding-block: 16px;
+  gap: 14px;
+}
+
+.campaign-outcome {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 184px;
+  gap: clamp(18px, 3vw, 38px);
+  padding: 23px clamp(20px, 4vw, 44px);
+  box-shadow: 0 4px #0a0c10;
+  background:
+    linear-gradient(90deg, rgb(15 14 16 / 24%), #16181d 37%, #15181d 65%, rgb(15 14 16 / 55%)),
+    linear-gradient(105deg, rgb(var(--campaign-rgb) / 21%), transparent 53%), #17191d;
+}
+
+.campaign-summary.is-machines .campaign-outcome {
+  background:
+    linear-gradient(90deg, rgb(10 13 16 / 75%), #151e22 34%, #142126 59%, rgb(5 29 31 / 36%)),
+    linear-gradient(100deg, transparent 44%, rgb(var(--campaign-rgb) / 32%)), #151d22;
+}
+
+.campaign-outcome::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border: 12px solid transparent;
+  border-image: var(--campaign-frame) 24 / 12px stretch;
+  image-rendering: pixelated;
+}
+
+.campaign-outcome-atmosphere {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.campaign-summary.is-humanity .campaign-outcome-atmosphere {
+  display: block;
+  inset: 0 48% 0 0;
+  opacity: .6;
+  background:
+    radial-gradient(circle at 9% 67%, #e3a96c 0 1px, transparent 2px),
+    radial-gradient(circle at 19% 21%, #edbc88 0 1px, transparent 2px),
+    radial-gradient(circle at 29% 80%, #df9b67 0 1px, transparent 3px),
+    radial-gradient(circle at 37% 33%, #e3a96c 0 1px, transparent 2px),
+    radial-gradient(circle at 53% 63%, #e3a96c 0 1px, transparent 2px),
+    radial-gradient(circle at 65% 23%, #f2c395 0 1px, transparent 2px);
+  animation: chronicle-embers 4s ease-out 1 both;
+}
+
+.campaign-summary.is-machines .campaign-outcome-atmosphere {
+  display: block;
+  inset: 8px;
+  background: repeating-linear-gradient(0deg, transparent 0 6px, rgb(var(--campaign-rgb) / 10%) 7px 8px);
+  mask-image: linear-gradient(90deg, #000, transparent 39%, transparent 66%, #000);
+}
+
+.campaign-summary.is-machines .campaign-outcome-atmosphere::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 37%, rgb(var(--campaign-rgb) / 36%) 50%, transparent 57%);
+  animation: chronicle-scan 2s ease-out 1 both;
+}
+
+.campaign-outcome-standard {
+  width: 104px;
+  height: 134px;
+  display: grid;
+  place-items: center;
+  padding-bottom: 13px;
+  background:
+    linear-gradient(90deg, var(--campaign-edge), transparent 5% 95%, var(--campaign-edge)),
+    linear-gradient(rgb(var(--campaign-rgb) / 35%), transparent 18% 48%, rgb(var(--campaign-rgb) / 18%)),
+    var(--campaign-tint);
+  clip-path: polygon(0 0, 100% 0, 100% 78%, 88% 78%, 88% 84%, 75% 84%, 75% 90%, 62% 90%, 62% 96%, 50% 100%, 38% 96%, 38% 90%, 25% 90%, 25% 84%, 12% 84%, 12% 78%, 0 78%);
+  box-shadow: inset 0 4px var(--campaign-edge), inset 0 0 0 8px rgb(17 17 20 / 38%);
+}
+
+.campaign-summary.is-machines .campaign-outcome-standard {
+  clip-path: polygon(0 0, 100% 0, 100% 78%, 92% 78%, 92% 90%, 80% 90%, 80% 100%, 20% 100%, 20% 90%, 8% 90%, 8% 78%, 0 78%);
+  background:
+    repeating-linear-gradient(0deg, transparent 0 8px, rgb(var(--campaign-rgb) / 14%) 9px 10px),
+    linear-gradient(90deg, var(--campaign-edge), var(--campaign-tint) 10% 90%, var(--campaign-edge));
+}
+
+.campaign-outcome-standard img {
+  height: auto !important;
+  filter: drop-shadow(0 4px 8px rgb(7 10 14 / 85%));
+}
+
+.campaign-outcome-identity,
+.campaign-outcome-label {
+  font: 400 10px/1.55 var(--font-display);
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.campaign-outcome-verdict h1 {
+  margin: 12px 0 9px;
+  font: 400 clamp(19px, 2.7vw, 34px)/1.36 var(--font-display);
+  color: var(--campaign-accent);
+  text-transform: uppercase;
+  text-shadow: 0 3px #090b0e, 0 0 22px rgb(var(--campaign-rgb) / 25%);
+}
+
+.campaign-outcome-detail {
+  color: var(--text-secondary);
+  font: 400 16px/1.45 var(--font-body);
+}
+
+.campaign-outcome-score {
+  min-width: 186px;
+  display: grid;
+  justify-items: center;
+  gap: 11px;
+  padding: 14px 12px;
+  border: 3px solid transparent;
+  border-image: var(--campaign-score-frame) 16 fill / 8px stretch;
+  image-rendering: pixelated;
+  box-shadow: 0 3px #090b0d;
+}
+
+.campaign-outcome-score-values {
+  display: grid;
+  grid-template-columns: minmax(54px, 1fr) auto minmax(54px, 1fr);
+  align-items: start;
+  justify-items: center;
+  gap: 8px;
+}
+
+.campaign-summary .is-humanity { --team-ink: var(--player-bright); }
+.campaign-summary .is-machines { --team-ink: var(--ai-bright); }
+
+.campaign-outcome-score-values > div {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  color: var(--team-ink);
+  font: 600 14px/1.2 var(--font-body);
+}
+
+.campaign-outcome-score-values strong {
+  font: 400 29px/1.2 var(--font-display);
+}
+
+.campaign-outcome-score-separator {
+  padding-top: 3px;
+  color: var(--text-muted);
+  font: 600 20px/1.2 var(--font-body);
+}
+
+.epoch-chronicle.reveal-chronicle .campaign-outcome-identity { animation: chronicle-reveal 350ms ease-out both; }
+.epoch-chronicle.reveal-chronicle :is(.campaign-outcome-standard, .campaign-outcome-verdict h1, .campaign-outcome-detail) {
+  animation: chronicle-reveal 420ms ease-out 135ms both;
+}
+.epoch-chronicle.reveal-chronicle .campaign-outcome-score { animation: chronicle-reveal 350ms ease-out 390ms both; }
+
+@keyframes chronicle-reveal {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes chronicle-embers {
+  from { opacity: .15; transform: translateY(17px); }
+  50% { opacity: .85; }
+  to { opacity: .55; }
+}
+@keyframes chronicle-scan {
+  from { transform: translateY(-100%); opacity: .8; }
+  to { transform: translateY(85%); opacity: 0; }
+}
+
+.epoch-chronicle-chronology,
+.epoch-chronicle-honor {
+  border: 3px solid transparent;
+  border-image: var(--px-panel-standard) 16 fill / 8px stretch;
+  image-rendering: pixelated;
+  box-shadow: 0 3px #0b0d10;
+}
+
+.epoch-chronicle-chronology { padding: 13px 16px 8px; }
+
+.epoch-chronicle-chronology h2,
+.epoch-chronicle-honor h2,
+.campaign-dialog-heading h2 {
+  color: var(--text-primary);
+  font: 400 11px/1.55 var(--font-display);
+  text-transform: uppercase;
+}
+
+.epoch-chronicle-track {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.epoch-chronicle-year {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  min-height: 52px;
+  padding: 5px 10px;
+  color: var(--text-primary);
+  background: #14191e;
+  border: 3px solid transparent;
+  border-image: var(--px-panel-darkInset) 16 / 7px stretch;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+
+.epoch-chronicle-year[aria-pressed="true"] {
+  border-image-source: var(--chapter-selected-frame);
+  background: #272c31;
+}
+
+.epoch-chronicle-year.is-humanity { --chapter-selected-frame: var(--px-panel-humanityCompact); }
+.epoch-chronicle-year.is-machines { --chapter-selected-frame: var(--px-panel-machinesCompact); }
+.epoch-chronicle-year:hover:not(:disabled) { background: #2b3238; }
+
+.epoch-chronicle-year:disabled {
+  cursor: default;
+  color: var(--text-muted);
+  background: #10161b;
+}
+
+.epoch-chronicle-year-emblem {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+
+.epoch-chronicle-year-emblem > span {
+  width: 9px;
+  height: 9px;
+  clip-path: polygon(33% 0, 67% 0, 67% 18%, 82% 18%, 82% 33%, 100% 33%, 100% 67%, 82% 67%, 82% 82%, 67% 82%, 67% 100%, 33% 100%, 33% 82%, 18% 82%, 18% 67%, 0 67%, 0 33%, 18% 33%, 18% 18%, 33% 18%);
+  background: var(--fi-disabled-text);
+}
+
+.epoch-chronicle-year-number,
+.epoch-chronicle-year-status {
+  display: block;
+}
+
+.epoch-chronicle-year-number { font: 400 9px/1.45 var(--font-display); }
+.epoch-chronicle-year-status { color: var(--team-ink, var(--text-muted)); font: 600 13px/1.4 var(--font-body); }
+
+.epoch-chronicle-selection,
+.epoch-chronicle-review-heading,
+.epoch-chronicle-review-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 12px;
+  flex-wrap: wrap;
+}
+
+.epoch-chronicle-selection { min-height: 36px; }
+.epoch-chronicle-selection > p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 8px;
+  color: var(--text-secondary);
+  font: 400 13px/1.45 var(--font-body);
+}
+
+.epoch-chronicle-selection > p span::before {
+  content: "·";
+  margin-right: 8px;
+  color: var(--text-muted);
+}
+
+.epoch-chronicle .epoch-chronicle-text-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0 5px 5px;
+  cursor: pointer;
+  color: var(--campaign-accent);
+  font: 600 var(--ui-button-size)/1.4 var(--font-display);
+}
+
+.epoch-chronicle-text-action:hover { text-decoration: underline; }
+
+.epoch-chronicle-honors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 12px;
+}
+
+.epoch-chronicle-honor {
+  min-width: 0;
+  padding: 11px 15px 12px;
+}
+
+.epoch-chronicle-distinction { border-image-source: var(--campaign-compact-frame); }
+
+.epoch-chronicle-honor-heading {
+  min-height: 23px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 5px;
+  color: var(--campaign-accent);
+}
+
+.epoch-chronicle-honor-heading h2 { color: inherit; font-size: 9px; }
+
+.epoch-chronicle-honor strong {
+  display: block;
+  font: 700 20px/1.23 var(--font-body);
+}
+
+.epoch-chronicle-honor p {
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font: 400 14px/1.45 var(--font-body);
+}
+
+.epoch-chronicle-champion-unit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.epoch-chronicle-champion-unit p { margin-top: 0; }
+.epoch-chronicle-champion .epoch-chronicle-champion-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  font-size: 13px;
+  color: var(--campaign-accent);
+}
+
+.campaign-transmission {
+  display: flex;
+  align-items: center;
+  gap: clamp(9px, 2vw, 18px);
+  min-width: 0;
+  padding: 12px clamp(10px, 2vw, 20px);
+  border: 3px solid transparent;
+  border-image: var(--px-panel-him) 24 fill / 10px stretch;
+  image-rendering: pixelated;
+  box-shadow: 0 3px #0b0d10;
+}
+
+.campaign-transmission-eye {
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border: 3px solid transparent;
+  border-image: var(--px-panel-himInset) 16 fill / 8px stretch;
+}
+
+.campaign-transmission-message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.campaign-transmission-heading {
+  margin-bottom: 5px;
+  color: var(--fi-machine-cyan);
+  font: 400 10px/1.55 var(--font-display);
+  text-transform: uppercase;
+}
+
+.campaign-transmission blockquote {
+  max-width: 65ch;
+  margin: 0;
+  color: var(--text-primary);
+  font: 500 clamp(16px, 1.8vw, 20px)/1.4 var(--font-body);
+}
+
+.campaign-transmission-message > p { color: var(--text-muted); }
+
+.epoch-chronicle-actions,
+.epoch-chronicle-actions > div,
+.year-result-actions,
+.year-result-actions > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.epoch-chronicle-actions, .year-result-actions { justify-content: space-between; }
+
+.epoch-chronicle .epoch-chronicle-advance { padding-inline: 17px; }
+.epoch-chronicle-lock { color: var(--text-secondary); font: 400 14px/1.4 var(--font-body); }
+
+.campaign-summary :is(button, summary):focus-visible {
+  outline: 2px solid var(--campaign-accent);
+  outline-offset: 2px;
+}
+
+.campaign-dialog {
+  width: min(770px, 100% - 28px);
+  max-height: min(86dvh, 730px);
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  color: var(--text-primary);
+  background: var(--fi-bg-panel) padding-box;
+  border: 9px solid transparent;
+  border-image: var(--campaign-frame) 24 / 12px stretch;
+  image-rendering: pixelated;
+  box-shadow: 0 6px #080a0c;
+  font: 400 15px/1.5 var(--font-body);
+}
+
+.campaign-dialog::backdrop { background: rgb(7 9 13 / 83%); }
+.campaign-dialog-heading {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 17px;
+  color: var(--campaign-accent);
+  background: #151a1f;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.campaign-dialog-heading h2 { color: inherit; }
+.campaign-dialog-body { padding: 14px 17px 18px; }
+.campaign-dialog-body .epoch-chronicle-track { margin: 0 0 14px; }
+.epoch-chronicle-review-heading { margin-bottom: 10px; }
+.epoch-chronicle-review-heading h3 { color: var(--team-ink); font-size: 19px; font-weight: 700; }
+.campaign-dialog p { color: var(--text-secondary); }
+.epoch-chronicle-review-action { margin-top: 13px; justify-content: flex-end; }
+.epoch-chronicle-formations { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
+.epoch-chronicle-formation {
+  padding: 9px 12px;
+  border: 3px solid transparent;
+  border-image: var(--formation-frame) 16 fill / 8px stretch;
+}
+.epoch-chronicle-formation.is-humanity { --formation-frame: var(--px-panel-humanityInset); }
+.epoch-chronicle-formation.is-machines { --formation-frame: var(--px-panel-machinesInset); }
+.epoch-chronicle-formation h3 { display: flex; align-items: center; gap: 8px; color: var(--team-ink); font-weight: 700; }
+.epoch-chronicle-lineup { margin: 6px 0 8px; }
+.epoch-chronicle-lineup li { display: flex; align-items: center; gap: 7px; font-size: 14px; }
+.epoch-chronicle-lineup small { color: var(--text-muted); }
+.epoch-chronicle-position { margin-left: auto; white-space: nowrap; }
+
+.epoch-chronicle-record-stats > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.epoch-chronicle-record-stats dt { color: var(--text-muted); }
+.epoch-chronicle-record-stats dd { text-align: right; font-weight: 600; }
+
+.epoch-chronicle-stats { width: 100%; table-layout: fixed; }
+.epoch-chronicle-stats :is(th, td) { padding: 6px 5px; border-bottom: 1px solid var(--border-subtle); text-align: center; }
+.epoch-chronicle-stats th { color: var(--team-ink, var(--text-secondary)); font-weight: 600; }
+.epoch-chronicle-stats th:first-child { width: 42%; text-align: left; }
+
+.epoch-chronicle-stat-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 13px 0;
+}
+.epoch-chronicle-stat-totals > div {
+  flex: 1 1 105px;
+  padding: 6px 9px;
+  border: 3px solid transparent;
+  border-image: var(--px-panel-darkInset) 16 fill / 8px stretch;
+}
+.epoch-chronicle-stat-totals dt { color: var(--text-muted); font-size: 13px; }
+.epoch-chronicle-stat-totals dd { font-weight: 700; font-size: 18px; }
+
+.epoch-chronicle-memory {
+  padding: 8px 10px;
+  border: 3px solid transparent;
+  border-image: var(--px-panel-himInset) 16 fill / 8px stretch;
+}
+.epoch-chronicle-memory summary { cursor: pointer; color: var(--fi-machine-cyan); font-weight: 600; }
+.epoch-chronicle-memory .epoch-chronicle-record-stats, .epoch-chronicle-memory p { margin-top: 7px; }
+
+.year-result {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  overscroll-behavior: contain;
+}
+
+.year-result > :not(dialog) { flex: none; }
+
+.year-result .campaign-outcome { min-height: 147px; padding-block: 16px; }
+.year-result .campaign-outcome-verdict h1 { font-size: clamp(19px, 2.45vw, 30px); }
+.year-result .campaign-outcome-standard { width: 82px; height: 106px; }
+
+.year-result-recap {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  gap: 12px;
+}
+
+.year-result-recap .mvp-showcase-card.is-compact {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+
+.mvp-showcase-card.is-compact :is(.mvp-showcase-heading, .mvp-performance) { grid-column: 1 / -1; }
+.mvp-showcase-card.is-compact .mvp-pedestal-stage { min-height: 110px; padding-block: 2px; }
+.mvp-showcase-card.is-compact .mvp-unit-identity { overflow-wrap: anywhere; }
+
+.year-result-empty {
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  color: var(--text-secondary);
+}
+
+.year-result-archive { color: var(--text-muted); font-size: var(--ui-control-size); }
+
+.year-report-overview,
+.year-report-observations,
+.year-report-technical-grid {
+  display: grid;
+  gap: 10px;
+}
+
+.year-report-overview { grid-template-columns: minmax(0, 1fr); }
+
+.year-report-observations,
+.year-report-technical-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.year-report-overview .debrief-stats-card { padding: 10px 12px; }
+
+.year-report-intel {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+}
+
+.year-report-intel h3 {
+  color: var(--fi-machine-cyan);
+  font: 400 10px/1.5 var(--font-display);
+}
+
+.year-report-technical {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border: 3px solid transparent;
+  border-image: var(--px-panel-himInset) 16 fill / 8px stretch;
+}
+
+.year-report-technical summary { color: var(--fi-machine-cyan); cursor: pointer; }
+.year-report-technical-grid { margin-top: 8px; align-items: start; }
+
+@media (max-width: 990px) {
+  .epoch-chronicle-main, .epoch-chronicle-topbar-inner { width: min(100% - 30px, 1200px); }
+  .epoch-chronicle-main { gap: 10px; padding-block: 13px; }
+  .campaign-outcome-standard { width: 85px; height: 112px; }
+  .campaign-outcome-standard img { max-width: 58px; }
+  .campaign-outcome { min-height: 150px; }
+}
+
+@media (max-width: 700px) {
+  .campaign-outcome { grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 16px; }
+  .campaign-outcome-standard { width: 65px; height: 84px; }
+  .campaign-outcome-standard img { max-width: 47px; }
+  .campaign-outcome-identity { font-size: 9px; }
+  .campaign-outcome-verdict h1 { margin-block: 6px 4px; }
+  .campaign-outcome-detail { font-size: 14px; }
+  .campaign-outcome-score { grid-column: 1 / -1; grid-template-columns: auto auto; align-items: center; justify-content: center; column-gap: 8px; padding: 6px 8px; }
+  .campaign-outcome-label { font: 700 var(--ui-label-size)/1.25 var(--font-body); white-space: nowrap; }
+  .campaign-outcome-score-values { align-items: center; }
+  .campaign-outcome-score-values > div { display: flex; align-items: center; gap: 5px; }
+  .campaign-outcome-score-values strong { font-size: 17px; }
+  .campaign-outcome-score-separator { padding-top: 0; }
+  .epoch-chronicle-chronology { padding-inline: 9px; }
+  .epoch-chronicle-track { gap: 4px; }
+  .epoch-chronicle-year { flex-direction: column; justify-content: center; padding: 5px 0; gap: 0; text-align: center; min-height: 59px; }
+  .epoch-chronicle-year-number { font-size: 8px; }
+  .epoch-chronicle-year-status { font-size: 11px; }
+  .epoch-chronicle-formation { padding-inline: 7px; }
+  .year-report-technical-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 540px) {
+  .year-result { padding: 8px; gap: 8px; }
+  .year-result .campaign-outcome-standard { width: 64px; height: 83px; }
+  .year-result .campaign-outcome-standard img { max-width: 52px; }
+  .year-result-recap { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .year-result-actions > div { width: 100%; }
+  .year-result-actions > div > button { flex: 1 1 auto; }
+  .year-report-observations { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 360px) {
+  .campaign-outcome-score { grid-template-columns: 1fr; row-gap: 3px; }
+}
+
+@media (max-width: 430px) {
+  .epoch-chronicle-main, .epoch-chronicle-topbar-inner { width: calc(100% - 20px); }
+  .epoch-chronicle-honor { padding-inline: 9px; }
+  .epoch-chronicle-actions > div { width: 100%; gap: 5px; }
+  .epoch-chronicle-actions > div > button { flex: 1 1 auto; padding-inline: 5px; }
+  .campaign-dialog-heading, .campaign-dialog-body { padding-inline: 9px; }
+  .epoch-chronicle-formations { grid-template-columns: 1fr; }
+  .mm-app .year-report-overview .debrief-mirrored-head {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 3px;
+  }
+  .year-report-overview .debrief-mirrored-head > span {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .epoch-chronicle.reveal-chronicle :is(.campaign-outcome-identity, .campaign-outcome-standard, .campaign-outcome-verdict h1, .campaign-outcome-detail, .campaign-outcome-score),
+  .campaign-summary.is-humanity .campaign-outcome-atmosphere,
+  .campaign-summary.is-machines .campaign-outcome-atmosphere::after {
+    animation: none;
+  }
+  .campaign-summary.is-machines .campaign-outcome-atmosphere::after { display: none; }
+}

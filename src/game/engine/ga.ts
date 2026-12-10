@@ -1,0 +1,223 @@
+import { COMBAT_RULES_VERSION, UNIT_CLASS_IDS } from './classes';
+import { BATTLEFIELD_CONFIG, getTeamHexes } from './hex';
+import { scoreBattleForTeam } from './fitness';
+import { SeededRNG, makeSeedList } from './rng';
+import { runBattleSimulation } from './simulator';
+import type { ClassPSOProfile, Difficulty, GAProgress, GAResultPayload, PlacedUnit, UnitClassId } from './types';
+import {
+  crossoverFormations, isLegalFormation, mutateFormation, placeClasses, randomFormation, repairFormation, synergyFormation, TEMPLATES,
+} from './optimization/formationOperators';
+import { buildOpponentArchive, isCurrentOutcome, sampleIntelligenceOpponents, type OpponentArchiveOptions } from './optimization/opponentArchive';
+import { allocateQuotas, getEpochSearchParams, hashFormation } from './optimization/shared';
+import { deployPattern, legalDeployment } from './optimization/strategy';
+import { BENCHMARK_VERSION, FITNESS_VERSION, type EliteStrategy, type LearningMode, type PlayerBehaviorProfile } from './optimization/intelligenceTypes';
+
+export { crossoverFormations, mutateFormation, repairFormation } from './optimization/formationOperators';
+export { getDifficultyParams, hashFormation } from './optimization/shared';
+
+export interface GARunOptions extends OpponentArchiveOptions {
+  epoch: number;
+  difficulty: Difficulty;
+  aiWeights: ClassPSOProfile;
+  seed: number;
+  learningMode?: LearningMode;
+  eliteStrategies?: readonly EliteStrategy[];
+  behavior?: PlayerBehaviorProfile;
+  searchEpoch?: number;
+  opponentValorCap?: number;
+  compactSearch?: boolean;
+  deterministicSearch?: boolean;
+  deadline?: number;
+  onProgress?: (progress: GAProgress) => void;
+}
+
+interface Individual {
+  units: PlacedUnit[];
+  fitness: number;
+  winRate: number;
+  hash: string;
+  source?: 'elite' | 'pattern';
+}
+
+export const POPULATION_MIX = [
+  { elite: 0, pattern: 0, synergy: 40, template: 35, random: 25 },
+  { elite: 20, pattern: 15, synergy: 30, template: 15, random: 20 },
+  { elite: 25, pattern: 20, synergy: 25, template: 10, random: 20 },
+] as const;
+
+function seedLearnedPopulation(options: GARunOptions, rng: SeededRNG, count: number): Individual[] {
+  const { spaceCap, valorCap } = options;
+  const compatible = (options.eliteStrategies ?? []).filter((entry) =>
+    entry.rulesVersion === COMBAT_RULES_VERSION && entry.battlefieldVersion === BATTLEFIELD_CONFIG.version
+    && entry.evaluationVersion === BENCHMARK_VERSION);
+  const legal = compatible.filter((entry) => entry.sourceYear <= options.year && legalDeployment(entry.formation, 'ai', spaceCap, valorCap));
+  const mix = POPULATION_MIX[Math.min(2, Math.max(0, (options.searchEpoch ?? options.epoch) - 1))];
+  const transfer = options.learningMode === 'progression';
+  const random = Math.ceil(count * mix.random / 100);
+  const quotas = allocateQuotas(count - random, [legal.length ? mix.elite : 0, transfer && compatible.length ? mix.pattern : 0, mix.synergy, mix.template]);
+  const result: Individual[] = [];
+  const seen = new Set<string>();
+  const push = (units: PlacedUnit[], source?: Individual['source'], allowDuplicate = false) => {
+    const hash = hashFormation(units);
+    if ((!allowDuplicate && seen.has(hash)) || !legalDeployment(units, 'ai', spaceCap, valorCap)) return;
+    seen.add(hash);
+    result.push({ units, fitness: 0, winRate: 0, hash, source });
+  };
+  for (const entry of legal.slice(0, quotas[0])) push(entry.formation, 'elite');
+  for (let i = 0; i < quotas[1]; i++) {
+    const entry = compatible[i % compatible.length];
+    push(deployPattern(entry.pattern, 'ai', spaceCap, valorCap, rng, i), 'pattern');
+  }
+  for (let i = 0; i < quotas[2]; i++) push(synergyFormation(spaceCap, valorCap, rng, i));
+  for (let i = 0; i < quotas[3]; i++) push(placeClasses(TEMPLATES[i % TEMPLATES.length], spaceCap, valorCap, rng, i));
+  for (let attempt = 0; result.length < count && attempt < count * 10; attempt++) {
+    push(randomFormation(spaceCap, valorCap, rng), undefined, attempt >= count * 8);
+  }
+  return result;
+}
+
+export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
+  const options = { ...input, spaceCap: Math.max(0, Math.min(input.spaceCap, getTeamHexes('ai').length)) };
+  const modern = Boolean(options.learningMode && options.learningMode !== 'baseline');
+  const start=performance.now();
+  const params=getEpochSearchParams(options.difficulty,options.searchEpoch ?? options.epoch,options.learningMode==='progression',options.compactSearch);
+  const rng=new SeededRNG(options.seed);
+  const opponents=options.learningMode === 'progression'
+    ? sampleIntelligenceOpponents({...options,mode:options.learningMode},rng,params.opponents)
+    : buildOpponentArchive({...options,valorCap:options.opponentValorCap ?? options.valorCap},rng,params.opponents);
+  const classAppearances:Record<UnitClassId,number>={knight:0,barbarian:0,assassin:0,archer:0,mage:0};
+  const tierSum:Record<UnitClassId,number>={knight:0,barbarian:0,assassin:0,archer:0,mage:0};
+  let battlesSimulated=0,evaluationRequests=0,cacheHits=0,cacheMisses=0,uniqueFormationsEvaluated=0;
+  let finalistEvaluations=0;
+  const cache=new Map<string,{fitness:number;won:boolean}>(); const fitnessHistory:number[]=[];
+  const evaluatedFormations=new Set<string>();
+  const seedSet=makeSeedList(options.seed+4049,3);
+  const deadline=Math.min(options.deterministicSearch ? Infinity : start+params.timeBudgetMs,options.deadline ?? Infinity); let cutoff=false;
+  const evaluate=(ind:Individual,opponentIndices:number[],seedsPerOpponent:number):{fitness:number;winRate:number}|null=>{
+    let f=0,w=0,weightTotal=0;
+    for(const oi of opponentIndices) {
+      const opp=opponents[oi]; weightTotal+=opp.weight;
+      for(let si=0;si<seedsPerOpponent;si++) {
+        if(performance.now()>=deadline){cutoff=true;return null;}
+        const seed=seedSet[si]+oi*1009; evaluationRequests++;
+        const key=[modern ? JSON.stringify(ind.units) : ind.hash,
+          modern ? JSON.stringify(opp.formation) : hashFormation(opp.formation),JSON.stringify(opp.weights),JSON.stringify(options.aiWeights),
+          seed,opp.isOverclock,BATTLEFIELD_CONFIG.version,COMBAT_RULES_VERSION,FITNESS_VERSION].join('~');
+        let outcome=cache.get(key);
+        if(outcome){cacheHits++;}else{
+          cacheMisses++;const result=runBattleSimulation({playerFormation:opp.formation,aiFormation:ind.units,playerWeights:opp.weights,aiWeights:options.aiWeights,seed,isOverclock:opp.isOverclock,recordSnapshots:false,recordLogs:false,recordTelemetry:false});
+          battlesSimulated++;outcome=scoreBattleForTeam(result,'ai');cache.set(key,outcome);if(cache.size>12000)cache.delete(cache.keys().next().value as string);
+        }
+        f+=outcome.fitness*opp.weight/seedsPerOpponent;w+=outcome.won?opp.weight/seedsPerOpponent:0;
+      }
+    }
+    if(opponentIndices.length>0){f/=weightTotal;w/=weightTotal;}
+    return {fitness:f,winRate:w};
+  };
+  const evaluateBatch=(batch:Individual[],opponentIndices:number[],seedsPerOpponent:number):boolean=>{
+    const scores:Array<{individual:Individual;score:{fitness:number;winRate:number}}>=[];
+    for(const individual of batch){const score=evaluate(individual,opponentIndices,seedsPerOpponent);if(!score)return false;scores.push({individual,score});}
+    scores.forEach(({individual,score})=>{individual.fitness=score.fitness;individual.winRate=score.winRate;evaluatedFormations.add(individual.hash);});
+    uniqueFormationsEvaluated=evaluatedFormations.size;return true;
+  };
+  const count=params.popSize;
+  const quotas=[count*.35,count*.25,count*.20,count*.20];
+  const sourceCounts=quotas.map(Math.floor);
+  const unassigned=count-sourceCounts.reduce((sum,n)=>sum+n,0);
+  const remainders=quotas.map((quota,index)=>({index,remainder:quota-sourceCounts[index]})).sort((a,b)=>b.remainder-a.remainder||a.index-b.index);
+  for(let i=0;i<unassigned;i++)sourceCounts[remainders[i].index]++;
+  const [nSynergy,nTemplate,nElite,nRandom]=sourceCounts;
+  const population:Individual[]=modern ? seedLearnedPopulation(options,rng,count) : [];
+  if (!modern) {
+  const push=(units:PlacedUnit[])=>population.push({units,fitness:0,winRate:0,hash:hashFormation(units)});
+  for(let i=0;i<nSynergy&&population.length<count;i++)push(synergyFormation(options.spaceCap,options.valorCap,rng,i));
+  for(let i=0;i<nTemplate&&population.length<count;i++)push(placeClasses(TEMPLATES[i%TEMPLATES.length],options.spaceCap,options.valorCap,rng,i));
+  const elites=options.trainingHistory.filter(l=>isCurrentOutcome(l)&&
+    l.formationBattlefieldVersion===BATTLEFIELD_CONFIG.version&&l.winner==='ai'&&
+    isLegalFormation(l.aiFormation,'ai',options.spaceCap,options.valorCap))
+    .slice(-20).reverse();
+  const usedElites=Math.min(nElite,elites.length);
+  for(const log of elites.slice(0,usedElites))push(repairFormation(log.aiFormation,options.spaceCap,options.valorCap,rng));
+  let fallbackIndex=0;
+  const remainingEliteSlots=nElite-usedElites;
+  for(let i=0;i<remainingEliteSlots;i++){
+    const roll=rng.next();
+    if(roll<0.4375)push(synergyFormation(options.spaceCap,options.valorCap,rng,fallbackIndex++));
+    else if(roll<0.75)push(placeClasses(TEMPLATES[fallbackIndex++%TEMPLATES.length],options.spaceCap,options.valorCap,rng,fallbackIndex));
+    else push(randomFormation(options.spaceCap,options.valorCap,rng));
+  }
+  for(let i=0;i<nRandom;i++)push(randomFormation(options.spaceCap,options.valorCap,rng));
+  while(population.length<count)push(randomFormation(options.spaceCap,options.valorCap,rng));
+  }
+  let best:Individual|undefined;let generationsRun=0;let parentPool:Individual[]=[];
+  const spreadOpponentIndices=(requested:number)=>{
+    const amount=Math.min(requested,opponents.length);
+    if(amount<=1)return amount ? [0] : [];
+    return Array.from({length:amount},(_,index)=>Math.round(index*(opponents.length-1)/(amount-1)));
+  };
+  for(let gen=1;gen<=params.generations;gen++){
+    if (!population.length || !opponents.length) break;
+    const screenOpponents=spreadOpponentIndices(2);
+    if(!evaluateBatch(population,screenOpponents,1))break;
+    population.sort((a,b)=>b.winRate-a.winRate||b.fitness-a.fitness);
+    const refineCount=Math.min(population.length,options.difficulty==='hard'?12:options.difficulty==='normal'?8:4);
+    const refinement=population.slice(0,refineCount);
+    if(!evaluateBatch(refinement,spreadOpponentIndices(4),Math.min(2,params.seedsPerOpponent)))break;
+    refinement.sort((a,b)=>b.winRate-a.winRate||b.fitness-a.fitness);
+    const finalCount=Math.min(refinement.length,options.difficulty==='hard'?4:options.difficulty==='normal'?3:2);
+    parentPool=refinement.map(c=>({...c,units:c.units.map(u=>({...u}))}));
+    const finalists=refinement.slice(0,finalCount);
+    if (modern) {
+      for (const finalist of finalists) {
+        const score = evaluate(finalist, opponents.map((_, index) => index), params.seedsPerOpponent);
+        if (!score) break;
+        Object.assign(finalist, score);
+        finalistEvaluations++;
+        const candidate = { ...finalist, units: finalist.units.map((unit) => ({ ...unit })) };
+        if (!best || candidate.winRate > best.winRate || (candidate.winRate === best.winRate && candidate.fitness > best.fitness)) best = candidate;
+      }
+      if (cutoff) break;
+    } else if(!evaluateBatch(finalists,opponents.map((_,index)=>index),params.seedsPerOpponent))break;
+    finalists.sort((a,b)=>b.winRate-a.winRate||b.fitness-a.fitness);
+    const generationBest={...finalists[0],units:finalists[0].units.map(u=>({...u}))};
+    if(!best||generationBest.winRate>best.winRate||(generationBest.winRate===best.winRate&&generationBest.fitness>best.fitness))best=generationBest;
+    generationsRun=gen;fitnessHistory.push(best.fitness);
+    if (!modern) finalistEvaluations+=finalists.length;
+    finalists.forEach(c=>c.units.forEach(u=>{classAppearances[u.classId]++;tierSum[u.classId]+=u.tier;}));
+    options.onProgress?.({generation:gen,totalGenerations:params.generations,bestFitness:best.fitness,fitnessHistory:[...fitnessHistory],battlesSimulated,elapsedMs:Math.round(performance.now()-start),done:false,statusText:`Generation ${gen}/${params.generations} · ${battlesSimulated} trial battles`});
+    if(gen>=params.generations)break;
+    if(performance.now()>=deadline){cutoff=true;break;}
+    const next:Individual[]=[...finalists.slice(0,2).map(c=>({...c,units:c.units.map(u=>({...u}))}))];
+    const select=()=>{let chosen=parentPool[rng.int(0,parentPool.length)];for(let t=1;t<3;t++){const c=parentPool[rng.int(0,parentPool.length)];if(c.winRate>chosen.winRate||(c.winRate===chosen.winRate&&c.fitness>chosen.fitness))chosen=c;}return chosen;};
+    const nextHashes = new Set(next.map((entry) => entry.hash));
+    let duplicateAttempts = 0;
+    while(next.length<count){
+      const a=select(),b=select();
+      let units=rng.chance(.75)?crossoverFormations(a.units,b.units,options.spaceCap,options.valorCap,rng):a.units.map(u=>({...u}));
+      if(rng.chance(.70))units=mutateFormation(units,options.spaceCap,options.valorCap,rng);
+      const hash = hashFormation(units);
+      if (modern && nextHashes.has(hash) && duplicateAttempts++ < count * 4) continue;
+      nextHashes.add(hash);
+      next.push({units,fitness:0,winRate:0,hash,source:hash === a.hash ? a.source : undefined});
+    }
+    population.splice(0,population.length,...next);
+  }
+  // If no generation completed, return a legal fallback and mark that there was no comparable evaluation.
+  if(!best){const fallback=population[0]??{units:randomFormation(options.spaceCap,options.valorCap,rng),fitness:0,winRate:0,hash:''};best={...fallback,fitness:0,winRate:0};}
+  if(generationsRun<params.generations&&performance.now()>=deadline)cutoff=true;
+  const elapsedMs=Math.round(performance.now()-start);
+  options.onProgress?.({generation:generationsRun,totalGenerations:params.generations,bestFitness:best.fitness,fitnessHistory:[...fitnessHistory],battlesSimulated,elapsedMs,done:true,statusText:`Compiled legal formation after ${generationsRun} generations`});
+  const profile = options.behavior;
+  const observedClass = profile && profile.confidence >= 0.55
+    ? [...UNIT_CLASS_IDS].sort((a, b) => profile.proportions[b] - profile.proportions[a])
+      .find((cls) => profile.appearances[cls] >= 0.65 && profile.proportions[cls] >= 0.3)
+    : undefined;
+  const intelligence = modern ? {
+    source: best.source ?? 'search' as const,
+    historicalOpponents: opponents.filter((row) => row.source && row.source !== 'synthetic' && row.source !== 'predicted').length,
+    predictedOpponents: opponents.filter((row) => row.source === 'predicted').length,
+    observedClass,
+    observationCount: observedClass ? profile?.sampleCount : undefined,
+  } : undefined;
+  return {formation:best.units,fitness:best.fitness,winRate:best.winRate,fitnessHistory,generationsRun,battlesSimulated,elapsedMs,classAppearances,tierSum,candidateCount:finalistEvaluations,uniqueFormationsEvaluated,evaluationRequests,cacheHits,cacheMisses,cutoffReason:cutoff?'deadline':'completed',...(intelligence ? { intelligence } : {})};
+}

@@ -1,0 +1,227 @@
+{
+  "schemaVersion": 1,
+  "id": "target_dummy",
+  "name": "Target Dummy",
+  "role": "Training Unit",
+  "frameSize": {
+    "width": 100,
+    "height": 100
+  },
+  "directions": [
+    "N",
+    "NE",
+    "E",
+    "SE",
+    "S",
+    "SW",
+    "W",
+    "NW"
+  ],
+  "shadow": {
+    "file": "sprites/shadow.png",
+    "width": 100,
+    "height": 100,
+    "color": "#302c2e",
+    "opacity": 0.75,
+    "bounds": {
+      "x": 43,
+      "y": 58,
+      "width": 14,
+      "height": 5
+    }
+  },
+  "animations": {
+    "idle": {
+      "file": "sprites/idle.png",
+      "metadataFile": "sprites/idle.json",
+      "action": "idle",
+      "frames": 6,
+      "fps": 8,
+      "loop": true,
+      "width": 600,
+      "height": 800,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "rows": 8,
+      "columns": 6,
+      "directions": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ]
+    },
+    "hit": {
+      "file": "sprites/hit.png",
+      "metadataFile": "sprites/hit.json",
+      "action": "hit",
+      "frames": 4,
+      "fps": 12,
+      "loop": false,
+      "width": 400,
+      "height": 800,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "rows": 8,
+      "columns": 4,
+      "directions": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ]
+    },
+    "death": {
+      "file": "sprites/death.png",
+      "metadataFile": "sprites/death.json",
+      "action": "death",
+      "frames": 10,
+      "fps": 10,
+      "loop": false,
+      "width": 1000,
+      "height": 800,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "rows": 8,
+      "columns": 10,
+      "directions": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ]
+    },
+    "passive": {
+      "file": "sprites/passive.png",
+      "metadataFile": "sprites/passive.json",
+      "action": "passive",
+      "frames": 6,
+      "fps": 8,
+      "loop": true,
+      "width": 600,
+      "height": 800,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "rows": 8,
+      "columns": 6,
+      "directions": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ]
+    },
+    "super": {
+      "file": "sprites/super.png",
+      "metadataFile": "sprites/super.json",
+      "action": "super",
+      "frames": 6,
+      "fps": 8,
+      "loop": true,
+      "width": 600,
+      "height": 800,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "rows": 8,
+      "columns": 6,
+      "directions": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ]
+    },
+    "lift": {
+      "file": "sprites/lift.png",
+      "metadataFile": "sprites/lift.json",
+      "action": "lift",
+      "frames": 6,
+      "fps": 8,
+      "loop": true,
+      "width": 600,
+      "height": 800,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "rows": 8,
+      "columns": 6,
+      "directions": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ]
+    },
+    "float": {
+      "file": "sprites/float.png",
+      "metadataFile": "sprites/float.json",
+      "action": "float",
+      "frames": 6,
+      "fps": 8,
+      "loop": true,
+      "width": 600,
+      "height": 800,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "rows": 8,
+      "columns": 6,
+      "directions": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ]
+    },
+    "drop": {
+      "file": "sprites/drop.png",
+      "metadataFile": "sprites/drop.json",
+      "action": "drop",
+      "frames": 6,
+      "fps": 8,
+      "loop": false,
+      "width": 600,
+      "height": 800,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "rows": 8,
+      "columns": 6,
+      "directions": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ]
+    }
+  }
+}

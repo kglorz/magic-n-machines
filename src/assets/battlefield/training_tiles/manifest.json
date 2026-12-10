@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "tileSize": 100,
+  "hex": {
+    "orientation": "pointy-top",
+    "centerX": 50,
+    "centerY": 44,
+    "circumradius": 34,
+    "soilEdgePx": 6
+  },
+  "sheet": {
+    "file": "training_tiles_sheet.png",
+    "width": 400,
+    "height": 100,
+    "columns": 4,
+    "rows": 1,
+    "cellWidth": 100,
+    "cellHeight": 100,
+    "order": [
+      "plain_grass_01",
+      "plain_grass_02",
+      "plain_grass_03",
+      "training_tile"
+    ]
+  },
+  "tiles": {
+    "plain_grass_01": {
+      "file": "plain_grass_01.png",
+      "kind": "plain_grass",
+      "variant": 1,
+      "width": 100,
+      "height": 100,
+      "bounds": {
+        "x": 21,
+        "y": 10,
+        "width": 59,
+        "height": 75
+      }
+    },
+    "plain_grass_02": {
+      "file": "plain_grass_02.png",
+      "kind": "plain_grass",
+      "variant": 2,
+      "width": 100,
+      "height": 100,
+      "bounds": {
+        "x": 21,
+        "y": 10,
+        "width": 59,
+        "height": 75
+      }
+    },
+    "plain_grass_03": {
+      "file": "plain_grass_03.png",
+      "kind": "plain_grass",
+      "variant": 3,
+      "width": 100,
+      "height": 100,
+      "bounds": {
+        "x": 21,
+        "y": 10,
+        "width": 59,
+        "height": 75
+      }
+    },
+    "training_tile": {
+      "file": "training_tile.png",
+      "kind": "training_tile",
+      "width": 100,
+      "height": 100,
+      "bounds": {
+        "x": 21,
+        "y": 10,
+        "width": 59,
+        "height": 75
+      }
+    }
+  }
+}

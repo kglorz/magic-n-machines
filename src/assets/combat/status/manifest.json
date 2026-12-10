@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "statuses": {
+    "frozen_status": {
+      "id": "frozen_status",
+      "effectKind": "frozen",
+      "file": "frozen_status.png",
+      "bgFile": "frozen_status_bg.png",
+      "fgFile": "frozen_status_fg.png",
+      "width": 800,
+      "height": 100,
+      "rows": 1,
+      "columns": 8,
+      "framesPerDirection": 8,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "fps": 8,
+      "loop": true,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.85
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "paralyzed_status": {
+      "id": "paralyzed_status",
+      "effectKind": "paralyzed",
+      "file": "paralyzed_status.png",
+      "bgFile": "paralyzed_status_bg.png",
+      "fgFile": "paralyzed_status_fg.png",
+      "width": 800,
+      "height": 100,
+      "rows": 1,
+      "columns": 8,
+      "framesPerDirection": 8,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "fps": 8,
+      "loop": true,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.85
+      },
+      "padding": 0,
+      "spacing": 0
+    },
+    "stunned_status": {
+      "id": "stunned_status",
+      "effectKind": "stunned",
+      "file": "stunned_status.png",
+      "bgFile": "stunned_status_bg.png",
+      "fgFile": "stunned_status_fg.png",
+      "width": 800,
+      "height": 100,
+      "rows": 1,
+      "columns": 8,
+      "framesPerDirection": 8,
+      "frameWidth": 100,
+      "frameHeight": 100,
+      "fps": 8,
+      "loop": true,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.85
+      },
+      "padding": 0,
+      "spacing": 0
+    }
+  }
+}

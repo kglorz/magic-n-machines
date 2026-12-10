@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "assets": {
+    "title_logo": {
+      "file": "title_logo.png",
+      "width": 280,
+      "height": 112
+    },
+    "title_logo_magic": {
+      "file": "title_logo_magic.png",
+      "width": 214,
+      "height": 46
+    },
+    "title_logo_machines": {
+      "file": "title_logo_machines.png",
+      "width": 274,
+      "height": 46
+    },
+    "split_logo": {
+      "file": "split_logo.png",
+      "width": 148,
+      "height": 80
+    },
+    "him_logo": {
+      "file": "him_logo.png",
+      "width": 112,
+      "height": 48
+    }
+  }
+}
