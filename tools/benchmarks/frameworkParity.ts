@@ -247,7 +247,7 @@ function compareTarget(label: string, context: TargetingContext, actor: BattleUn
       Number(unit.alive), Number(unit.vanishBonusReady), idOrder.indexOf(unit.id), indexOf(unit.targetId),
       unit.tauntTicks > 0 ? indexOf(unit.tauntSourceId) : -1);
   }
-  const selected = selectTarget(context, actor, weights);
+  const selected = selectTarget(context, actor, weights, 'legacy');
   line(label, [selected ? units.indexOf(selected) : -1], true);
 
   const skirmisher = getEligibleSkirmisherMoveBonus(actor.classId, synergyRanks[actor.team]);

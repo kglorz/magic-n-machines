@@ -648,8 +648,9 @@ test('the terminal clone animation advances without advancing combat state or ch
 
 test('invisible Assassins can take area damage and collision stuns', () => {
   const assassinId = 'player_0';
-  const result = stagedFight([unit(assassinId, 'assassin', 3, 0, 0), unit('p_k', 'knight', 1, 2, 0)],
-    [unit('ai_1', 'barbarian', 3, 1, 0)],
+  // The visible Knight gives the Barbarian a reason to cast toward the board edge.
+  const result = stagedFight([unit(assassinId, 'assassin', 3, 1, 0), unit('p_k', 'knight', 1, 2, 0)],
+    [unit('ai_1', 'barbarian', 3, 1, 1)],
     { ai_1: { energy: 6, allowSuper: true, initialActionCooldownTicks: 1 } });
   const stun = result.logs.find((log) =>
     log.targetId === assassinId &&

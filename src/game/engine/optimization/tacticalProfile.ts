@@ -17,24 +17,27 @@ export function clamp01(x: number | undefined): number {
   return Math.max(0, Math.min(1, typeof x === 'number' && Number.isFinite(x) ? x : 0.5));
 }
 
+function keysFor(cls: UnitClassId, profile: ClassPSOProfile): readonly (keyof PSOWeights)[] {
+  return cls === 'knight' || profile.schemaVersion === 2 ? PARAM_KEYS[cls] : [...PARAM_KEYS[cls], 'w_assistance'];
+}
+
 export function vectorToProfile(vec: number[], classes: UnitClassId[], base: ClassPSOProfile): ClassPSOProfile {
-  const profile = clonePSOProfile(base);
-  for (let i = 0; i < classes.length; i++) {
-    const cls = classes[i];
-    const offset = i * 3;
-    const values: Partial<PSOWeights> = {};
-    for (let k = 0; k < 3; k++) values[PARAM_KEYS[cls][k]] = clamp01(vec[offset + k]);
+  const profile = clonePSOProfile(base, base.schemaVersion);
+  let offset = 0;
+  for (const cls of classes) {
+    const values: PSOWeights = {};
+    for (const key of keysFor(cls, profile)) values[key] = clamp01(vec[offset++]);
     profile[cls] = values;
   }
   return profile;
 }
 
 export function profileToVector(profile: ClassPSOProfile, classes: UnitClassId[]): number[] {
-  return classes.flatMap((cls) => PARAM_KEYS[cls].map((key) => clamp01(profile[cls][key])));
+  return classes.flatMap((cls) => keysFor(cls, profile).map((key) => clamp01(profile[cls][key])));
 }
 
 export function profileKey(profile: ClassPSOProfile, classes: UnitClassId[]): string {
-  return classes.map((cls) => PARAM_KEYS[cls].map((key) => clamp01(profile[cls][key]).toFixed(3)).join(',')).join('|');
+  return classes.map((cls) => keysFor(cls, profile).map((key) => clamp01(profile[cls][key]).toFixed(3)).join(',')).join('|');
 }
 
 export function addToProfile(base: ClassPSOProfile, classes: UnitClassId[], delta: number[]): ClassPSOProfile {

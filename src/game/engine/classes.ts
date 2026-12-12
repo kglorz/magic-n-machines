@@ -670,6 +670,7 @@ export function computeDominionDurationSec(
 export function getDefaultPSOWeights(): PSOWeights {
   return {
     w_allyProtection: 0.5,
+    w_assistance: 0.5,
     w_engagement: 0.5,
     p_shield: 0.5,
     w_cluster: 0.5,
@@ -686,19 +687,25 @@ export function getDefaultPSOWeights(): PSOWeights {
   };
 }
 
-export function getDefaultPSOProfile(): ClassPSOProfile {
-  return {
-    schemaVersion: 2,
+export function getDefaultPSOProfile(schemaVersion: 2 | 3 = 3): ClassPSOProfile {
+  const profile: ClassPSOProfile = {
+    schemaVersion,
     knight: { w_allyProtection: 0.5, w_engagement: 0.5, p_shield: 0.5 },
     barbarian: { w_cluster: 0.5, w_nearest: 0.5, p_cleave: 0.5 },
     assassin: { w_execute: 0.5, w_backline: 0.5, p_shadowSlash: 0.5 },
     archer: { w_effectiveDamage: 0.5, d_kite: 0.5, p_volley: 0.5 },
     mage: { w_splash: 0.5, d_kite: 0.5, p_freeze: 0.5 },
   };
+  if (schemaVersion === 3) {
+    for (const cls of UNIT_CLASS_IDS) {
+      if (cls !== 'knight') profile[cls].w_assistance = 0.5;
+    }
+  }
+  return profile;
 }
 
-export function clonePSOProfile(profile: ClassPSOProfile): ClassPSOProfile {
-  const defaults = getDefaultPSOProfile();
+export function clonePSOProfile(profile: ClassPSOProfile, schemaVersion: 2 | 3 = 3): ClassPSOProfile {
+  const defaults = getDefaultPSOProfile(schemaVersion);
   const old = profile as ClassPSOProfile & Record<UnitClassId, PSOWeights>;
   const migrated = {} as ClassPSOProfile;
   for (const cls of UNIT_CLASS_IDS) {
@@ -742,8 +749,11 @@ export function clonePSOProfile(profile: ClassPSOProfile): ClassPSOProfile {
         };
         break;
     }
+    if (schemaVersion === 3 && cls !== 'knight') {
+      migrated[cls].w_assistance = clampPreference(current.w_assistance ?? fallback.w_assistance);
+    }
   }
-  migrated.schemaVersion = 2;
+  migrated.schemaVersion = schemaVersion;
   return migrated;
 }
 

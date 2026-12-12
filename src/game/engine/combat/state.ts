@@ -1,5 +1,6 @@
 import type { AbilityCastId, SynergyTag } from '../classes';
 import type { SeededRNG } from '../rng';
+import type { CombatControllers } from './controllerPolicy';
 import type {
   AxialCoord, BattleTacticalTelemetry, BattleUnitState, BattleUnitTelemetry, ClassPSOProfile,
   CombatLogEntry, PlacedUnit, PlayerFaction, RetaliationProjectileState, Team, VisualEffect,
@@ -40,6 +41,8 @@ export interface BalanceOverrides {
 }
 
 export interface SimulationOptions {
+  controllers?: CombatControllers;
+  recordTacticalDecisions?: boolean;
   playerFormation: readonly PlacedUnit[];
   aiFormation: readonly PlacedUnit[];
   playerWeights?: ClassPSOProfile;

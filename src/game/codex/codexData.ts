@@ -165,7 +165,7 @@ export const UNIT_CODEX_META: Record<UnitClassId, UnitCodexMeta> = {
     machinesLore:
       'Heavy-chassis E-403 pacification frames built by H.I.M. with beacon-taunt emitters and modular shielding to pin hostile lines.',
     castingSummary:
-      'Advances into melee and briefly intercepts visible threats to allied Archers or Mages. Iron Resolve / Aggro Protocol and Aegis Bastion / Code: Block briefly lock movement. Tier III also grants one nonreflective ally bubble within five hexes.',
+      'Advances into melee. Its tactical profile can favor a brief interception of a visible threat to an allied Archer or Mage. Iron Resolve / Aggro Protocol and Aegis Bastion / Code: Block briefly lock movement. Tier III also grants one nonreflective ally bubble within five hexes.',
     visualMapping: {
       humanity: ABILITY_ASSET_REGISTRY.humanity.knight,
       machines: ABILITY_ASSET_REGISTRY.machines.knight,
@@ -908,7 +908,7 @@ export const PSO_CODEX_PARAMS: Record<
   ReadonlyArray<{ key: keyof PSOWeights; label: string; effect: string }>
 > = {
   knight: [
-    { key: 'w_allyProtection', label: 'Ally Protection', effect: 'Weights ally protection in ordinary target scoring. Knights can interrupt their advance to intercept a reachable backline attacker.' },
+    { key: 'w_allyProtection', label: 'Ally Protection', effect: 'Weighs local interception or imminent taunt coverage against staying on the frontline.' },
     { key: 'w_engagement', label: 'Frontline', effect: 'Pulls forward toward nearest hostile vanguard contact.' },
     { key: 'p_shield', label: 'Shield Hold', effect: 'Minimum damaged-HP / incoming-threat utility threshold before casting Aegis Bastion / Code: Block.' },
   ],
@@ -916,21 +916,25 @@ export const PSO_CODEX_PARAMS: Record<
     { key: 'w_cluster', label: 'Cluster Focus', effect: 'Steers toward densest adjacent enemy pockets for Whirlwind Cleave / Searing Saws.' },
     { key: 'w_nearest', label: 'Close Focus', effect: 'Locks onto nearest reachable enemy for faster melee ramp.' },
     { key: 'p_cleave', label: 'Cleave Hold', effect: 'Minimum adjacent target density required before firing Whirlwind Cleave / Searing Saws.' },
+    { key: 'w_assistance', label: 'Backline Assistance', effect: 'Weighs engaging a reachable attacker threatening a ranged ally against the current fight.' },
   ],
   assassin: [
     { key: 'w_execute', label: 'Execute', effect: 'Biases target selection toward low-HP foes.' },
     { key: 'w_backline', label: 'Backline Dive', effect: 'Prioritizes distant column targets & backline squishies.' },
     { key: 'p_shadowSlash', label: 'Shadow Slash', effect: 'Holds blink execution for high missing-HP burst or backline snipe.' },
+    { key: 'w_assistance', label: 'Backline Assistance', effect: 'Weighs finishing a nearby attacker threatening a ranged ally against continuing an offensive dive.' },
   ],
   archer: [
     { key: 'w_effectiveDamage', label: 'Target DPS', effect: 'Prefers softer DEF targets that maximize effective damage per shot.' },
     { key: 'd_kite', label: 'Kite Range', effect: 'Preferred standoff radius relative to enemy melee pursuers.' },
     { key: 'p_volley', label: 'Volley Hold', effect: 'Waits until multi-target ray alignment beats single-target fallback.' },
+    { key: 'w_assistance', label: 'Backline Assistance', effect: 'Weighs supporting fire against the current target while keeping firing distance.' },
   ],
   mage: [
     { key: 'w_splash', label: 'Splash Focus', effect: 'Targets enemies with neighbors aligned behind them for passive Cascade.' },
     { key: 'd_kite', label: 'Kite Range', effect: 'Preferred standoff distance before retreating to open hexes.' },
     { key: 'p_freeze', label: 'Freeze Hold', effect: 'Waits for dense 7-hex cluster overlap before firing Glacial Nova / Thunder Pillar.' },
+    { key: 'w_assistance', label: 'Backline Assistance', effect: 'Weighs damaging or freezing a nearby attacker against the current target while keeping casting distance.' },
   ],
 };
 

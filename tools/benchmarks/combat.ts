@@ -7,6 +7,7 @@ import { deploymentHex } from '../../src/game/engine/hex';
 import { getDefaultPSOProfile, RULES_11_CHANGES, RULES_12_CHANGES, withGameplayChanges } from '../../src/game/engine/classes';
 import { runGeneticAlgorithm } from '../../src/game/engine/ga';
 import { runDualPSO } from '../../src/game/engine/pso';
+import { CAMPAIGN_CONTROLLERS, LEGACY_CONTROLLERS } from '../../src/game/engine/combat/controllerPolicy';
 import type { Team, UnitClassId } from '../../src/game/engine/types';
 
 const tiers = [1, 2, 3] as const;
@@ -25,20 +26,20 @@ const sampleFormations = [
   [['knight'], ['knight']],
 ] as const;
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
-const profile = getDefaultPSOProfile();
 const cases = sampleFormations.flatMap(([left,right], index) =>
   [101, 239, 449, 823].map((seed, offset) => ({
     playerFormation: placements('player', left, index+offset),
     aiFormation: placements('ai', right, index+offset+1),
-    playerWeights: profile,
-    aiWeights: profile,
     seed,
     isOverclock: offset % 2 === 1,
   })),
 );
 
-function runBenchmark(original: boolean) {
-  const results = cases.map(options => runBattleSimulation({ ...options, recordSnapshots: true, recordLogs: true, recordTelemetry: true }));
+function runBenchmark(original: boolean, legacy: boolean) {
+  const controllers = legacy ? LEGACY_CONTROLLERS : CAMPAIGN_CONTROLLERS;
+  const profile = getDefaultPSOProfile(legacy ? 2 : 3);
+  const control = { controllers, playerWeights: profile, aiWeights: profile };
+  const results = cases.map(options => runBattleSimulation({ ...options, ...control, recordSnapshots: true, recordLogs: true, recordTelemetry: true }));
   const records = results.map((result, i) => ({
     seed: cases[i].seed,
     case: Math.floor(i / 4) + 1,
@@ -50,7 +51,7 @@ function runBenchmark(original: boolean) {
     resultSha256: hash(result),
   }));
 
-  const fastOptions = {recordSnapshots: false, recordLogs: false, recordTelemetry: false};
+  const fastOptions = { ...control, recordSnapshots: false, recordLogs: false, recordTelemetry: false };
   for (let pass = 0; pass < 4; pass++) for (const scenario of cases) runBattleSimulation({...scenario, ...fastOptions});
   const durationSamples = Array.from({length: 5}, () => {
     const start = performance.now();
@@ -58,9 +59,9 @@ function runBenchmark(original: boolean) {
     return (performance.now() - start) / (5 * cases.length);
   }).sort((a,b) => a-b);
 
-  const ga = runGeneticAlgorithm({epoch: 1, year: 1, spaceCap: 3, valorCap: 5, difficulty: 'easy', currentEpochLogs: [], trainingHistory: [], aiWeights: profile, seed: 593, improvedExecution: !original, improvedOpponentModel: !original});
+  const ga = runGeneticAlgorithm({epoch: 1, year: 1, spaceCap: 3, valorCap: 5, difficulty: 'easy', currentEpochLogs: [], trainingHistory: [], aiWeights: profile, controllers, seed: 593, improvedExecution: !original, improvedOpponentModel: !original});
   const pso = runDualPSO({playerFormation: cases[12].playerFormation, aiFormation: cases[12].aiFormation,
-    previousAiWeights: profile, previousPlayerWeights: profile, autoTunePlayer: false, difficulty: 'normal', isOverclock: false, seed: 593, improvedExecution: !original});
+    previousAiWeights: profile, previousPlayerWeights: profile, controllers, autoTunePlayer: false, difficulty: 'normal', isOverclock: false, seed: 593, improvedExecution: !original});
   const withoutElapsed = <T extends { elapsedMs: number; diagnostics?: unknown }>({ elapsedMs, diagnostics, ...result }: T) => result;
   return {
     records,
@@ -76,13 +77,14 @@ const args = process.argv.slice(2);
 const original = args.includes('--original');
 const rules11 = args.includes('--rules-11');
 const rules12 = args.includes('--rules-12');
-const [flag, referencePath, ...extra] = args.filter((arg) => !['--original', '--rules-11', '--rules-12'].includes(arg));
-if (Number(original) + Number(rules11) + Number(rules12) > 1 || extra.length ||
+const legacy = args.includes('--legacy-controller');
+const [flag, referencePath, ...extra] = args.filter((arg) => !['--original', '--rules-11', '--rules-12', '--legacy-controller'].includes(arg));
+if (Number(original) + Number(rules11) + Number(rules12) + Number(legacy) > 1 || extra.length ||
   (flag !== undefined && (flag !== '--compare' || !referencePath))) {
-  throw new Error('Usage: npm run benchmark:combat -- [--original | --rules-11 | --rules-12] [--compare path/to/report.json]');
+  throw new Error('Usage: npm run benchmark:combat -- [--original | --rules-11 | --rules-12 | --legacy-controller] [--compare path/to/report.json]');
 }
 const historical = original ? [] : rules11 ? RULES_11_CHANGES : rules12 ? RULES_12_CHANGES : null;
-const report = historical ? withGameplayChanges(historical, () => runBenchmark(original)) : runBenchmark(false);
+const report = historical ? withGameplayChanges(historical, () => runBenchmark(original, true)) : runBenchmark(false, legacy);
 console.log(JSON.stringify(report, null, 2));
 if (referencePath) {
   const reference = JSON.parse(readFileSync(referencePath, 'utf8').replace(/^\uFEFF/, '')) as typeof report;

@@ -31,8 +31,29 @@ From rules version 11, two eligible units activate Rank 2. Rank 3 needs three or
 
 The simulator uses the same tables for Humanity and Machines. In rules 12, opening Vanish lasts up to 2 s at Tier I and 2.5 s at higher tiers. It ends after the first resolved basic or Super hit, including a fully absorbed hit. Damage resolution can award fresh kill invisibility before the opening timer clears. Tier III resolves its reserved clone strikes as a batch and grants one kill refund and one Vanish activation.
 
-Mage starts with 2 of 6 Mana before Training Grounds overrides. In rules 13, Knights advance and attack by default. A Knight can temporarily redirect to a visible threat to an Archer or Mage when it can reach melee in two ordinary steps. One hit before taunt, it can take a single step that improves coverage while preserving a credible incoming attack. The Knight resumes frontline engagement when the threat ends or the response is no longer useful. Hostile taunts and ordinary movement and attack restrictions still apply. Hidden enemies can block an attempted step at execution without influencing the planned route.
+Mage starts with 2 of 6 Mana before Training Grounds overrides. Combat controller and balance rules are specified independently. Both controllers resolve the same attacks, casts, passives, visibility, status effects, movement limits, and Sudden Death.
 
 The Tier III Knight super applies its personal shield and can raise one eligible ally's shield to 20% of the caster's maximum HP within five hexes. The simulator ranks eligible allies by effective HP percentage, current HP, and unit ID. A target pulse plays at resolution. Reflection on a recipient's existing self-shield retains its own timer and absorption attribution. Rules 10, 11, and 12 remain available for historical comparisons. [Rules 12 measurements](BALANCE_RULES_12.md)
 
 Run the [deterministic benchmark](../development/TESTING_GUIDE.md#compare-seeded-combat) when touching tick order, target filters, damage, balance definitions, recording or RNG calls.
+
+## Combat controllers
+
+The campaign selects formations with GA, then runs the existing difficulty-dependent PSO stage. The simulator receives both formations, both tactical profiles, and a controller for each side. GA fitness, PSO training and validation, final battles, and previews use the same controller inputs. The fixed diagnostic controller obeys hostile taunts, picks the closest reachable visible opponent with stable ID ties, advances to attack range, and uses useful ready supers under fixed eligibility rules.
+
+Campaign preparation uses a legal fallback formation if GA fails to return one. A PSO worker failure leaves the pre-search profile in place. A timed PSO run can use a completed paired shortlist for the current battle, while the attribution benchmark counts a newly optimized profile only after full validation and a completed search.
+
+The advanced controller scores local assistance against ordinary engagement. Knights can intercept in up to two steps or improve taunt coverage in one legal step when a credible hit can trigger it. Barbarians and Assassins can engage nearby threats using their existing attacks. Archers and Mages provide supporting fire from range, or step into range without moving adjacent to a melee enemy. Urgency, ally health, expected contribution, time to engage, a lost ready attack, existing allied coverage, and brief commitment affect the comparison. Target selection and movement use observable threats, and actual occupancy is checked during execution. The chosen intent expires when it stops being useful. Passing `recordTacticalDecisions` records the assistance scores and selected intents without consuming RNG.
+
+Knight protection uses `w_allyProtection`. The other four classes use `w_assistance`. Existing parameters still determine contextual target choice, ranged spacing, and whether to use or hold a super. Tactical profile schema 3 preserves schema-2 values and supplies a neutral 0.50 assistance preference. Tactical policy version 1 is stored separately from the combat rules. Same-rules replays without policy metadata select the historical controller, and the replay guard continues to reject incompatible balance or battlefield versions.
+
+### Planned research configurations
+
+| Method | Formation selection | Combat controller |
+| --- | --- | --- |
+| Rule-based | Declared fixed roster, upgrades and placements | Fixed |
+| GA only | GA evaluates its candidates with the fixed controller | Fixed |
+| PSO only | Exactly the rule-based formation and resource investment | Advanced with PSO-selected preferences |
+| GA–PSO | Reuse the matched GA-only formation, then tune the profile | Advanced with PSO-selected preferences |
+
+The future fixed formation can use the existing balanced recipe up to capacity with declared placement and upgrade rules. The four methods compare complete configurations. The headless fixed-advanced diagnostic isolates how much of a difference comes from the authored controller and how much comes from searching its parameters. The diagnostic reuses the same GA formation across its three runs and keeps the opponent formation, controller, weights and final seeds fixed.

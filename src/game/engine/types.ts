@@ -1,5 +1,7 @@
 import type { AbilityCastId, AbilityCastKind, AbilityCastPhase } from './casting';
 import type { TeamSynergyRanks } from './classes';
+import type { CombatPolicyIdentity } from './combat/controllerPolicy';
+import type { TacticalDecision } from './combat/tacticalController';
 import type { CampaignIntelligence, TacticalRevision } from './optimization/intelligenceTypes';
 
 export type UnitClassId = 'knight' | 'barbarian' | 'assassin' | 'archer' | 'mage';
@@ -30,6 +32,7 @@ export interface AxialCoord {
 export interface PSOWeights {
   // Version 2 class-specific tactical preferences. Values are bounded [0, 1].
   w_allyProtection?: number;
+  w_assistance?: number;
   w_engagement?: number;
   p_shield?: number;
   w_cluster?: number;
@@ -49,7 +52,7 @@ export interface PSOWeights {
   p_super?: number;
 }
 
-export type ClassPSOProfile = Record<UnitClassId, PSOWeights> & { schemaVersion?: 2 };
+export type ClassPSOProfile = Record<UnitClassId, PSOWeights> & { schemaVersion?: 2 | 3 };
 
 export interface PlacedUnit {
   id: string;
@@ -422,6 +425,8 @@ export interface BattleTelemetrySummary {
 }
 
 export interface BattleResult {
+  combatPolicy?: CombatPolicyIdentity;
+  tacticalDecisions?: TacticalDecision[];
   battlefieldVersion?: number;
   rulesVersion?: number;
   playerFaction?: PlayerFaction;
@@ -475,6 +480,7 @@ export interface YearChronicleTelemetry {
 }
 
 export interface YearLog {
+  combatPolicy?: CombatPolicyIdentity;
   battleId?: string;
   recordedAt?: number;
   budget?: { armyCapacity: number; playerValor: number; aiChips: number };
@@ -565,6 +571,9 @@ export interface GAResultPayload {
 }
 
 export interface PSOSearchDiagnostics {
+  profileSource?: 'fixed' | 'searched' | 'reused' | 'fallback';
+  trainingSeedList?: number[];
+  validationSeedList?: number[];
   configuredParticles: number;
   particlesEvaluated: number;
   configuredIterations: number;
@@ -727,6 +736,7 @@ export interface GameSettings {
 }
 
 export interface CampaignState {
+  battleCombatPolicy?: CombatPolicyIdentity;
   slotId?: SaveSlotId;
   playerFaction?: PlayerFaction;
   intelligence?: CampaignIntelligence;

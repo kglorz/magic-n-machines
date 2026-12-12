@@ -7,6 +7,7 @@ import { scoreBattleForTeam } from './fitness';
 import { BATTLEFIELD_CONFIG } from './hex';
 import { SeededRNG, makeSeedList } from './rng';
 import { runBattleSimulation } from './simulator';
+import { CAMPAIGN_CONTROLLERS, TACTICAL_POLICY_VERSION, TACTICAL_PROFILE_SCHEMA, type CombatControllers } from './combat/controllerPolicy';
 import {
   ClassPSOProfile,
   Difficulty,
@@ -19,6 +20,7 @@ import {
 } from './types';
 
 export interface DualPSOOptions {
+  controllers?: CombatControllers;
   playerFormation: readonly PlacedUnit[];
   aiFormation: readonly PlacedUnit[];
   previousAiWeights: ClassPSOProfile;
@@ -117,6 +119,7 @@ function keepProfile(profile: ClassPSOProfile): SideResult {
 }
 
 function runSingleSidePSO(params: {
+  controllers: CombatControllers;
   team: Team;
   stageLabel: 'AI' | 'PLAYER';
   playerFormation: readonly PlacedUnit[];
@@ -142,9 +145,10 @@ function runSingleSidePSO(params: {
   const trainDeadline = startTime + (fullDeadline - startTime) * 0.7;
   const rng = new SeededRNG(params.seed);
   const deployedClasses = getDeployedClasses(params.team === 'ai' ? params.aiFormation : params.playerFormation);
-  const dimensions = deployedClasses.length * 3;
-  const defaultProfile = getDefaultPSOProfile();
-  const incumbent = clonePSOProfile(params.incumbentProfile);
+  const schema = params.controllers[params.team] === 'legacy' ? 2 : TACTICAL_PROFILE_SCHEMA;
+  const defaultProfile = getDefaultPSOProfile(schema);
+  const incumbent = clonePSOProfile(params.incumbentProfile, schema);
+  const dimensions = profileToVector(defaultProfile, deployedClasses).length;
   if (dimensions === 0 || params.iterations <= 0) {
     return {
       battleWeights: defaultProfile,
@@ -177,7 +181,7 @@ function runSingleSidePSO(params: {
   let initialFitness: number | null = null;
   const evalVector = (vec: number[], seeds: number[], deadline: number): Evaluation | null => {
     const profile = vectorToProfile(vec, deployedClasses, incumbent);
-    const key = `${matchupKey}/${keyFor(profile)}/${params.isOverclock}/${BATTLEFIELD_CONFIG.version}/${activeCombatRulesVersion()}/${FITNESS_VERSION}/${seeds.join(',')}`;
+    const key = `${matchupKey}/${keyFor(profile)}/${params.controllers.player},${params.controllers.ai}/${TACTICAL_POLICY_VERSION}/${schema}/${params.isOverclock}/${BATTLEFIELD_CONFIG.version}/${activeCombatRulesVersion()}/${FITNESS_VERSION}/${seeds.join(',')}`;
     const cached = cache.get(key);
     if (cached) {
       cacheHits += 1;
@@ -201,6 +205,7 @@ function runSingleSidePSO(params: {
         aiFormation: params.aiFormation,
         playerWeights: params.team === 'player' ? profile : params.opponentWeights,
         aiWeights: params.team === 'ai' ? profile : params.opponentWeights,
+        controllers: params.controllers,
         seed,
         isOverclock: params.isOverclock,
         recordSnapshots: false,
@@ -219,7 +224,7 @@ function runSingleSidePSO(params: {
     return evaluation;
   };
 
-  const warmProfile = clonePSOProfile(params.incumbentProfile);
+  const warmProfile = incumbent;
   const defaultVec = profileToVector(defaultProfile, deployedClasses);
   const matchDefaultProfile = vectorToProfile(defaultVec, deployedClasses, incumbent);
   const warmVec = profileToVector(warmProfile, deployedClasses);
@@ -397,6 +402,10 @@ function runSingleSidePSO(params: {
     validationSeeds: validationComplete ? params.validationSeeds : 0,
     cutoff,
     diagnostics: {
+      profileSource: keyFor(battleWeights) === keyFor(incumbent) ? (selectedScore ? 'reused' : 'fallback') :
+        keyFor(battleWeights) === keyFor(defaultProfile) ? 'fixed' : 'searched',
+      trainingSeedList,
+      validationSeedList: validationSeedList.slice(0, validationSamples),
       configuredParticles: params.swarmSize,
       particlesEvaluated,
       configuredIterations: params.iterations,
@@ -414,12 +423,13 @@ function runSingleSidePSO(params: {
 export function runDualPSO(options: DualPSOOptions): PSOResultPayload {
   const start = performance.now();
   const difficulty = getDifficultyParams(options.difficulty);
-  const previousAi = clonePSOProfile(options.previousAiWeights);
-  const previousPlayer = clonePSOProfile(options.previousPlayerWeights);
+  const controllers = options.controllers ?? CAMPAIGN_CONTROLLERS;
+  const previousAi = clonePSOProfile(options.previousAiWeights, controllers.ai === 'legacy' ? 2 : TACTICAL_PROFILE_SCHEMA);
+  const previousPlayer = clonePSOProfile(options.previousPlayerWeights, controllers.player === 'legacy' ? 2 : TACTICAL_PROFILE_SCHEMA);
   if (!difficulty.runPso) {
     return {
-      aiWeights: getDefaultPSOProfile(),
-      playerWeights: options.autoTunePlayer ? getDefaultPSOProfile() : previousPlayer,
+      aiWeights: getDefaultPSOProfile(previousAi.schemaVersion),
+      playerWeights: options.autoTunePlayer ? getDefaultPSOProfile(previousPlayer.schemaVersion) : previousPlayer,
       aiCampaignWeights: previousAi,
       playerCampaignWeights: previousPlayer,
       aiValidated: false,
@@ -448,7 +458,8 @@ export function runDualPSO(options: DualPSOOptions): PSOResultPayload {
   const preferIncumbent = options.searchEpoch !== undefined || options.compactSearch || options.campaignValidation !== undefined;
   const sideBudget = options.deterministicSearch ? Infinity : isHard ? 2000 : 1000;
   const aiExploration = options.year === 1 ? 0.3 : formationsSimilar(options.previousAiFormation, options.aiFormation) ? 0.12 : 0.25;
-  const aiResult = options.tuneAi === false ? keepProfile(previousAi) : runSingleSidePSO({
+  const aiResult = options.tuneAi === false || controllers.ai === 'basic' ? keepProfile(previousAi) : runSingleSidePSO({
+    controllers,
     team: 'ai',
     stageLabel: 'AI',
     playerFormation: options.playerFormation,
@@ -470,8 +481,9 @@ export function runDualPSO(options: DualPSOOptions): PSOResultPayload {
     onProgress: options.onProgress,
   });
 
-  const playerResult = options.autoTunePlayer
+  const playerResult = options.autoTunePlayer && controllers.player !== 'basic'
     ? runSingleSidePSO({
+      controllers,
       team: 'player',
       stageLabel: 'PLAYER',
       playerFormation: options.playerFormation,
@@ -499,7 +511,7 @@ export function runDualPSO(options: DualPSOOptions): PSOResultPayload {
   let validationBattles: number | undefined;
   const request = options.campaignValidation;
   if (request && aiResult.challengerValidated && aiResult.validationSeeds > 0) {
-    const validation = validateCampaignTactics(previousAi, aiResult.battleWeights, performance.now() + request.budgetMs, request.criteria);
+    const validation = validateCampaignTactics(previousAi, aiResult.battleWeights, performance.now() + request.budgetMs, request.criteria, controllers);
     validationMs = validation.runtimeMs;
     validationBattles = validation.simulations;
     if (validation.status === 'accepted') {

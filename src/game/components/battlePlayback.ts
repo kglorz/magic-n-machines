@@ -1,12 +1,15 @@
 import type { BattleSnapshot } from '../engine/types';
 import { COMBAT_RULES_VERSION } from '../engine/classes';
 import { BATTLEFIELD_CONFIG } from '../engine/hex';
+import { supportsCombatPolicy, type CombatPolicyIdentity } from '../engine/combat/controllerPolicy';
 
 export function canReplayBattle(record?: {
   battlefieldVersion?: number;
   rulesVersion?: number;
+  combatPolicy?: CombatPolicyIdentity;
 } | null): boolean {
-  return record?.battlefieldVersion === BATTLEFIELD_CONFIG.version && record.rulesVersion === COMBAT_RULES_VERSION;
+  return record?.battlefieldVersion === BATTLEFIELD_CONFIG.version && record.rulesVersion === COMBAT_RULES_VERSION &&
+    supportsCombatPolicy(record.combatPolicy);
 }
 
 export function getPlaybackEndIndex(snapshots: readonly BattleSnapshot[], reducedMotion: boolean): number {

@@ -1,4 +1,5 @@
 import { activeCombatRulesVersion, UNIT_CLASS_IDS, getDefaultPSOProfile } from '../classes';
+import { CAMPAIGN_CONTROLLERS, replayControllers, supportsCombatPolicy, type CombatControllers } from '../combat/controllerPolicy';
 import { getSpaceCapForYear } from '../economy';
 import { BATTLEFIELD_CONFIG } from '../hex';
 import { benchmarkScenario } from './benchmarkScenarios';
@@ -18,6 +19,7 @@ interface OpponentSample {
 }
 
 export interface OpponentArchiveOptions {
+  controllers?: CombatControllers;
   year: number;
   spaceCap: number;
   valorCap: number;
@@ -25,8 +27,10 @@ export interface OpponentArchiveOptions {
   trainingHistory: readonly YearLog[];
 }
 
-export function isCurrentOutcome(log: YearLog): boolean {
-  return log.battlefieldVersion === BATTLEFIELD_CONFIG.version && log.rulesVersion === activeCombatRulesVersion();
+export function isCurrentOutcome(log: YearLog, controllers: CombatControllers = CAMPAIGN_CONTROLLERS): boolean {
+  const recorded = replayControllers(log.combatPolicy);
+  return log.battlefieldVersion === BATTLEFIELD_CONFIG.version && log.rulesVersion === activeCombatRulesVersion() &&
+    supportsCombatPolicy(log.combatPolicy) && recorded.player === controllers.player && recorded.ai === controllers.ai;
 }
 
 export function opponentCategoryWeights(predictability = 0) {
@@ -50,7 +54,7 @@ export function buildOpponentArchive(options: OpponentArchiveOptions, rng: Seede
   );
   const recent=options.currentEpochLogs.filter(l=>all.includes(l)).slice(-limit);
   const historical=all.filter(l=>!recent.includes(l));
-  const difficult=historical.filter(l=>isCurrentOutcome(l)&&l.winner==='player').sort((a,b)=>b.playerRemainingHpPct-a.playerRemainingHpPct).slice(0,limit);
+  const difficult=historical.filter(l=>isCurrentOutcome(l,options.controllers)&&l.winner==='player').sort((a,b)=>b.playerRemainingHpPct-a.playerRemainingHpPct).slice(0,limit);
   const diverse:YearLog[]=[]; const signatures=new Set<string>();
   for(const l of [...historical].reverse()) {
     const sig=[...new Set(l.playerFormation.map(u=>u.classId))].sort().join(',');
@@ -60,7 +64,8 @@ export function buildOpponentArchive(options: OpponentArchiveOptions, rng: Seede
   const seen=new Set<string>();
   const unique=(group:YearLog[], source: OpponentSample['source'])=>group.filter(log=>{
     const key=hashFormation(log.playerFormation);if(seen.has(key))return false;seen.add(key);return true;
-  }).slice(0,limit).map(log=>({formation:canonicalPlayerFormation(log.playerFormation),weights:log.playerWeights,weight:0,isOverclock:log.year===5,source}));
+  }).slice(0,limit).map(log=>({formation:canonicalPlayerFormation(log.playerFormation),
+    weights:isCurrentOutcome(log,options.controllers)?log.playerWeights:getDefaultPSOProfile(),weight:0,isOverclock:log.year===5,source}));
   const syntheticCount=Math.max(1,Math.round(limit*0.15));
   const synthetic:OpponentSample[]=[];
   for(let i=0,attempt=0;i<syntheticCount&&attempt<syntheticCount*8;attempt++){
@@ -93,7 +98,7 @@ export function sampleIntelligenceOpponents(
   const recent = uniqueBattleRecords(improved ? [...options.trainingHistory, ...options.currentEpochLogs] : options.trainingHistory)
     .filter((log) => log.formationBattlefieldVersion === BATTLEFIELD_CONFIG.version)
     .reverse();
-  const difficult = recent.filter((log) => isCurrentOutcome(log) && log.winner === 'player')
+  const difficult = recent.filter((log) => isCurrentOutcome(log, options.controllers) && log.winner === 'player')
     .sort((a, b) => b.playerRemainingHpPct - b.aiRemainingHpPct - (a.playerRemainingHpPct - a.aiRemainingHpPct));
   const diversity = new Map<string, YearLog>();
   for (const log of recent) {
@@ -107,7 +112,7 @@ export function sampleIntelligenceOpponents(
       && (!improved || log.playerFormation.length >= options.spaceCap || log.playerFormation.length < (log.budget?.armyCapacity ?? getSpaceCapForYear(log.year)))
       ? canonicalPlayerFormation(log.playerFormation)
       : deployPattern(extractPattern(log.playerFormation, 'player'), 'player', options.spaceCap, valor, rng, log.year, improved),
-    weights: isCurrentOutcome(log) ? log.playerWeights : getDefaultPSOProfile(),
+    weights: isCurrentOutcome(log, options.controllers) ? log.playerWeights : getDefaultPSOProfile(),
     weight: 0,
     isOverclock: options.year === 5,
     source,

@@ -3,6 +3,7 @@ import { BATTLEFIELD_CONFIG, getTeamHexes } from './hex';
 import { scoreBattleForTeam } from './fitness';
 import { SeededRNG, makeSeedList } from './rng';
 import { runBattleSimulation } from './simulator';
+import { CAMPAIGN_CONTROLLERS } from './combat/controllerPolicy';
 import type { ClassPSOProfile, Difficulty, GAProgress, GAResultPayload, PlacedUnit, UnitClassId, YearLog } from './types';
 import {
   crossoverFormations, explorationFormation, isLegalFormation, mutateFormation, placeClasses, randomFormation, repairFormation, synergyFormation, TEMPLATES,
@@ -103,7 +104,7 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
     options.currentEpochLogs = options.currentEpochLogs.filter((log) => log.epoch === options.epoch && log.year < options.year);
     if (options.observedHistory) options.trainingHistory = options.observedHistory.filter((log) => log.epoch < options.epoch);
     const observed = [...options.trainingHistory, ...options.currentEpochLogs];
-    options.behavior = modelPlayer(observed, isCurrentOutcome) ?? options.behavior;
+    options.behavior = modelPlayer(observed, (log) => isCurrentOutcome(log, options.controllers)) ?? options.behavior;
   }
   const opponents=options.learningMode === 'progression'
     ? sampleIntelligenceOpponents({...options,mode:options.learningMode},rng,params.opponents)
@@ -140,7 +141,7 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
         if(outcome){cacheHits++;}else{
           cacheMisses++;
           const simulationStart = performance.now();
-          const result=runBattleSimulation({playerFormation:opp.formation,aiFormation:ind.units,playerWeights:opp.weights,aiWeights:options.aiWeights,seed,isOverclock:opp.isOverclock,recordSnapshots:false,recordLogs:false,recordTelemetry:false});
+          const result=runBattleSimulation({playerFormation:opp.formation,aiFormation:ind.units,playerWeights:opp.weights,aiWeights:options.aiWeights,controllers:options.controllers ?? CAMPAIGN_CONTROLLERS,seed,isOverclock:opp.isOverclock,recordSnapshots:false,recordLogs:false,recordTelemetry:false});
           simulationTime += performance.now() - simulationStart;
           battlesSimulated++;outcome=scoreBattleForTeam(result,'ai');cache.set(key,outcome);if(cache.size>12000)cache.delete(cache.keys().next().value as string);
         }
@@ -169,7 +170,7 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
   const push=(units:PlacedUnit[])=>population.push({units,fitness:0,winRate:0,hash:hashFormation(units)});
   for(let i=0;i<nSynergy&&population.length<count;i++)push(synergyFormation(options.spaceCap,options.valorCap,rng,i));
   for(let i=0;i<nTemplate&&population.length<count;i++)push(placeClasses(TEMPLATES[i%TEMPLATES.length],options.spaceCap,options.valorCap,rng,i));
-  const elites=options.trainingHistory.filter(l=>isCurrentOutcome(l)&&
+  const elites=options.trainingHistory.filter(l=>isCurrentOutcome(l,options.controllers)&&
     l.formationBattlefieldVersion===BATTLEFIELD_CONFIG.version&&l.winner==='ai'&&
     isLegalFormation(l.aiFormation,'ai',options.spaceCap,options.valorCap))
     .slice(-20).reverse();

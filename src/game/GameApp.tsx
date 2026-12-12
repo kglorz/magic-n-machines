@@ -27,6 +27,7 @@ import { ARENA_CANVAS_H, ARENA_CANVAS_W, gameAxialToArenaPixel } from '../engine
 import { registerPixelButtonCssVars } from './engine/pixelButtonSprites';
 import { registerPixelPanelCssVars } from './engine/pixelPanelSprites';
 import { runGAInWorker, runPSOInWorker } from './engine/aiWorkerClient';
+import { CAMPAIGN_CONTROLLERS, replayControllers } from './engine/combat/controllerPolicy';
 import {
   TIER_BONUSES,
   clonePSOProfile,
@@ -752,6 +753,7 @@ export function GameApp() {
       const gaRes = await runGAInWorker(
         {
           ...applyGAPolicy(policy, campaign.trainingHistory),
+          controllers: CAMPAIGN_CONTROLLERS,
           epoch: campaign.epoch,
           year: campaign.year,
           spaceCap: capacity,
@@ -793,6 +795,7 @@ export function GameApp() {
         const psoRes = await runPSOInWorker(
           {
             ...applyPSOPolicy(policy),
+            controllers: CAMPAIGN_CONTROLLERS,
             playerFormation: campaign.playerFormation,
             aiFormation: chosenAiFormation,
             previousPlayerWeights: campaign.lastBestPlayerWeights,
@@ -831,6 +834,7 @@ export function GameApp() {
       const simResult = runBattleSimulation({
         playerFormation: campaign.playerFormation,
         aiFormation: chosenAiFormation,
+        controllers: CAMPAIGN_CONTROLLERS,
         playerWeights: nextPlayerWeights,
         aiWeights: nextAiWeights,
         seed: campaign.battleSeed,
@@ -845,6 +849,7 @@ export function GameApp() {
         ...prev,
         phase: 'BATTLE',
         aiFormation: chosenAiFormation,
+        battleCombatPolicy: simResult.combatPolicy,
         aiWeights: nextAiWeights,
         playerWeights: nextPlayerWeights,
         lastPsoStats: psoStatsPayload,
@@ -940,6 +945,7 @@ export function GameApp() {
       const simResult = runBattleSimulation({
         playerFormation: campaign.playerFormation,
         aiFormation: campaign.aiFormation,
+        controllers: replayControllers(campaign.battleCombatPolicy),
         playerWeights: campaign.playerWeights,
         aiWeights: campaign.aiWeights,
         seed: seedToUse,
@@ -955,7 +961,7 @@ export function GameApp() {
       setTickIndex(0);
       setIsPlaying(true);
     },
-    [campaign.battleSeed, campaign.playerFormation, campaign.aiFormation, campaign.playerWeights, campaign.aiWeights, campaign.year, playerFaction]
+    [campaign.battleSeed, campaign.battleCombatPolicy, campaign.playerFormation, campaign.aiFormation, campaign.playerWeights, campaign.aiWeights, campaign.year, playerFaction]
   );
 
   const handleWatchAgain = useCallback(() => {
@@ -965,6 +971,7 @@ export function GameApp() {
       sim = runBattleSimulation({
         playerFormation: campaign.playerFormation,
         aiFormation: campaign.aiFormation,
+        controllers: replayControllers(campaign.lastBattleResult.combatPolicy),
         playerWeights: campaign.playerWeights,
         aiWeights: campaign.aiWeights,
         seed: campaign.lastBattleResult.seed,
@@ -988,6 +995,7 @@ export function GameApp() {
     const sim = runBattleSimulation({
       playerFormation: log.playerFormation,
       aiFormation: log.aiFormation,
+      controllers: replayControllers(log.combatPolicy),
       playerWeights: log.playerWeights,
       aiWeights: log.aiWeights,
       seed: log.seed,
@@ -1013,6 +1021,7 @@ export function GameApp() {
       battleSeed: log.seed,
       playerFormation: cloneFormation(log.playerFormation),
       aiFormation: cloneFormation(log.aiFormation),
+      battleCombatPolicy: log.combatPolicy,
       playerWeights: log.playerWeights,
       aiWeights: log.aiWeights,
     }));
@@ -1119,6 +1128,7 @@ export function GameApp() {
       const sim = runBattleSimulation({
         playerFormation: saved.playerFormation,
         aiFormation: saved.aiFormation,
+        controllers: replayControllers(saved.battleCombatPolicy),
         playerWeights: saved.playerWeights,
         aiWeights: saved.aiWeights,
         seed: saved.battleSeed,
@@ -1326,6 +1336,7 @@ export function GameApp() {
       const sim = runBattleSimulation({
         playerFormation: lastCompletedYearLog.playerFormation,
         aiFormation: lastCompletedYearLog.aiFormation,
+        controllers: replayControllers(lastCompletedYearLog.combatPolicy),
         playerWeights: lastCompletedYearLog.playerWeights,
         aiWeights: lastCompletedYearLog.aiWeights,
         seed: lastCompletedYearLog.seed,
@@ -1523,6 +1534,7 @@ export function GameApp() {
                 warningUnitIds={warningUnitIds}
                 settings={settings}
                 playerWeights={campaign.playerWeights}
+                controllers={campaign.phase === 'BATTLE' ? replayControllers(activeBattle?.combatPolicy) : CAMPAIGN_CONTROLLERS}
                 aiWeights={campaign.aiWeights}
                 analysisWorkerDone={analysisWorkerDone}
                 battleSpeed={battleSpeed}

@@ -7,6 +7,7 @@ import { runGeneticAlgorithm } from '../../src/game/engine/ga';
 import { BATTLEFIELD_CONFIG, deploymentDepth, deploymentHex, getTeamHexes } from '../../src/game/engine/hex';
 import { runDualPSO } from '../../src/game/engine/pso';
 import { runBattleSimulation } from '../../src/game/engine/simulator';
+import { CAMPAIGN_CONTROLLERS, LEGACY_CONTROLLERS, type CombatControllers } from '../../src/game/engine/combat/controllerPolicy';
 import type { BattleResult, ClassPSOProfile, GAResultPayload, PlacedUnit, PSOResultPayload, Team, UnitClassId, YearLog } from '../../src/game/engine/types';
 
 const statsOnly = { recordSnapshots: false, recordLogs: false, recordTelemetry: true, recordResearch: true };
@@ -27,8 +28,9 @@ const layoutRows = [
   [6, 5, 4, 3, 2, 1, 0],
 ];
 const depths: Record<UnitClassId, number> = { knight: 0, barbarian: 0, assassin: 0, archer: 2, mage: 1 };
-const profile = (changes: readonly GameplayChange[], opponentModel = false, ga = false, pso = false) =>
-  ({ changes, opponentModel, ga, pso });
+const profile = (changes: readonly GameplayChange[], opponentModel = false, ga = false, pso = false,
+  controllers: CombatControllers = LEGACY_CONTROLLERS) =>
+  ({ changes, opponentModel, ga, pso, controllers });
 const profiles: Record<string, ReturnType<typeof profile>> = {
   original: profile([]),
   synergy: profile(['synergy']),
@@ -40,7 +42,8 @@ const profiles: Record<string, ReturnType<typeof profile>> = {
   pso: profile([], false, false, true),
   'rules-11': profile(RULES_11_CHANGES, true, true, true),
   'rules-12': profile(RULES_12_CHANGES, true, true, true),
-  complete: profile(GAMEPLAY_CHANGES, true, true, true),
+  'legacy-controller': profile(GAMEPLAY_CHANGES, true, true, true),
+  complete: profile(GAMEPLAY_CHANGES, true, true, true, CAMPAIGN_CONTROLLERS),
 };
 
 const { values: cli } = parseArgs({ options: {
@@ -95,8 +98,8 @@ function trialSeed(index: number, round = 0): number {
 }
 
 function battle(playerFormation: readonly PlacedUnit[], aiFormation: readonly PlacedUnit[], seed: number, year: number,
-  playerWeights: ClassPSOProfile = weights, aiWeights: ClassPSOProfile = weights, machine = false) {
-  return runBattleSimulation({ ...statsOnly, playerFormation, aiFormation, seed, playerWeights, aiWeights,
+  controllers: CombatControllers, playerWeights: ClassPSOProfile = weights, aiWeights: ClassPSOProfile = weights, machine = false) {
+  return runBattleSimulation({ ...statsOnly, playerFormation, aiFormation, seed, controllers, playerWeights, aiWeights,
     isOverclock: year === 5, playerFaction: machine ? 'machine' : 'magic' });
 }
 
@@ -149,7 +152,7 @@ function sideMetrics(result: BattleResult, side: Team) {
   };
 }
 
-function protectionTrials() {
+function protectionTrials(controllers: CombatControllers) {
   const trials = [];
   const capacity = 5;
   const valor = getUpgradeCostToNextTier(1) + getUpgradeCostToNextTier(2);
@@ -168,6 +171,7 @@ function protectionTrials() {
           }
         }
         const result = runBattleSimulation({
+          controllers,
           ...statsOnly, recordSnapshots: true, seed: trialSeed(pair, 41), isOverclock: false,
           playerFormation: side === 'player' ? protectedArmy : opponents,
           aiFormation: side === 'ai' ? protectedArmy : opponents,
@@ -239,7 +243,7 @@ function combat(name: string, trials: Trial[]) {
         const machinePlayer = pair % 2 === 1;
         const a = formation(left, leftSide, capacity, valor, leftLayout, leftTall);
         const b = formation(right, rightSide, capacity, valor, rightLayout, rightTall);
-        const result = battle(leftSide === 'player' ? a : b, leftSide === 'ai' ? a : b, trialSeed(pair), year, weights, weights, machinePlayer);
+        const result = battle(leftSide === 'player' ? a : b, leftSide === 'ai' ? a : b, trialSeed(pair), year, profiles[name].controllers, weights, weights, machinePlayer);
         trials.push(record(result, { profile: name, matchup: `${left}/${right}`, method: 'static matrix', year,
           capacity, valor, leftSide, machinePlayer, layout: `${leftLayout}/${rightLayout}`,
           investment: `${leftTall ? 'tall' : 'wide'}/${rightTall ? 'tall' : 'wide'}` }));
@@ -258,7 +262,7 @@ function factionMirrors(name: string, trials: Trial[]) {
       const machinePlayer = n % 2 !== 0;
       const player = formation(classId, 'player', capacity, valor, layout, tall);
       const ai = formation(classId, 'ai', capacity, valor, layout, tall);
-      const result = battle(player, ai, trialSeed(pair, 17), year, weights, weights, machinePlayer);
+      const result = battle(player, ai, trialSeed(pair, 17), year, profiles[name].controllers, weights, weights, machinePlayer);
       trials.push(record(result, { profile: name, matchup: `${classId}/${classId}`, method: 'equivalent factions',
         year, capacity, valor, leftSide: machinePlayer ? 'ai' : 'player', machinePlayer,
         layout: String(layout), investment: tall ? 'tall' : 'wide' }));
@@ -280,6 +284,7 @@ function optimizers(name: string, config: ReturnType<typeof profile>, trials: Tr
       const settings = { profile: name, matchup: `Machine/${enemy}`, year, capacity, valor, leftSide: 'ai' as const,
         machinePlayer: false, layout: String(layout), investment: 'campaign', opening: trial };
       const ga = runGeneticAlgorithm({
+        controllers: config.controllers,
         epoch: 1, year, spaceCap: capacity, valorCap: valor, opponentValorCap: valor, difficulty: 'normal',
         aiWeights: weights, currentEpochLogs: logs, trainingHistory: [], learningMode: 'progression', searchEpoch: 1,
         seed: seed + 1077, improvedExecution: config.ga, improvedOpponentModel: config.opponentModel,
@@ -287,15 +292,16 @@ function optimizers(name: string, config: ReturnType<typeof profile>, trials: Tr
       });
       if (validateFormation(ga.formation, 'ai', capacity, valor).length || getInvestedValor(p) > valor) throw Error('Illegal trial formation');
       const tune = (human: readonly PlacedUnit[], machine: readonly PlacedUnit[], side: Team) => runDualPSO({
+        controllers: config.controllers,
         playerFormation: human, aiFormation: machine, previousAiWeights: weights, previousPlayerWeights: weights,
         year, searchEpoch: 1, tuneAi: side === 'ai', autoTunePlayer: side === 'player',
         difficulty: 'normal', isOverclock: false, seed: seed + 313,
         improvedExecution: config.pso, deterministicSearch: !cli.timed, compactSearch: !cli['full-search'],
       });
       const pso = tune(p, ga.formation, 'ai');
-      const baseline = battle(p, staticAi, seed, year);
-      const gaBattle = battle(p, ga.formation, seed, year);
-      const tuned = battle(p, ga.formation, seed, year, weights, pso.aiWeights);
+      const baseline = battle(p, staticAi, seed, year, config.controllers);
+      const gaBattle = battle(p, ga.formation, seed, year, config.controllers);
+      const tuned = battle(p, ga.formation, seed, year, config.controllers, weights, pso.aiWeights);
       trials.push(record(baseline, { ...settings, method: 'static vs static' }));
       trials.push(record(gaBattle, { ...settings, method: 'GA vs static' }, ga));
       trials.push(record(tuned, { ...settings, method: 'GA+PSO vs static' }, ga, pso));
@@ -303,14 +309,14 @@ function optimizers(name: string, config: ReturnType<typeof profile>, trials: Tr
         ...deploymentHex('player', deploymentDepth('ai', unit), unit.r) }));
       const leftSide = trial % 2 ? 'player' : 'ai';
       const duelPSO = tune(mirrored, ga.formation, leftSide);
-      const duel = battle(mirrored, ga.formation, seed, year, duelPSO.playerWeights, duelPSO.aiWeights);
+      const duel = battle(mirrored, ga.formation, seed, year, config.controllers, duelPSO.playerWeights, duelPSO.aiWeights);
       trials.push(record(duel, { ...settings, leftSide, matchup: 'GA+PSO/GA', method: 'GA+PSO vs GA' }, ga, duelPSO));
       logs.push({
         epoch: 1, year, seed, playerFormation: p, aiFormation: ga.formation, playerWeights: weights,
         aiWeights: pso.aiWeights, winner: tuned.winner, durationMs: tuned.durationMs,
         playerRemainingHpPct: tuned.playerRemainingHpPct, aiRemainingHpPct: tuned.aiRemainingHpPct,
         playerSurvivors: tuned.playerSurvivors, aiSurvivors: tuned.aiSurvivors,
-        rulesVersion: activeCombatRulesVersion(), battlefieldVersion: BATTLEFIELD_CONFIG.version,
+        combatPolicy: tuned.combatPolicy, rulesVersion: activeCombatRulesVersion(), battlefieldVersion: BATTLEFIELD_CONFIG.version,
         formationBattlefieldVersion: BATTLEFIELD_CONFIG.version,
         budget: { armyCapacity: capacity, playerValor: valor, aiChips: valor },
       });
@@ -363,7 +369,7 @@ mkdirSync(output, { recursive: true });
 for (const name of selectedProfiles) {
   const config = profiles[name];
   if (cli.suite === 'protection') {
-    const trials = withGameplayChanges(config.changes, protectionTrials);
+    const trials = withGameplayChanges(config.changes, () => protectionTrials(config.controllers));
     writeFileSync(resolve(output, `${name}-protection.json`), JSON.stringify({ profile: name, trials }));
     console.log(JSON.stringify({ profile: name, protectionTrials: trials.length }));
     continue;

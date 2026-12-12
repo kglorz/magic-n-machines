@@ -82,17 +82,18 @@ interface KnightThreat {
   urgency: number;
 }
 
-interface KnightProtection extends KnightThreat {
+export interface KnightProtection extends KnightThreat {
   step: Readonly<AxialCoord> | null;
   steps: number;
+  tauntCoverage?: boolean;
 }
 
-export function planKnightProtection(
+export function knightProtectionCandidates(
   units: readonly BattleUnitState[], knight: BattleUnitState, radius: number, canMove: boolean,
   canEnemyAttack?: (enemy: BattleUnitState) => boolean,
-): KnightProtection | null {
+): KnightProtection[] {
   const allies = units.filter((ally) => isGuardAlly(ally, knight));
-  if (!allies.length) return null;
+  if (!allies.length) return [];
   const visible = units.filter((unit) => unit.alive && !isUnitInvisible(unit));
   const enemies = visible.filter((unit) => unit.team !== knight.team);
   const nearTaunt = hitsUntilKnightTaunt(knight.incomingAttackCount) === 1;
@@ -114,7 +115,7 @@ export function planKnightProtection(
       threats.push({ target: enemy, ally, urgency: attacking ? 0 : distance <= 1 ? 1 : 2 });
     }
   }
-  if (!threats.length) return null;
+  if (!threats.length) return [];
 
   // Hidden enemies are excluded from planning. The action loop checks the
   // real destination occupancy before committing the selected first step.
@@ -136,22 +137,29 @@ export function planKnightProtection(
     const { target } = threat;
     const distance = hexDistance(knight, target);
     if (distance <= knight.range || (distance <= radius && exposed(knight))) {
-      plans.push({ ...threat, step: null, steps: 0 });
+      plans.push({ ...threat, step: null, steps: 0, tauntCoverage: distance <= radius && exposed(knight) });
       continue;
     }
     if (distance > radius) {
       const step = options.find((cell) => hexDistance(cell, target) <= radius && exposed(cell) &&
         (!keepMelee || hasMelee(cell)));
       if (step) {
-        plans.push({ ...threat, step, steps: 1 });
+        plans.push({ ...threat, step, steps: 1, tauntCoverage: true });
         continue;
       }
     }
     const route = routes?.get(target.id);
     if (route) plans.push({ ...threat, ...route });
   }
-  plans.sort((a, b) => a.urgency - b.urgency || effectiveHp(a.ally) - effectiveHp(b.ally) ||
+  return plans.sort((a, b) => a.urgency - b.urgency || effectiveHp(a.ally) - effectiveHp(b.ally) ||
     a.steps - b.steps || byId(a.target, b.target) || byId(a.ally, b.ally));
+}
+
+export function planKnightProtection(
+  units: readonly BattleUnitState[], knight: BattleUnitState, radius: number, canMove: boolean,
+  canEnemyAttack?: (enemy: BattleUnitState) => boolean,
+): KnightProtection | null {
+  const plans = knightProtectionCandidates(units, knight, radius, canMove, canEnemyAttack);
   const best = plans[0];
   if (!best) return null;
   return plans.find((plan) => plan.target.id === knight.protectionTargetId &&

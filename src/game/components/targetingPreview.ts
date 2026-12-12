@@ -1,5 +1,6 @@
 import { CLASS_DEFS, getDefaultPSOProfile } from '../engine/classes';
 import { selectOpeningTarget } from '../engine/simulator';
+import type { CombatControllers } from '../engine/combat/controllerPolicy';
 import { AxialCoord, ClassPSOProfile, PlacedUnit, Team, UnitClassId } from '../engine/types';
 
 export interface FirstTargetPrediction {
@@ -22,9 +23,10 @@ export function predictFirstTarget(
   playerUnits: readonly PlacedUnit[],
   aiUnits: readonly PlacedUnit[],
   playerWeights: ClassPSOProfile = getDefaultPSOProfile(),
-  aiWeights: ClassPSOProfile = getDefaultPSOProfile()
+  aiWeights: ClassPSOProfile = getDefaultPSOProfile(),
+  controllers?: CombatControllers,
 ): FirstTargetPrediction | null {
-  const picked = selectOpeningTarget(selectedUnitId, playerUnits, aiUnits, playerWeights, aiWeights);
+  const picked = selectOpeningTarget(selectedUnitId, playerUnits, aiUnits, playerWeights, aiWeights, controllers);
   if (!picked) return null;
 
   return {

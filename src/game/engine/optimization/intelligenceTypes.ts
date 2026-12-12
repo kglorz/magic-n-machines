@@ -2,7 +2,7 @@ import type { SynergyTag } from '../classes';
 import type { ClassPSOProfile, Difficulty, PlacedUnit, Tier, UnitClassId } from '../types';
 
 export const INTELLIGENCE_VERSION = 1;
-export const BENCHMARK_VERSION = 'him-benchmark-1';
+export const BENCHMARK_VERSION = 'him-benchmark-2';
 export const FITNESS_VERSION = 'win-hp-survival-1';
 
 export const ARCHETYPES = [
@@ -96,6 +96,7 @@ export interface TacticalRevision {
 }
 
 export interface IntelligencePolicy {
+  tacticalPolicyVersion?: number;
   revision: number;
   rulesVersion: number;
   battlefieldVersion: number;

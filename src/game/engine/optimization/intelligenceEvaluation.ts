@@ -1,5 +1,6 @@
 import { getDefaultPSOProfile } from '../classes';
 import { MAX_TICKS } from '../combat/timing';
+import { CAMPAIGN_CONTROLLERS, type CombatControllers } from '../combat/controllerPolicy';
 import { scoreBattleForTeam } from '../fitness';
 import { makeSeedList } from '../rng';
 import { runBattleSimulation } from '../simulator';
@@ -18,9 +19,11 @@ export const PROMOTION_CRITERIA = {
 } as const;
 export type PromotionCriteria = { [Key in keyof typeof PROMOTION_CRITERIA]: number };
 
-export function evaluateBattle(scenario: BenchmarkScenario, aiFormation: readonly PlacedUnit[], aiWeights: ClassPSOProfile, seed: number) {
+export function evaluateBattle(scenario: BenchmarkScenario, aiFormation: readonly PlacedUnit[], aiWeights: ClassPSOProfile, seed: number,
+  controllers: CombatControllers = CAMPAIGN_CONTROLLERS,
+) {
   const result = runBattleSimulation({
-    playerFormation: scenario.playerFormation, aiFormation, playerWeights: getDefaultPSOProfile(), aiWeights, seed,
+    playerFormation: scenario.playerFormation, aiFormation, playerWeights: getDefaultPSOProfile(), aiWeights, seed, controllers,
     isOverclock: scenario.isOverclock, recordSnapshots: false, recordLogs: false, recordTelemetry: false,
   });
   const score = scoreBattleForTeam(result, 'ai');
@@ -89,6 +92,7 @@ export function evaluatePairedFormations(
   challenger: { formation?: readonly PlacedUnit[]; weights: ClassPSOProfile },
   deadline: number,
   criteria: PromotionCriteria = PROMOTION_CRITERIA,
+  controllers: CombatControllers = CAMPAIGN_CONTROLLERS,
 ): ValidationDecision {
   const start = performance.now();
   const before: BenchmarkObservation[] = [];
@@ -97,10 +101,10 @@ export function evaluatePairedFormations(
   for (const scenario of scenarios) {
     for (const seed of makeSeedList(scenario.seed, 2)) {
       if (performance.now() >= deadline) return { status: 'deadline', simulations, runtimeMs: performance.now() - start };
-      before.push(evaluateBattle(scenario, incumbent.formation ?? scenario.aiFormation, incumbent.weights, seed));
+      before.push(evaluateBattle(scenario, incumbent.formation ?? scenario.aiFormation, incumbent.weights, seed, controllers));
       simulations++;
       if (performance.now() >= deadline) return { status: 'deadline', simulations, runtimeMs: performance.now() - start };
-      after.push(evaluateBattle(scenario, challenger.formation ?? scenario.aiFormation, challenger.weights, seed));
+      after.push(evaluateBattle(scenario, challenger.formation ?? scenario.aiFormation, challenger.weights, seed, controllers));
       simulations++;
     }
   }
@@ -114,7 +118,8 @@ export function evaluatePairedFormations(
 
 export function validateCampaignTactics(
   incumbent: ClassPSOProfile, challenger: ClassPSOProfile, deadline: number, criteria: PromotionCriteria = PROMOTION_CRITERIA,
+  controllers: CombatControllers = CAMPAIGN_CONTROLLERS,
 ): ValidationDecision {
   const scenarios = ARCHETYPES.map((archetype, index) => benchmarkScenario('tactical', (index % 5) + 1, archetype, index % 2));
-  return evaluatePairedFormations(scenarios, { weights: incumbent }, { weights: challenger }, deadline, criteria);
+  return evaluatePairedFormations(scenarios, { weights: incumbent }, { weights: challenger }, deadline, criteria, controllers);
 }

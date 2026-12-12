@@ -22,7 +22,15 @@ The rules-10 profile is available through `npm run benchmark:combat -- --origina
 
 Use `--rules-11` for rules-11 reference traces and `--rules-12` for the permanent Knight guard profile. To verify live determinism after a gameplay change, capture a fresh live report and compare a second live run against it.
 
-The Knight frontline fixtures share seeds, formations, stats, and ability rules between the two movement profiles. Their snapshot-based ready-idle estimate excludes visible cooldown, crowd-control, and cast restrictions. A Knight holding useful taunt coverage can still count as idle in this estimate.
+Use `--legacy-controller` to check a pre-controller rules-13 trace. The live benchmark uses the advanced controller on both sides.
+
+```sh
+node --import tsx tools/benchmarks/tacticalControllers.ts
+```
+
+The attribution benchmark runs basic, fixed-advanced, and PSO-selected profiles on the same legal formation and final seeds. It records the common GA search, actual PSO evaluation counts, paired validation seeds, and whether the optimizer retained its incumbent. Only the PSO condition runs a tactical search. These diagnostics use a fixed opponent and fresh history.
+
+The historical Knight frontline fixtures share seeds, formations, stats, and ability rules between the rules-12 and rules-13 legacy controllers. Their snapshot-based ready-idle estimate excludes visible cooldown, crowd-control, and cast restrictions. A Knight holding useful taunt coverage can still count as idle in this estimate.
 
 ```sh
 node --import tsx tools/benchmarks/knightFrontline.ts --rules-12

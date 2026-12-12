@@ -1,6 +1,7 @@
 import { getDefaultPSOProfile, RULES_12_CHANGES, withGameplayChanges } from '../../src/game/engine/classes';
 import { findAdvanceHex } from '../../src/game/engine/combat/pathfinding';
 import { isUnitInvisible } from '../../src/game/engine/combat/state';
+import { LEGACY_CONTROLLERS } from '../../src/game/engine/combat/controllerPolicy';
 import { hexDistance, offsetToAxial } from '../../src/game/engine/hex';
 import { runBattleSimulation, type TrainingDemoUnitOverride } from '../../src/game/engine/simulator';
 import type { PlacedUnit, Tier, UnitClassId } from '../../src/game/engine/types';
@@ -49,6 +50,7 @@ function runFixture(fixture: typeof fixtures[string], seed: number, extreme: boo
   const playerWeights = getDefaultPSOProfile();
   if (extreme) Object.assign(playerWeights.knight, { w_allyProtection: 1, w_engagement: 0 });
   const result = runBattleSimulation({
+    controllers: LEGACY_CONTROLLERS,
     playerFormation: fixture.player, aiFormation: fixture.ai, seed, playerFaction, playerWeights,
     isOverclock: false, recordSnapshots: true, recordLogs: true,
     trainingDemo: { maxTicks: 160, unitOverrides: fixture.overrides },

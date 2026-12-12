@@ -342,7 +342,7 @@ export const AlgorithmGuide: React.FC<AlgorithmGuideProps> = ({ mode }) => {
         <div className="war-subpanel p-3.5 space-y-1.5">
           <div className="font-semibold text-[#F5C26B]">Manual / Disabled Baseline</div>
           <p className="text-[#EDE3CE] leading-relaxed">
-            When disabled (or on Easy difficulty), Humanity heroes fight using balanced `0.50` default tactical weights across all three dimensions per class.
+            With Hero Auto-Tune disabled, Humanity uses its existing tactical profile. A fresh campaign starts each preference at 0.50.
           </p>
         </div>
       </div>

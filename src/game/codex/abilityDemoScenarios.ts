@@ -19,6 +19,7 @@ import {
   offsetToAxial,
 } from '../engine/hex';
 import { runBattleSimulation } from '../engine/simulator';
+import { CAMPAIGN_CONTROLLERS, type CombatControllers } from '../engine/combat/controllerPolicy';
 import type {
   AxialCoord,
   BattleResult,
@@ -104,7 +105,7 @@ function stepHex(origin: AxialCoord, dirIdx: number, distance = 1): AxialCoord {
 function buildDemoWeights(): ClassPSOProfile {
   const weights = getDefaultPSOProfile();
   return {
-    schemaVersion: 2,
+    schemaVersion: weights.schemaVersion,
     knight: { ...weights.knight, p_shield: 0, w_allyProtection: 0.7, w_engagement: 0.7 },
     barbarian: { ...weights.barbarian, p_cleave: 0, w_cluster: 0.9, w_nearest: 0.5 },
     assassin: { ...weights.assassin, p_shadowSlash: 0, w_execute: 0.85, w_backline: 0.7 },
@@ -1475,8 +1476,9 @@ export const AbilityDemoScenarioFactory = {
   },
 };
 
-export function runAbilityDemoScenario(scenario: AbilityDemoScenario): AbilityDemoRunResult {
+export function runAbilityDemoScenario(scenario: AbilityDemoScenario, controllers: CombatControllers = CAMPAIGN_CONTROLLERS): AbilityDemoRunResult {
   const result = runBattleSimulation({
+    controllers,
     playerFormation: scenario.playerFormation,
     aiFormation: scenario.aiFormation,
     playerWeights: scenario.playerWeights,

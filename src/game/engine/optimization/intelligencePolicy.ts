@@ -1,4 +1,5 @@
 import { COMBAT_RULES_VERSION, getDefaultPSOProfile } from '../classes';
+import { TACTICAL_POLICY_VERSION, TACTICAL_PROFILE_SCHEMA } from '../combat/controllerPolicy';
 import type { GARunOptions } from '../ga';
 import { BATTLEFIELD_CONFIG } from '../hex';
 import type { DualPSOOptions } from '../pso';
@@ -14,6 +15,7 @@ export function intelligenceStage(epoch: number): string {
 
 export function initialPolicy(difficulty: Difficulty, mode: LearningMode = 'progression'): IntelligencePolicy {
   return {
+    tacticalPolicyVersion: TACTICAL_POLICY_VERSION,
     revision: 0, rulesVersion: COMBAT_RULES_VERSION, battlefieldVersion: BATTLEFIELD_CONFIG.version,
     benchmarkVersion: BENCHMARK_VERSION, evaluationVersion: FITNESS_VERSION, searchVersion: SEARCH_VERSION,
     mode, searchEpoch: 1, difficulty, historyIds: [], archive: [], tacticalWeights: getDefaultPSOProfile(),
@@ -23,6 +25,7 @@ export function initialPolicy(difficulty: Difficulty, mode: LearningMode = 'prog
 export function isCurrentPolicy(policy: IntelligencePolicy): boolean {
   return policy.rulesVersion === COMBAT_RULES_VERSION && policy.battlefieldVersion === BATTLEFIELD_CONFIG.version
     && policy.benchmarkVersion === BENCHMARK_VERSION && policy.evaluationVersion === FITNESS_VERSION
+    && policy.tacticalPolicyVersion === TACTICAL_POLICY_VERSION && policy.tacticalWeights.schemaVersion === TACTICAL_PROFILE_SCHEMA
     && policy.searchVersion === SEARCH_VERSION;
 }
 

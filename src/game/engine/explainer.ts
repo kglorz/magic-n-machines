@@ -28,7 +28,7 @@ const PSO_PARAM_META: Record<
   Array<{ key: keyof PSOWeights; label: string }>
 > = {
   knight: [
-    { key: 'w_allyProtection', label: 'Ally Guard' },
+    { key: 'w_allyProtection', label: 'Ally Protection' },
     { key: 'w_engagement', label: 'Frontline' },
     { key: 'p_shield', label: 'Shield Hold' },
   ],
@@ -36,21 +36,25 @@ const PSO_PARAM_META: Record<
     { key: 'w_cluster', label: 'Cluster Focus' },
     { key: 'w_nearest', label: 'Close Focus' },
     { key: 'p_cleave', label: 'Cleave Hold' },
+    { key: 'w_assistance', label: 'Backline Assistance' },
   ],
   assassin: [
     { key: 'w_execute', label: 'Execute' },
     { key: 'w_backline', label: 'Backline Dive' },
     { key: 'p_shadowSlash', label: 'Shadow Slash' },
+    { key: 'w_assistance', label: 'Backline Assistance' },
   ],
   archer: [
     { key: 'w_effectiveDamage', label: 'Target DPS' },
     { key: 'd_kite', label: 'Kite Range' },
     { key: 'p_volley', label: 'Volley Hold' },
+    { key: 'w_assistance', label: 'Backline Assistance' },
   ],
   mage: [
     { key: 'w_splash', label: 'Splash Focus' },
     { key: 'd_kite', label: 'Kite Range' },
     { key: 'p_freeze', label: 'Freeze Hold' },
+    { key: 'w_assistance', label: 'Backline Assistance' },
   ],
 };
 

@@ -1,4 +1,5 @@
 import { CLASS_DEFS, COMBAT_RULES_VERSION, clonePSOProfile, getDefaultPSOProfile } from './classes';
+import { supportsCombatPolicy } from './combat/controllerPolicy';
 import { FINAL_CAMPAIGN_YEAR } from './economy';
 import { axialToOffset, BATTLEFIELD_CONFIG, deploymentDepth, deploymentHex, getTeamHexes, hexDistance, hexKey, isHexInTeamZone } from './hex';
 import { createEmptyNarrativeHistory, normalizeNarrativeHistory } from './narrative/NarrativeHistory';
@@ -326,7 +327,8 @@ export function migrateCampaignState(parsed: CampaignState): CampaignState | nul
   if (phase === 'AI_PREPARING' || phase === 'PSO_TUNING') phase = 'PLAN';
   if (phase === 'BATTLE') {
     if (currentEpochLogs.some((log) => log.year === parsed.year && log.seed === result?.seed)) phase = 'RESULT';
-    else if (legacy || !deployments.playerFormation.length || !deployments.aiFormation.length) phase = 'PLAN';
+    else if (legacy || !supportsCombatPolicy(parsed.battleCombatPolicy) ||
+      !deployments.playerFormation.length || !deployments.aiFormation.length) phase = 'PLAN';
   }
 
   return {

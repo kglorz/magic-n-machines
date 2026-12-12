@@ -128,6 +128,7 @@ import {
   isNeutralHex,
 } from '../engine/hex';
 import { previewArcherBarrage, previewOpeningArcherBarrage } from '../engine/simulator';
+import { CAMPAIGN_CONTROLLERS, type CombatControllers } from '../engine/combat/controllerPolicy';
 import { getArenaLayoutForFaction, resolveTeamClassSide } from '../engine/factions';
 import {
   AxialCoord,
@@ -187,6 +188,7 @@ interface HexBoardCanvasProps {
   settings: GameSettings;
   playerFaction?: PlayerFaction;
   playerWeights?: ClassPSOProfile;
+  controllers?: CombatControllers;
   aiWeights?: ClassPSOProfile;
   analysisWorkerDone?: boolean;
   battleSpeed?: 0.5 | 1 | 2;
@@ -391,6 +393,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
   playerFaction = 'magic',
   playerWeights,
   aiWeights,
+  controllers = CAMPAIGN_CONTROLLERS,
   analysisWorkerDone = false,
   battleSpeed = 1,
   battlePlaying = true,
@@ -419,7 +422,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
         (u) => u.id === selectedUnitId && u.classId === 'archer' && u.alive
       );
       if (!unit) return null;
-      plan = previewArcherBarrage(battleSnapshot.units, unit, playerWeights, aiWeights);
+      plan = previewArcherBarrage(battleSnapshot.units, unit, playerWeights, aiWeights, controllers);
     } else {
       const enemies = phase === 'PLAN' && showLastAiOverlay ? lastKnownAiFormation : [];
       if (
@@ -434,7 +437,8 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
         playerFormation,
         enemies,
         playerWeights,
-        aiWeights
+        aiWeights,
+        controllers,
       );
     }
     return plan
@@ -455,6 +459,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
     showLastAiOverlay,
     playerWeights,
     aiWeights,
+    controllers,
   ]);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -1442,6 +1447,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
     barragePreview,
     playerWeights,
     aiWeights,
+    controllers,
     analysisWorkerDone,
     battleSpeed,
     victoryCelebrating,
@@ -1467,6 +1473,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
     barragePreview,
     playerWeights,
     aiWeights,
+    controllers,
     analysisWorkerDone,
     battleSpeed,
     victoryCelebrating,
@@ -2033,7 +2040,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
             .filter((u) => u.alive && u.team === 'ai')
             .map((u) => ({ id: u.id, classId: u.classId, tier: u.tier, q: u.q, r: u.r }));
           const pred = !liveTgt
-            ? predictFirstTarget(inspectUnit.id, pUnits, aUnits, st.playerWeights, st.aiWeights)
+            ? predictFirstTarget(inspectUnit.id, pUnits, aUnits, st.playerWeights, st.aiWeights, st.controllers)
             : null;
           const tgtCoord = liveTgt
             ? { q: liveTgt.q, r: liveTgt.r }
@@ -2061,7 +2068,8 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
             st.playerFormation,
             visibleAiForInspect,
             st.playerWeights,
-            st.aiWeights
+            st.aiWeights,
+            st.controllers,
           );
           if (pred) {
             if (inspectUnit.id === st.selectedUnitId) {
@@ -3429,7 +3437,8 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
                 st.playerFormation,
                 visibleAiForInspect,
                 st.playerWeights,
-                st.aiWeights
+                st.aiWeights,
+                st.controllers,
               );
               if (pred) {
                 drawArenaTargetIndicator(
