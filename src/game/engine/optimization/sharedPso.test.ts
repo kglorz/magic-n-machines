@@ -310,6 +310,23 @@ test('swapped deployments retain both candidate perspectives and use independent
   assert.equal(measured.fitness, (rows[0].fitness + rows[1].fitness) / 2);
 });
 
+test('a mirrored match leaves a complete paired persistent panel at 96 battles', () => {
+  const scene = benchmarkScenario('training', 1, 'infiltration');
+  const options = { ...scene, difficulty: 'normal' as const, seed: scene.seed + 84191,
+    deterministicSearch: true, maxBattles: 96, persistentBudgetMs: 850 };
+  const result = framework().runPSO(options, undefined);
+  const search = result.shared;
+  assert.ok(search.battles <= options.maxBattles);
+  assert.ok(search.advancedSwarmIterations >= 3);
+  assert.equal(search.promotionAttempts[0].extended, true);
+  assert.equal(search.matchValidation?.status, 'accepted');
+  assert.equal(search.persistentValidation?.incumbent?.samples, 8);
+  assert.equal(search.persistentValidation?.challenger?.samples, 8);
+  assert.equal(search.persistentValidation?.status, 'accepted');
+  assert.equal(result.sharedMemory.revision, 1);
+  assert.deepEqual(search.promotionAttempts, runSharedPSO(options).shared.promotionAttempts);
+});
+
 test('assistance preferences are limited only for helpers that can compete for an ally', () => {
   const run = (scene: ReturnType<typeof benchmarkScenario>) => framework().runPSO({
     ...scene, seed: scene.seed + 84191, difficulty: 'normal', deterministicSearch: true, maxBattles: 96,

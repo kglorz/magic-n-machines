@@ -424,7 +424,10 @@ export function runSharedPSO(options: SharedPSOOptions): PSOResultPayload {
   const persistentCost = 4 * match.length;
   const reserveReview = historicalLearning && (options.persistentBudgetMs ?? 0) > 0 &&
     maxBattles - diagnostics.battles >= persistentCost + 2 * match.length + 4 * training.length;
-  const trainingLimit = Math.max(diagnostics.battles, maxBattles - match.length * 2 - (reserveReview ? persistentCost : 0));
+  // Two challengers share the incumbent panel and its optional mirrored extension.
+  const reserveMatch = reserveReview ? Math.min(maxBattles - diagnostics.battles - persistentCost - 4 * training.length,
+    3 * (match.length + match.length / 2)) : 2 * match.length;
+  const trainingLimit = Math.max(diagnostics.battles, maxBattles - reserveMatch - (reserveReview ? persistentCost : 0));
   const beforeTraining = diagnostics.battles;
   const swarmSize = Math.max(2, Math.min(options.difficulty === 'hard' ? 5 : 4,
     Math.floor((trainingLimit - beforeTraining) / (2 * training.length))));

@@ -525,7 +525,13 @@ PsoResult search::run_tactical_trial(const PsoOptions& options, TacticalTrial va
     const auto persistent_cost = 4 * match.size();
     const bool reserve_review = options.historical_learning && options.persistent_budget_ms > 0 &&
         options.limits.max_battles - result.battles >= persistent_cost + 2 * match.size() + 4 * training.size();
-    const auto reserved = match.size() * 2 + (reserve_review ? persistent_cost : 0);
+    // Both challengers can request a mirrored extension. The second reuses
+    // the incumbent on both panels, so at most three profiles pay 1.5 panels.
+    // Keep room for the initial and first moved pair even at a low ceiling.
+    const auto remaining = options.limits.max_battles - result.battles;
+    const auto reserve_match = reserve_review ? std::min(remaining - persistent_cost - 4 * training.size(),
+        3 * (match.size() + (variant == TacticalTrial::no_mirror ? 0 : match.size() / 2))) : 2 * match.size();
+    const auto reserved = reserve_match + (reserve_review ? persistent_cost : 0);
     const auto training_budget = std::max(result.battles, options.limits.max_battles - std::min(options.limits.max_battles, reserved));
     // Reserve a full moved round before allocating the initial population.
     const auto available = training_budget - result.battles;
