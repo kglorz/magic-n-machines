@@ -127,7 +127,7 @@ import {
   isHexInTeamZone,
   isNeutralHex,
 } from '../engine/hex';
-import { previewArcherBarrage, previewOpeningArcherBarrage } from '../engine/simulator';
+import { previewArcherBarrage, previewOpeningArcherBarrage } from '../engine/framework/previews';
 import { CAMPAIGN_CONTROLLERS, type CombatControllers } from '../engine/combat/controllerPolicy';
 import { getArenaLayoutForFaction, resolveTeamClassSide } from '../engine/factions';
 import {

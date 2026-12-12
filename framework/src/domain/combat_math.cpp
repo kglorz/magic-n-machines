@@ -49,7 +49,15 @@ double clamp_margin(double value) {
 
 double reflection_damage_budget(double absorbed, double percent) {
     if (absorbed <= 0 || percent <= 0) return 0;
-    return round_fixed(absorbed * percent, 1000000.0);
+    return round_combat_precision(absorbed * percent);
+}
+
+double round_combat_precision(double value) {
+    return round_fixed(value, 1000000.0);
+}
+
+double round_hp_fraction(double value) {
+    return round_fixed(value, 10000.0);
 }
 
 double effective_movement_speed(double base_speed, MovementModifiers modifiers) {

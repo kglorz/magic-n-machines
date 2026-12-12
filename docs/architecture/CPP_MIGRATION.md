@@ -11,7 +11,7 @@ The starting point is the working rules-11 implementation, including the pending
 | Presentation and previews | `GameApp.tsx` builds a battle before displaying it. `battlePlayback.ts` reads ordered log and snapshot data. Training scenarios use the simulator with unit and timing overrides. The targeting preview also calls pure opening-target and barrage helpers. Replays may reuse stored results or regenerate them with saved inputs. |
 | Headless evaluation | GA and PSO invoke the same simulation entry point with recording disabled. `fitness.ts` adds bounded HP, strongest survivor and unit-count margins to a win indicator. Search orders candidates by win rate before fitness. Evaluation and policy promotion have separate seed suites and objectives. |
 | GA chromosome | An ordered list of placed class/tier/hex genes. `ga.ts` orchestrates initialization, screening, refinement, finalist evaluation, tournament selection and elitism. `formationOperators.ts` implements seeded generation, crossover, mutation and repair. `opponentArchive.ts` builds the sampled opponent portfolio. Canonical formation keys affect caching and duplicate control. Combat initializes its iteration order by sorting instance IDs with `localeCompare`. |
-| PSO particle | Three weights per deployed class in sorted class order, with position, velocity and a personal best. `pso.ts` applies an inertia schedule, 1.5 cognitive/social coefficients, ring-neighborhood best and bounded velocity/position. `tacticalProfile.ts` converts the vectors to weights used in combat. Paired holdouts choose live weights and a separate validation suite can nominate persistent challengers. |
+| PSO particle | A bounded vector indexed by deployed class, with position, velocity and personal best. `particleSwarm.ts` applies inertia, the 1.5 cognitive/social coefficients and the ring-neighborhood best. `tacticalProfile.ts` encodes class preferences. `sharedPso.ts` evaluates positions in paired battles and validates match and persistent profiles. |
 | Worker lifecycle | `ai.worker.ts` handles GA, PSO and Epoch validation. `aiWorkerClient.ts` owns one worker per call, terminates on abort and checks request IDs. The campaign rejects stale pipeline and policy results. Browser parallelism would need separate measurement and hosting support. |
 | Learning and persistence | `strategy.ts`, `intelligencePolicy.ts`, `epochValidation.ts` and `intelligenceEvaluation.ts` derive observations, archive and policy candidates. `progression.ts` commits completed Epochs and discards retries. `persistence.ts` preserves save versions, older geometry, rules and outcomes. |
 | H.I.M. | `explainer.ts` reads optimizer diagnostics and runs counterfactual battles. `narrative/` scores evidence and renders dialogue. Telemetry and optimizer payloads are compatibility contracts. |
@@ -44,7 +44,7 @@ The V8 CPU profile used the existing combat benchmark, including recording, head
 
 ## Build and verify
 
-The production browser app still uses the TypeScript simulator and search loops. Normal frontend development uses the existing npm commands. Framework builds use CMake 3.24 or newer, a C++20 compiler and either Ninja or a platform generator. [CMake downloads](https://cmake.org/download/) · [Ninja releases](https://github.com/ninja-build/ninja/releases)
+The production browser app loads the C++20 framework built with Emscripten. The npm development and production commands compile the WebAssembly modules before launching Vite. Native research builds use CMake 3.24 or newer, a C++20 compiler, and a compatible generator. [Windows setup and verification](../development/WINDOWS_WASM.md)
 
 From the repository root on Windows with MinGW GCC on PATH:
 
@@ -88,10 +88,62 @@ All three TypeScript runs produced the same 16 full trace hashes. The runs used 
 
 Google Benchmark 1.9.5 recorded these timings on the Windows host using GCC 14.2.0. A full-engine speedup measurement requires the native combat loop and browser integration.
 
-## Remaining migration
+## Rules-13 combat engine
 
-Production cutover depends on porting battle initialization and tick execution, including passives, Supers, deferred projectiles and fields, terminal states, snapshots and ordered telemetry. The search ports still need the full GA evaluation loop and history sampling and the full PSO training, holdout and tactical profile lifecycle. Complete the live worker ABI, campaign/replay/Codex integration, independent native research runner and paired full-engine benchmarks after those ports have parity. Keep the TypeScript reference in place through event-level verification.
+[`CombatBattle`](../../framework/include/mnm/magic_machines/combat.hpp) runs a battle from a formation, tactical profiles, controller selections and a seed. `step()` advances the same 50 ms tick used by `run()`. Incremental clients can read the unit state, traveling retaliation projectiles and ordered mechanics events. The headless runner uses the same seeded order and can execute with event recording disabled. Both modes are independent of the DOM and asset pipeline.
 
-The live tactical search now uses a shared class vector and candidate-perspective paired trials. The native particle update kernel is still a component parity target. The native scheduler will also need the shared scenario inputs, budget checks, incumbent comparison and versioned memory contract. [Shared tactical intelligence](SHARED_TACTICAL_INTELLIGENCE.md)
+The engine uses v5 board geometry, live rules-13 class values and cast timing, and the basic, advanced and legacy tactical controllers under those live rules. It owns occupancy, movement, unit state, attack and defense, mana and synergy, class abilities, control and movement locks, retaliation, frost fields, Overclock, Sudden Death, fitness and telemetry. The rules-13 legacy controller setting selects tactics. It uses the same rules-13 native battle loop.
+
+The reference simulation orders the roster with JavaScript collation while some tactical ties use ordinal IDs. When importing a reference battle, pass its sorted roster ranks in `Deployment::iteration_order`. Native callers can use the default ordinal roster order for their own seeded scenarios.
+
+The [battle parity runner](../../tools/benchmarks/combatParity.ts) executes the TypeScript reference and the native or WebAssembly probe independently. It compares combat state after every tick, projectile travel, ordered defeats, tactical decisions and their scores, results, the pre-Sudden Death fitness snapshot, and unit, team and research telemetry. Fixtures exercise all classes and tiers, the three controllers, research profiles and overrides, seeded formations, training tails, Overclock, and simultaneous Sudden Death. The probe also compares the final results of its incremental and headless modes.
+
+Build and run from the repository root. Use the executable without `.exe` on platforms that omit the suffix.
+
+```powershell
+cmake -S framework -B build/framework/combat-release -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
+cmake --build build/framework/combat-release --target mnm_combat_probe
+node --import tsx tools/benchmarks/combatParity.ts build/framework/combat-release/mnm_combat_probe.exe
+node --import tsx tools/benchmarks/combatParity.ts build/framework/combat-release/mnm_combat_probe.exe --bench
+```
+
+With Emscripten active, build the same target in an Emscripten build directory and pass `mnm_combat_probe.mjs` to the parity runner. The `--filter` option selects cases by name. The throughput runner uses the 16 existing live combat benchmark cases and times five native samples with event recording disabled.
+
+The native GCC 14.2 and Emscripten 4.0.16 release builds each matched all 136 battles and 382,149 comparison rows. The existing primitive probe matched 14,006 rows on both builds. The before and after TypeScript combat benchmarks had identical hashes for all 16 live battles. Native CTest passed all seven tests. The TypeScript repository suite passed 277 of 278 tests, with the existing missing Asset Forge Knight portrait fixture accounting for the failure. The production web build passed. TypeScript lint reported existing Asset Studio interface errors.
+
+On the Windows Intel Core i5-1155G7 test host, the median native sample completed 244.6 battles per second at 4.09 ms per battle and 111,795 simulation ticks per second. Each of the five samples ran 400 battles in a single thread. The same 16 cases in the TypeScript headless runner took a median 55.91 ms per battle, or 17.9 battles per second. Native event and research recording and TypeScript snapshots, logs and telemetry were disabled for timing. The native runner continued to collect its standard combat counters.
+
+## Native optimization
+
+[`search.hpp`](../../framework/include/mnm/magic_machines/search.hpp) exposes the full Machine GA, shared tactical PSO, and Machine Epoch review. All repeated fitness evaluations use `CombatBattle` in C++. The native GA preserves population seeding, opponent sampling, the player behavior model, elite retrieval, screening, refinement, finalist evaluation, and generation updates. Epoch review validates and curates the Machine strategy archive and compares the incumbent and challenger search policies against seeded scenarios.
+
+The shared PSO encodes one class profile, pairs trials across both candidate sides, and uses the same ring update and fitness ordering as the reference. It also handles match and persistent validation, stagnation, contextual retrieval, migration candidates, and tactical memory promotion. `apply_shared_tactics` controls which army receives the shared profile and which uses the basic controller. The search itself evaluates both sides even when only one army receives its result.
+
+Set `limits.deterministic` and `limits.max_battles` on the native options for reproducible evaluation-count runs. GA and PSO take explicit seeds. Cached trials reuse fitness results and do not consume the battle cap. For an Epoch review governed entirely by the evaluation cap, use an infinite `budget_ms`. The production-style time budgets remain available. Schema-2 tactical migration candidates are promoted to the current profile schema for evaluation. The native warm-start path also uses current-schema dimensions when importing a schema-2 alternative.
+
+The optimizer parity runner records TypeScript results first and compares the native or WebAssembly release against the recording. From the repository root, use a Release framework build with testing enabled.
+
+```powershell
+cmake -S framework -B build/framework/combat-release -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
+cmake --build build/framework/combat-release --target mnm_search_probe
+node --import tsx tools/benchmarks/searchParity.ts --record > typescript-search.json
+node --import tsx tools/benchmarks/searchParity.ts --compare typescript-search.json build/framework/combat-release/mnm_search_probe.exe
+```
+
+For WebAssembly, pass the built `mnm_search_probe.mjs` instead. The suite compares ordered GA chromosomes, fitness histories, evaluation and cache counts, PSO profiles and validation decisions, and strategic review output. Native-only budget cases check that the capped search returns the available result and preserves the incumbent policy on an interrupted review.
+
+The native and WebAssembly release builds each matched all 12 recorded TypeScript cases. Each timing below includes combat and uses the same seed and search budget for both implementations. The review performed 100 archive battles and 366 policy battles. PSO updates exclude the initial swarm evaluation.
+
+| Case | Completed work | Native battle evaluations | Native | TypeScript |
+| --- | --- | ---: | ---: | ---: |
+| GA, fresh search | 4 generations | 42 | 405 ms | 2,885 ms |
+| GA, progression with history and an elite | 2 generations | 42 | 977 ms | 4,838 ms |
+| Shared PSO, fresh search | 3 swarm updates | 68 | 882 ms | 3,240 ms |
+| Shared PSO, contextual warm start | 6 swarm updates | 186 | 3,765 ms | 13,703 ms |
+| Machine strategic review | 3 archive candidates reviewed, 1 validated | 466 | 10,597 ms | 46,579 ms |
+
+## Browser integration and reference coverage
+
+The ABI 1 browser worker runs Machine search, shared tactical search, Epoch review, and seeded battles against native combat. Battle playback, rendering, and browser saves use TypeScript. Packed combat events and snapshots feed the playback, report, and Codex adapters. The standalone parity tools and historical balance profiles still use the TypeScript references. Combat logs and some visual-effect payloads require further adapter parity work before these references can be retired. [Shared tactical intelligence](SHARED_TACTICAL_INTELLIGENCE.md)
 
 After parity, run paired ablations before changing search behavior. For GA, compare fixed versus adaptive opponent sampling at the same simulation budget. For PSO, measure whether the paired holdout selects tactical profiles that improve performance on unseen formations across more seeds. The existing balance and intelligence suites provide starting partitions for those comparisons.

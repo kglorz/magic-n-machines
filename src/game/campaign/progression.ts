@@ -2,7 +2,7 @@ import { clonePSOProfile, COMBAT_RULES_VERSION, computeTeamSynergyRanks } from '
 import { cloneFormation, getBattleValorReward, getInvestedValor, getSpaceCapForYear, FINAL_CAMPAIGN_YEAR } from '../engine/economy';
 import { getEpochWinner, recordYearChronicle } from '../engine/epochChronicle';
 import { BATTLEFIELD_CONFIG } from '../engine/hex';
-import { campaignPolicy, commitIntelligence } from '../engine/optimization/intelligencePolicy';
+import { campaignPolicy, commitIntelligence, isCurrentPolicy } from '../engine/optimization/intelligencePolicy';
 import type { IntelligenceUpdate } from '../engine/optimization/intelligenceTypes';
 import { battleIdentity, legalDeployment, uniqueBattleRecords } from '../engine/optimization/strategy';
 import { createEmptyNarrativeHistory, recordNarrativeHistoryEntry } from '../engine/narrative/NarrativeHistory';
@@ -27,6 +27,7 @@ export function createYearLog(currentState: CampaignState, res: BattleResult): Y
       currentState.lastPsoStats.sharedMemory.revision !== currentState.sharedTactics?.revision ||
       currentState.lastPsoStats.sharedMemory.reviewedEpoch !== currentState.sharedTactics?.reviewedEpoch ||
       currentState.lastPsoStats.sharedMemory.migrationCandidates.length !== currentState.sharedTactics?.migrationCandidates.length ||
+      currentState.lastPsoStats.shared?.warmAlternatives ||
       currentState.lastPsoStats.shared?.contextualProfileAccepted
     ) ? {
       sharedTacticsBefore: currentState.sharedTactics,
@@ -43,8 +44,6 @@ export function createYearLog(currentState: CampaignState, res: BattleResult): Y
     optimizerStats: currentState.lastGaStats ? {
       candidates: currentState.lastGaStats.candidateCount, classAppearances: currentState.lastGaStats.classAppearances,
     } : undefined,
-    tacticalRevision: currentState.lastPsoStats?.aiTacticalChallenger,
-    tacticalValidationAttempted: currentState.lastPsoStats?.aiCampaignValidationBattles !== undefined || undefined,
     epoch: currentState.epoch,
     year: currentState.year,
     playerFormation: cloneFormation(currentState.playerFormation),
@@ -114,6 +113,9 @@ export function applyBattleOutcome(
   if (yearLog.epoch !== prev.epoch || yearLog.year !== prev.year || yearLog.seed !== prev.battleSeed || res.seed !== yearLog.seed
     || prev.currentEpochLogs.some((log) => log.year === prev.year)
     || prev.trainingHistory.some((log) => log.epoch === prev.epoch && log.year === prev.year)) return prev;
+  if (yearLog.sharedTacticsAfter && (yearLog.tacticalSearch?.termination === 'cancelled' ||
+      yearLog.sharedTacticsBefore?.revision !== prev.sharedTactics?.revision ||
+      yearLog.sharedTacticsAfter.revision < (prev.sharedTactics?.revision ?? 0))) return prev;
   if (yearLog.budget && (!legalDeployment(yearLog.playerFormation, 'player', yearLog.budget.armyCapacity, yearLog.budget.playerValor)
     || !legalDeployment(yearLog.aiFormation, 'ai', yearLog.budget.armyCapacity, yearLog.budget.aiChips))) return prev;
   const playerWon = res.winner === 'player';
@@ -238,17 +240,28 @@ function resetEpochBoard(prev: CampaignState, seedOffset: number): CampaignState
   };
 }
 
+function matchesReview(state: CampaignState, logs: YearLog[], update: IntelligenceUpdate) {
+  const revision = campaignPolicy(state, update.policy.difficulty).revision;
+  return isCurrentPolicy(update.policy) && logs.length > 0 && logs.length === update.sourceBattleIds.length &&
+    logs.every((log, i) => battleIdentity(log) === update.sourceBattleIds[i] &&
+      log.epoch === update.sourceEpoch && log.seed === update.sourceSeeds?.[i]) &&
+    update.baseRevision === revision &&
+    update.policy.revision === revision + Number(update.decision.status === 'accepted') &&
+    (state.intelligence?.lastUpdate?.sourceEpoch ?? 0) < update.sourceEpoch;
+}
+
 export function advanceEpoch(prev: CampaignState, update?: IntelligenceUpdate, pendingDifficulty?: Difficulty): CampaignState {
   if (!canAdvanceEpoch(prev)) return prev;
-  const reviewed = update?.sourceEpoch === prev.epoch && update.sourceBattleIds.join() === prev.currentEpochLogs.map(battleIdentity).join();
+  const reviewed = update?.sourceEpoch === prev.epoch && matchesReview(prev, prev.currentEpochLogs, update);
   const intelligence = reviewed ? commitIntelligence(prev, update) : prev.intelligence;
 
   return {
     ...resetEpochBoard(prev, 7919),
     epoch: prev.epoch + 1,
-    trainingHistory: uniqueBattleRecords([...prev.trainingHistory, ...prev.currentEpochLogs]),
+    // Undo snapshots only apply inside the active Epoch.
+    trainingHistory: uniqueBattleRecords([...prev.trainingHistory, ...prev.currentEpochLogs])
+      .map(({ sharedTacticsBefore, sharedTacticsAfter, ...record }) => record),
     intelligence,
-    lastBestAiWeights: intelligence?.policy.tacticalWeights ?? prev.lastBestAiWeights,
     pendingIntelligenceEpoch: !reviewed && pendingDifficulty ? { epoch: prev.epoch, difficulty: pendingDifficulty } : undefined,
     lastGaStats: null,
     lastPsoStats: null,
@@ -259,17 +272,9 @@ export function finishIntelligenceReview(prev: CampaignState, update: Intelligen
   const pending = prev.pendingIntelligenceEpoch;
   if (prev.screen === 'TITLE' || pending?.epoch !== update.sourceEpoch || prev.epoch !== update.sourceEpoch + 1) return prev;
   const reviewedLogs = prev.trainingHistory.filter((log) => log.epoch === update.sourceEpoch);
-  if (reviewedLogs.map(battleIdentity).join() !== update.sourceBattleIds.join()) return prev;
-  const incumbent = campaignPolicy(prev, pending.difficulty);
-  const canAdopt = prev.phase === 'PLAN' && prev.year === 1 && prev.currentEpochLogs.length === 0;
-  const defer = !canAdopt && update.decision.status === 'accepted';
-  const intelligence = commitIntelligence(prev, defer ? {
-    ...update, policy: incumbent,
-    tacticalCandidates: update.tacticalRevisions.filter((profile) => profile.previousProfileId === incumbent.tacticalProfileId),
-    tacticalRevisions: prev.intelligence?.tacticalRevisions ?? [],
-    decision: { ...update.decision, status: 'deferred' },
-  } : update);
-  return { ...prev, intelligence, pendingIntelligenceEpoch: undefined, lastBestAiWeights: intelligence.policy.tacticalWeights };
+  if (!matchesReview(prev, reviewedLogs, update)) return prev;
+  // An in-flight battle already owns its deployment. Future searches read the new policy.
+  return { ...prev, intelligence: commitIntelligence(prev, update), pendingIntelligenceEpoch: undefined };
 }
 
 export function retryEpoch(prev: CampaignState): CampaignState {

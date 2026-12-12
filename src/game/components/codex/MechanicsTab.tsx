@@ -546,10 +546,10 @@ export const MechanicsTab: React.FC<MechanicsTabProps> = ({
         return <AlgorithmGuide mode="ga" />;
 
       case 'tactical_recalibration':
-        return <AlgorithmGuide mode="enemy_pso" />;
+        return <AlgorithmGuide mode="shared_pso" />;
 
       case 'humanity_countermeasures':
-        return <AlgorithmGuide mode="humanity_pso" />;
+        return <AlgorithmGuide mode="tactical_application" />;
 
       case 'battle_debrief_mvp':
         return (

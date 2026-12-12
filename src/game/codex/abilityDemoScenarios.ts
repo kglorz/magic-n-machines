@@ -18,7 +18,7 @@ import {
   isValidHex,
   offsetToAxial,
 } from '../engine/hex';
-import { runBattleSimulation } from '../engine/simulator';
+import { runBattleSimulation } from '../engine/framework/combat';
 import { CAMPAIGN_CONTROLLERS, type CombatControllers } from '../engine/combat/controllerPolicy';
 import type {
   AxialCoord,

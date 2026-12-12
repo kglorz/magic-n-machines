@@ -316,12 +316,12 @@ export const STRATEGIC_TEMPLATES: readonly StrategicTemplateSpec[] = [
     requiredEvidence: ['repeated_formation'],
     compatibleOutcomes: ['ai'],
     statement:
-      'You repeat the same battle array expecting a different outcome. My evolutionary archive exploited your predictability.',
+      'I recognize this formation. My legions prevailed against it this time.',
     compactStatement:
-      'You deployed a familiar array, allowing my archive to counter it.',
+      'Your familiar formation fell this time.',
     observationLabel: 'Observed vulnerability',
     observationTitle: 'Formation predictability',
-    proposedResponse: 'Lock proven counter-formations',
+    proposedResponse: 'Retest this deployment',
     responseStatus: 'candidate',
   },
   {
@@ -417,7 +417,7 @@ export const STRATEGIC_TEMPLATES: readonly StrategicTemplateSpec[] = [
     statement:
       'You overhauled your battle composition to evade my archive. Adaptability buys time, not salvation.',
     compactStatement:
-      'You shifted army composition to evade my archive; updating counter-models.',
+      'Your army has changed. I will test my counters.',
     observationLabel: 'Observed pattern',
     observationTitle: 'Strategic adaptation',
     proposedResponse: 'Evaluate emerging human synergies',

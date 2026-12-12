@@ -3,7 +3,6 @@
 ## Behavior before the update
 
 - GA searched legal deployments with seeded random, template and synergy starts. It also seeded recent committed Machine victories, treating outcomes under current rules as a proxy for formation quality. It sampled recent, difficult, diverse and synthetic opponents and scored candidates in screening, refinement and finalist passes. The difficulty-specific population, generation and deadline settings were fixed across Epochs.
-- PSO searched three existing dimensions per deployed class. Machine PSO used the revealed matchup after formation selection, and optional Humanity PSO followed against the selected Machine battle profile. Both used separate paired matchup-validation seeds. Campaign weights always returned the incumbent and both campaign validation flags were hardcoded false.
 - Both optimizers called the shared simulator with reduced recording. They used request-local caches and wall-clock deadlines. The browser worker sent progress and results, and the UI ignored superseded pipeline responses.
 - Each Year recorded a result in the current Epoch. Winning an Epoch and advancing committed those records to training history. Year retry removed the current result and recomputed rewards; Epoch retry cleared provisional Years. Replay and Codex used playback or independent simulations. Save migration retained original battlefield and rules information for legacy observations.
 - The economy controlled army space and upgrades. Both sides started each Epoch without earned resources. Existing Year rewards granted Valor and the UI named Machine Valor Chips. Three consecutive losses temporarily lowered effective difficulty by one step.
@@ -12,18 +11,24 @@
 ## Campaign learning
 
 - The Year log is the historical record. New logs carry deployment budgets, actual tactical weights, active synergies and available team and tactical telemetry. Older formations still contribute to composition modeling when their coordinates can be migrated. Outcome rankings require matching combat rules, and archive trials require an observed legal budget.
-- Each policy snapshot pins the archive, tactical profile, recency-weighted player model, historical record IDs, benchmark version and search configuration. GA can warm-start with a legal archived formation or deploy a scaled version of its strategic pattern. GA sees the opposing side's budget and historical evidence before selecting the army. PSO sees the lineup after GA finishes.
+- Each strategic policy snapshot pins the formation archive, recency-weighted player model, historical record IDs, benchmark version and search configuration. The campaign stores tactical memory separately. GA uses its incumbent as a fixed input and can warm-start with a legal archived formation or deploy a scaled version of its strategic pattern. The shared swarm sees the lineup after GA finishes.
 - PSO searches one shared profile with three Knight preferences and four per other deployed class. Candidate and incumbent face the same reference opponents from both sides. Broader validation controls whether match changes persist. The campaign stores one shared incumbent and up to four validated alternatives. [Shared tactical intelligence](SHARED_TACTICAL_INTELLIGENCE.md)
-- A background worker starts policy review after the final Year of a won Epoch. The Chronicle can be opened and progression can continue during review. A completed review can activate at the boundary or during Year 1 preparation before the battle pipeline starts. After deployment starts, validated candidates remain available for the next review. Only advancing commits the source records. Retries discard provisional records and their tactical candidates.
-- The shared swarm uses the former combined search budget when both armies apply tactics. Broader validation can use an additional 850 ms. Epoch review keeps its 20-second worker allowance, including up to four seconds for archive trials. It evaluates strategic changes with a fixed shared tactical profile.
+- A background worker starts policy review after the final Year of a won Epoch. The Chronicle can be opened and progression can continue during review. The worker can finish before advancement or during the following Epoch. Advancing saves the source records and any pending review so a reload can restart it. The campaign checks the source Epoch, battle IDs and seeds, policy versions and incumbent revision before committing a result. An accepted update affects future deployments. An army already in preparation keeps its original settings. A rejected or incomplete review leaves the active policy intact. The last eight review decisions are retained.
+- Each review reassesses the least recently validated eligible deployment alongside new formations, up to six trials of distinct deployments. A complete failed trial removes the entry from the candidate archive. Only a successful paired policy review can replace the deployed archive. Validation records wins by matchup so the GA can prefer effective counters and skip poor matches. A change in player composition reduces reuse. Random starts remain part of every full population.
+- Difficulty controls search limits. The Epoch number identifies observations and schedules reassessment. It grants no extra generations, particles, or promotion advantage. Old saves can still contain a search Epoch field.
+- The shared swarm uses the difficulty budget and applies its result according to each army's setting. Broader validation can use an additional 850 ms. Epoch review keeps its 20-second worker allowance, including up to four seconds for archive trials. It evaluates strategic changes with a fixed shared tactical profile.
 - Both challengers and incumbents face the same promotion fixtures, seeds and reviewed difficulty. Promotion requires at least a 0.02 absolute gain on the normalized 0–1 fitness scale, no overall win-rate decline, and limits on sampled category, worst-category and survivability regression. Incomplete trials retain the incumbent. The invariant applies to these paired trials under the benchmark's search limits.
 
 ## Search and adaptation in rules version 11
 
 - The opening GA screen compares legal candidates on the same opponent and seed subset. A cutoff returns a scored candidate from the deepest available comparison. The population includes mono-class and two-class variants and tries both wide and concentrated tier spending.
-- Live opponent modeling uses completed Years in the current Epoch and observed battles from previous Epochs. The held-out policy review still evaluates campaign promotion separately. Player class shares, tier investment, synergy rank, and formation geometry inform complete legal trials at the upcoming Year's budget. Predictability is smoothed across recent strategy changes and blends the weight targets for recent, difficult, diverse and synthetic opponents.
+- Live opponent modeling uses completed Years in the current Epoch and up to 40 historical battles referenced by the accepted policy. The held-out policy review still evaluates campaign promotion separately. Player class shares, tier investment, synergy rank, and formation geometry inform complete legal trials at the upcoming Year's budget. Predictability is smoothed across recent strategy changes and blends the weight targets for recent, difficult, diverse and synthetic opponents.
 - PSO keeps the strongest training candidates for independent paired matchup validation. The incumbent remains active if the search ends before a complete updated round. The cross-matchup panel controls permanent tactical promotion.
 - The collapsed Battle Report technical panel identifies evaluated populations, selected GA stage, cutoff status, and PSO iterations and gains. Research runs can compare the individual opponent model, GA, PSO and gameplay changes through `npm run benchmark:balance`.
+
+## Cross-Epoch verification
+
+[The retention comparison](../research/EPOCH_LEARNING.md) measures changing and returning opponents with identical evaluation caps. The campaign test also checks promotion, reassessment, retry, late review delivery, save slots and reloads through Epoch 3.
 
 ## Developer benchmark
 
@@ -33,11 +38,11 @@ npm run --silent benchmark:intelligence -- --full-holdout > intelligence-full.js
 npm run --silent benchmark:intelligence -- --live-search > intelligence-timed.json
 ```
 
-The command prints a readable table to standard error and machine-readable results to standard output. The default runs compact deterministic searches and records wall time. The timed option exercises live preparation limits and the Epoch review deadline. The baseline uses fresh tactical information. Persistent learning adds validated archive and tactical memory. Full progression adds prediction, portfolio sampling, pattern transfer and capped GA search growth.
+The command prints a readable table to standard error and machine-readable results to standard output. The default runs compact deterministic searches and records wall time. The timed option exercises live preparation limits and the Epoch review deadline. The baseline uses fresh tactical information. Persistent learning adds validated archive and tactical memory. Full progression adds prediction, portfolio sampling and pattern transfer.
 
 The promotion and default holdout partitions each cover all ten archetypes and all five Years, with two seeds per scenario. The extended holdout covers every archetype in every Year. Training, tactical validation, archive validation, promotion and holdout each have separate seed streams. The holdout is only read by the developer benchmark. The paired bootstrap samples scenario clusters because the two seeds for the same formation are related. Treat the resulting interval as descriptive when the suite contains just ten independent scenarios.
 
-## Measured five-Epoch experiment
+## Historical five-Epoch experiment before removal of Epoch-based search growth
 
 Each cell gives Machine holdout win rate and normalized fitness across 20 trials.
 

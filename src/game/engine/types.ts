@@ -2,7 +2,7 @@ import type { AbilityCastId, AbilityCastKind, AbilityCastPhase } from './casting
 import type { TeamSynergyRanks } from './classes';
 import type { CombatPolicyIdentity } from './combat/controllerPolicy';
 import type { TacticalDecision } from './combat/tacticalController';
-import type { CampaignIntelligence, TacticalRevision } from './optimization/intelligenceTypes';
+import type { CampaignIntelligence } from './optimization/intelligenceTypes';
 import type { SharedTacticalMemory } from './optimization/sharedTacticalMemory';
 import type { SharedPSODiagnostics } from './optimization/sharedPso';
 
@@ -489,8 +489,6 @@ export interface YearLog {
   battleId?: string;
   recordedAt?: number;
   budget?: { armyCapacity: number; playerValor: number; aiChips: number };
-  tacticalRevision?: TacticalRevision;
-  tacticalValidationAttempted?: boolean;
   activeSynergies?: Record<Team, TeamSynergyRanks>;
   telemetry?: Pick<BattleTelemetrySummary, 'teams' | 'tactical' | 'enteredSuddenDeath'>;
   optimizerStats?: { candidates: number; classAppearances: Record<UnitClassId, number> };
@@ -531,7 +529,6 @@ export interface GAProgress {
 }
 
 export interface PSOProgress {
-  stage: 'AI' | 'PLAYER' | 'SHARED';
   iteration: number;
   totalIterations: number;
   bestFitness: number;
@@ -557,6 +554,15 @@ export interface GAResultPayload {
     averageSimulationMs: number;
     selectionStage: 'fallback' | 'screen' | 'refinement' | 'finalist';
     compositionDiversity: number;
+    stopReason?: 'completed' | 'deadline' | 'evaluation_budget' | 'cancelled';
+    diversity?: { compositions: number; formations: number; largestComposition: number }[];
+    duplicateRetries?: number;
+    mutationBoosts?: number;
+    randomStarts?: number;
+    historicalStarts?: number;
+    eliteEvaluations?: number;
+    tacticalRevision?: number;
+    tacticsChanged?: boolean;
   };
   formation: PlacedUnit[];
   fitness: number;
@@ -575,45 +581,10 @@ export interface GAResultPayload {
   cutoffReason: 'completed' | 'deadline' | 'none';
 }
 
-export interface PSOSearchDiagnostics {
-  profileSource?: 'fixed' | 'searched' | 'reused' | 'fallback';
-  trainingSeedList?: number[];
-  validationSeedList?: number[];
-  configuredParticles: number;
-  particlesEvaluated: number;
-  configuredIterations: number;
-  completedIterations: number;
-  initialFitness: number | null;
-  bestTrainingFitness: number | null;
-  finalFitness: number | null;
-  fitnessImprovement: number | null;
-  validationSamples: number;
-  optimizedParameters: Partial<ClassPSOProfile>;
-}
-
 export interface PSOResultPayload {
-  shared?: SharedPSODiagnostics;
-  sharedMemory?: SharedTacticalMemory;
-  sharedProfile?: ClassPSOProfile;
-  diagnostics?: { ai?: PSOSearchDiagnostics; player?: PSOSearchDiagnostics };
-  aiTacticalChallenger?: TacticalRevision;
-  aiCampaignValidationMs?: number;
-  aiCampaignValidationBattles?: number;
-  aiWeights: ClassPSOProfile;
-  playerWeights: ClassPSOProfile;
-  aiCampaignWeights: ClassPSOProfile;
-  playerCampaignWeights: ClassPSOProfile;
-  aiValidated: boolean;
-  playerValidated: boolean;
-  aiCampaignValidated: boolean;
-  playerCampaignValidated: boolean;
-  aiDefaultFitness: number;
-  aiIncumbentFitness: number;
-  aiTunedFitness: number;
-  playerDefaultFitness: number;
-  playerIncumbentFitness: number;
-  playerTunedFitness: number;
-  validationSeeds: number;
+  shared: SharedPSODiagnostics;
+  sharedMemory: SharedTacticalMemory;
+  sharedProfile: ClassPSOProfile;
   cacheHits: number;
   cacheMisses: number;
   cutoffReason: 'completed' | 'deadline' | 'none';
@@ -710,14 +681,12 @@ export interface BattleExplanation {
     validated: boolean;
     summary: string;
     weightChanges: PsoWeightChange[];
-    playerWeightChanges?: PsoWeightChange[];
     postBattleObservations: string[];
     pendingNote: string;
   };
   himReport?: {
     ga: HimIntelBlock;
-    enemyPso: HimIntelBlock;
-    humanityPso: HimIntelBlock;
+    sharedPso: HimIntelBlock;
     telemetry: HimIntelBlock;
   };
 }
@@ -739,7 +708,7 @@ export interface GameSettings {
   showCoordinates: boolean;
   showRangeOverlay: boolean;
   showFacingArcs: boolean;
-  autoTunePlayer: boolean;
+  applySharedTacticsToPlayer: boolean;
   soundEnabled: boolean;
 }
 
@@ -772,8 +741,6 @@ export interface CampaignState {
   lastKnownAiFormation: PlacedUnit[];
   playerWeights: ClassPSOProfile;
   aiWeights: ClassPSOProfile;
-  lastBestAiWeights: ClassPSOProfile;
-  lastBestPlayerWeights: ClassPSOProfile;
   currentEpochLogs: YearLog[];
   trainingHistory: YearLog[];
   battleSeed: number;

@@ -3,7 +3,7 @@ import { CLASS_BALANCE, CLASS_DEFS, getDefaultPSOProfile } from '../src/game/eng
 import { deploymentHex, CENTER_ROW, BATTLEFIELD_CONFIG } from '../src/game/engine/hex';
 import { runBattleSimulation } from '../src/game/engine/simulator';
 import { runGeneticAlgorithm } from '../src/game/engine/ga';
-import { runDualPSO } from '../src/game/engine/pso';
+import { runSharedPSO } from '../src/game/engine/optimization/sharedPso';
 import { PlacedUnit, Team, Tier, UnitClassId, YearLog } from '../src/game/engine/types';
 
 function makeUnit(id: string, team: Team, classId: UnitClassId, tier: Tier, depth: number, laneOffset: number): PlacedUnit {
@@ -510,14 +510,11 @@ function benchmarkGaPso() {
 
   const psoRuns = (['normal', 'hard'] as const).map((difficulty) => {
     const t0 = performance.now();
-    const res = runDualPSO({
+    const res = runSharedPSO({
       playerFormation: SCENARIOS[2].player,
       aiFormation: SCENARIOS[2].ai,
-      previousAiWeights: weights,
-      previousPlayerWeights: weights,
       epoch: 2,
       year: 5,
-      autoTunePlayer: true,
       difficulty,
       isOverclock: true,
       seed: 777,
@@ -528,8 +525,7 @@ function benchmarkGaPso() {
       wallMs,
       battlesSimulated: res.battlesSimulated,
       cutoffReason: res.cutoffReason,
-      aiValidated: res.aiValidated,
-      playerValidated: res.playerValidated,
+      matchValidation: res.shared.matchValidation?.status,
     };
   });
 

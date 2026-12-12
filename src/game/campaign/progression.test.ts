@@ -4,7 +4,7 @@ import { deploymentHex } from '../engine/hex';
 import { createInitialCampaignState, exportSaveJson, getDefaultSettings, importSaveJson } from '../engine/persistence';
 import { runBattleSimulation } from '../engine/simulator';
 import { campaignPolicy, initialPolicy } from '../engine/optimization/intelligencePolicy';
-import { BENCHMARK_VERSION, type IntelligenceUpdate, type TacticalRevision } from '../engine/optimization/intelligenceTypes';
+import type { IntelligenceUpdate } from '../engine/optimization/intelligenceTypes';
 import { battleIdentity } from '../engine/optimization/strategy';
 import type { BattleExplanation, CampaignState } from '../engine/types';
 import { advanceEpoch, advanceYear, applyBattleOutcome, canAdvanceEpoch, createYearLog, finishIntelligenceReview, isEpochComplete, retryEpoch, retryYear } from './progression';
@@ -103,33 +103,35 @@ test('duplicate results, Epoch retries, and stale reviews cannot commit campaign
   assert.deepEqual(retryEpoch(finished).balanceStats, forces.balanceStats);
   const closing = { ...finished, playerWins: 3 };
   const incumbent = initialPolicy('normal');
-  const weights = { ...incumbent.tacticalWeights, knight: { ...incumbent.tacticalWeights.knight, w_engagement: 0.65 } };
   const validation = { status: 'accepted', runtimeMs: 1, simulations: 40 } as const;
-  const tactic: TacticalRevision = { id: 'revision-1', revision: 1, sourceEpoch: 1, sourceYear: 1, weights,
-    validation, rulesVersion: incumbent.rulesVersion, battlefieldVersion: incumbent.battlefieldVersion,
-    benchmarkVersion: BENCHMARK_VERSION, promotedAt: 10 };
-  const policy = { ...incumbent, revision: 1, searchEpoch: 2, historyIds: [battleIdentity(log)],
-    tacticalWeights: weights, tacticalProfileId: tactic.id };
+  const policy = { ...incumbent, revision: 1, searchEpoch: 2, historyIds: [battleIdentity(log)] };
   const review: IntelligenceUpdate = {
-    sourceEpoch: 1, sourceBattleIds: [battleIdentity(log)], policy,
-    candidateArchive: [], tacticalCandidates: [], tacticalRevisions: [tactic],
-    decision: validation, archiveEvaluated: 0, archiveValidated: 0, tacticalEvaluated: 1,
+    sourceEpoch: 1, sourceBattleIds: [battleIdentity(log)], sourceSeeds: [log.seed], baseRevision: 0, policy,
+    candidateArchive: [],
+    decision: validation, archiveEvaluated: 0, archiveValidated: 0,
   };
   const awaiting = advanceEpoch(closing, undefined, 'normal');
   assert.equal(awaiting.trainingHistory.length, 1);
   assert.equal(campaignPolicy(awaiting, 'normal').revision, 0);
   assert.equal(finishIntelligenceReview(awaiting, { ...review, sourceBattleIds: ['different battle'] }), awaiting);
+  assert.equal(finishIntelligenceReview(awaiting, { ...review, sourceSeeds: [log.seed + 1] }), awaiting);
+  assert.equal(finishIntelligenceReview(awaiting, { ...review, baseRevision: 1 }), awaiting);
+  assert.equal(finishIntelligenceReview(awaiting, { ...review, policy: { ...policy, searchVersion: -1 } }), awaiting);
+  const rejected = finishIntelligenceReview(awaiting, { ...review, policy: { ...policy, revision: 0 },
+    decision: { ...validation, status: 'retained' } });
+  assert.deepEqual(rejected.intelligence?.policy, incumbent);
+  assert.equal(rejected.intelligence?.lastUpdate?.decision.status, 'retained');
   const learned = finishIntelligenceReview(awaiting, review);
   assert.equal(learned.intelligence?.policy.revision, 1);
-  assert.deepEqual(learned.lastBestAiWeights, weights);
+  assert.equal(learned.sharedTactics, awaiting.sharedTactics);
   const restored = importSaveJson(exportSaveJson(learned, getDefaultSettings()))!.campaign;
-  assert.equal(campaignPolicy(restored, 'normal').tacticalProfileId, tactic.id);
-  assert.deepEqual(restored.intelligence?.tacticalRevisions, [tactic]);
+  assert.deepEqual(campaignPolicy(restored, 'normal'), policy);
+  assert.deepEqual(restored.sharedTactics, learned.sharedTactics);
   assert.equal(finishIntelligenceReview(learned, review), learned);
   assert.equal(advanceEpoch(learned), learned);
   const deployed = { ...awaiting, phase: 'BATTLE' as const };
-  const deferred = finishIntelligenceReview(deployed, review);
-  assert.equal(deferred.intelligence?.policy.revision, 0);
-  assert.equal(deferred.intelligence?.lastUpdate?.decision.status, 'deferred');
-  assert.deepEqual(deferred.intelligence?.pendingTactics, [tactic]);
+  const late = finishIntelligenceReview(deployed, review);
+  assert.equal(late.intelligence?.policy.revision, 1);
+  assert.equal(late.aiFormation, deployed.aiFormation);
+  assert.equal(late.sharedTactics, awaiting.sharedTactics);
 });

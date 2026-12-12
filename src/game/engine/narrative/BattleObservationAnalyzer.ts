@@ -413,8 +413,6 @@ export function analyzeBattleObservations(input: HimNarrativeInput): BattleObser
   const topAblation = sortedAblations[0] ?? null;
 
   const psoRan = Boolean(psoStats && psoStats.battlesSimulated > 0);
-  const aiWeightChanges = [...(input.aiWeightChanges ?? [])];
-  const playerWeightChanges = [...(input.playerWeightChanges ?? [])];
 
   return {
     battleKey: `e${epoch}_y${year}_s${seed}`,
@@ -511,13 +509,6 @@ export function analyzeBattleObservations(input: HimNarrativeInput): BattleObser
       topAblation,
     },
 
-    psoContext: {
-      ran: psoRan,
-      aiValidated: Boolean(psoStats?.aiValidated),
-      aiWeights: input.aiWeights,
-      previousAiWeights: input.previousAiWeights,
-      aiWeightChanges,
-      playerWeightChanges,
-    },
+    psoContext: { ran: psoRan },
   };
 }

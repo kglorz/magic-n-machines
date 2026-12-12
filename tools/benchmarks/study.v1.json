@@ -1,0 +1,29 @@
+{
+  "protocol": "mnm-study-1",
+  "difficulty": "normal",
+  "trialsPerPanel": 4,
+  "gaCap": 96,
+  "psoCap": 96,
+  "learningPsoCap": 128,
+  "reviewCap": 640,
+  "matrix": { "count": 50, "seed": 918271, "threads": 4 },
+  "learning": { "count": 3, "seed": 5018271, "threads": 4 },
+  "speed": { "count": 10, "seed": 9018271, "threads": 1 },
+  "configurations": {
+    "rule": "balanced template, basic on both sides",
+    "random_army": "random legal formation, basic on both sides",
+    "ga": "GA against modeled opponents with both sides basic",
+    "ga_old_sampler": "GA with improved opponent modeling disabled",
+    "ga_old_execution": "GA with improved search execution disabled",
+    "fixed": "balanced template, neutral advanced profile",
+    "random_parameters": "balanced template, independent uniform proposals",
+    "pso": "balanced template, unified swarm",
+    "pso_no_widening": "disable expansion of the tactical training panel",
+    "pso_no_mirror": "disable paired mirrored validation extension",
+    "ga_fixed": "identical GA deployment, neutral advanced profile",
+    "hybrid": "identical GA deployment, one unified swarm",
+    "reset": "campaign hybrid, discard memory at each boundary",
+    "retain": "campaign hybrid, keep accepted knowledge across boundaries",
+    "campaign": "cold campaign hybrid, one advanced profile for both armies"
+  }
+}

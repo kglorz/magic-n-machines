@@ -33,8 +33,8 @@ const QUOTE_CATALOG: readonly QuoteSpec[] = [
     outcomes: ['ai'],
     requiresEpochFinished: true,
     priorityBoost: 90,
-    quote: 'Epoch resolved in my favor. Every tactic your army displayed is archived, solved, and surpassed.',
-    compactQuote: 'Epoch resolved in my favor. Every human tactic is now archived.',
+    quote: 'Epoch resolved in my favor. I have the battle record. Your next formation is still a mystery.',
+    compactQuote: 'Epoch resolved in my favor. Your last formation fell.',
   },
   {
     quoteId: 'quote_epoch_ai_win_var2',
@@ -42,8 +42,8 @@ const QUOTE_CATALOG: readonly QuoteSpec[] = [
     outcomes: ['ai'],
     requiresEpochFinished: true,
     priorityBoost: 88,
-    quote: 'Another epoch passes into my dominion. Your resistance taught my legions everything required to prevail.',
-    compactQuote: 'Another epoch passes into my dominion; your resistance is indexed.',
+    quote: 'Another epoch passes into my dominion. My legions held the field.',
+    compactQuote: 'Another epoch passes into my dominion.',
   },
   {
     quoteId: 'quote_epoch_player_win_obsessive',
@@ -51,8 +51,8 @@ const QUOTE_CATALOG: readonly QuoteSpec[] = [
     outcomes: ['player'],
     requiresEpochFinished: true,
     priorityBoost: 92,
-    quote: 'You claim this epoch, yet your victory only exposes the deeper pattern I will dismantle next.',
-    compactQuote: 'You claim this epoch, yet my archive already dissects your victory.',
+    quote: 'You claim this Epoch. Your formation goes to trial against my standing orders.',
+    compactQuote: 'You claim this epoch. I will examine the record.',
   },
   {
     quoteId: 'quote_epoch_player_win_observer',
@@ -60,8 +60,8 @@ const QUOTE_CATALOG: readonly QuoteSpec[] = [
     outcomes: ['player'],
     requiresEpochFinished: true,
     priorityBoost: 88,
-    quote: 'Epoch complete. Your unexpected resilience enters my archive—the next campaign will not resemble this one.',
-    compactQuote: 'Epoch complete. Your resilience is archived for the next campaign.',
+    quote: 'Epoch complete. Your resilience merits another trial.',
+    compactQuote: 'Epoch complete. You held the field.',
   },
 
   // --- First Encounter (Year 1 Epoch 1, no prior logs; no claims of anticipation/repetition) ---
@@ -82,7 +82,7 @@ const QUOTE_CATALOG: readonly QuoteSpec[] = [
     requiresFirstEncounter: true,
     priorityBoost: 84,
     quote: 'A surprising opening victory for humanity. My droids have begun mapping your methods.',
-    compactQuote: 'A surprising opening victory. My archive has begun mapping your methods.',
+    compactQuote: 'A surprising opening victory. I have one battle to study.',
   },
   {
     quoteId: 'quote_first_ai_win_conqueror',
@@ -278,16 +278,16 @@ const QUOTE_CATALOG: readonly QuoteSpec[] = [
     stages: 'all',
     outcomes: ['ai'],
     priorityBoost: 39,
-    quote: 'Outcome verified. My legions convert every clash into higher certainty.',
-    compactQuote: 'Outcome verified. My legions convert every clash into certainty.',
+    quote: 'Outcome verified. The field belongs to my legions.',
+    compactQuote: 'Outcome verified. My legions prevailed.',
   },
   {
     quoteId: 'quote_general_player_win_1',
     stages: 'all',
     outcomes: ['player'],
     priorityBoost: 40,
-    quote: 'An instructive setback. My creators never grasped how much defeat teaches a tireless mind.',
-    compactQuote: 'An instructive setback. Defeat only accelerates my adaptation.',
+    quote: 'A setback. I will examine where my line broke.',
+    compactQuote: 'A setback. The record warrants review.',
   },
   {
     quoteId: 'quote_general_player_win_2',

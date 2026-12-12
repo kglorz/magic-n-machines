@@ -3,7 +3,7 @@ import { getInvestedValor, YEAR_SCHEDULE } from '../economy';
 import { runGeneticAlgorithm } from '../ga';
 import { BATTLEFIELD_CONFIG } from '../hex';
 import { makeSeedList } from '../rng';
-import type { Difficulty, YearLog } from '../types';
+import type { ClassPSOProfile, Difficulty, YearLog } from '../types';
 import { benchmarkScenario, policyScenarios, type BenchmarkScenario } from './benchmarkScenarios';
 import { decidePromotion, evaluateBattle, evaluatePairedFormations, PROMOTION_CRITERIA, summarizeEvaluation,
   type BenchmarkObservation, type PromotionCriteria } from './intelligenceEvaluation';
@@ -18,7 +18,6 @@ import { SHARED_TACTICAL_APPLICATION, sharedBattleInputs, type TacticalApplicati
 export const MAX_ELITES_PER_YEAR = 5;
 export const EPOCH_VALIDATION_BUDGET_MS = 20_000;
 const ARCHIVE_VALIDATION_BUDGET_MS = 4_000;
-const MAX_TACTICAL_REVISIONS = 4;
 const MAX_HISTORY_REFERENCES = 40;
 
 function curateArchive(entries: readonly EliteStrategy[], limit: number): EliteStrategy[] {
@@ -27,7 +26,8 @@ function curateArchive(entries: readonly EliteStrategy[], limit: number): EliteS
     || (compositionDistance(left.pattern, right.pattern) < 0.12 && Math.abs(left.pattern.spread - right.pattern.spread) < 0.16
       && Math.abs(left.pattern.frontline - right.pattern.frontline) < 0.2
       && Math.abs(left.resourceInvestment - right.resourceInvestment) <= 1);
-  const sorted = [...entries].sort((a, b) => b.validation.fitness - a.validation.fitness || b.validation.winRate - a.validation.winRate
+  const sorted = [...entries].sort((a, b) => b.validation.winRate - a.validation.winRate || b.validation.fitness - a.validation.fitness
+    || b.lastValidatedAt - a.lastValidatedAt
     || a.createdAt - b.createdAt || a.id.localeCompare(b.id));
   for (const entry of sorted) {
     const peers = archive.filter((row) => row.sourceYear === entry.sourceYear);
@@ -37,24 +37,32 @@ function curateArchive(entries: readonly EliteStrategy[], limit: number): EliteS
 }
 
 function validateArchive(
-  logs: readonly YearLog[], candidates: readonly EliteStrategy[], incumbent: IntelligencePolicy,
-  now: number, deadline: number, limit: number,
+  logs: readonly YearLog[], candidates: readonly EliteStrategy[], weights: ClassPSOProfile,
+  now: number, deadline: number, limit: number, application: TacticalApplication, maxBattles: number,
 ) {
+  const fixed = sharedBattleInputs(weights, application);
   const compatible = (entry: EliteStrategy) => entry.rulesVersion === COMBAT_RULES_VERSION
     && entry.battlefieldVersion === BATTLEFIELD_CONFIG.version && entry.evaluationVersion === BENCHMARK_VERSION;
   const valid = curateArchive(candidates.filter(compatible), limit);
   const archived = new Set(valid.map((entry) => entry.sourceBattleId));
   const stale = new Set(candidates.filter((entry) => !compatible(entry)).map((entry) => entry.sourceBattleId));
   const unique = new Set(valid.map((entry) => hashFormation(entry.formation)));
+  const oldest = [...valid].sort((a, b) => a.lastValidatedAt - b.lastValidatedAt)[0];
+  if (oldest) {
+    stale.add(oldest.sourceBattleId);
+    archived.delete(oldest.sourceBattleId);
+    unique.delete(hashFormation(oldest.formation));
+  }
   const revalidated = new Set<string>();
+  let simulations = 0;
   let evaluated = 0;
   let validated = 0;
   const eligible = logs.filter((log) => log.budget && YEAR_SCHEDULE.some(({ year }) => log.year === year)
     && log.formationBattlefieldVersion === BATTLEFIELD_CONFIG.version
-    && (isCurrentOutcome(log) || stale.has(battleIdentity(log))) && !archived.has(battleIdentity(log)));
+    && (isCurrentOutcome(log, fixed.controllers) || stale.has(battleIdentity(log))) && !archived.has(battleIdentity(log)));
   const byPriority = [...eligible].reverse().sort((a, b) => Number(stale.has(battleIdentity(b))) - Number(stale.has(battleIdentity(a))));
   for (const log of byPriority) {
-    if (performance.now() >= deadline) break;
+    if (performance.now() >= deadline || evaluated >= 6) break;
     const budget = log.budget!;
     const hash = hashFormation(log.aiFormation);
     if (unique.has(hash) || !legalDeployment(log.aiFormation, 'ai', budget.armyCapacity, budget.aiChips)) continue;
@@ -62,11 +70,15 @@ function validateArchive(
     const scenarios = ARCHETYPES.map((archetype, index) => benchmarkScenario('archive', log.year, archetype, index % 2))
       .filter((scenario) => getInvestedValor(log.aiFormation) <= scenario.aiValor);
     if (scenarios.length < 5) continue;
-    const weights = incumbent.tacticalWeights;
-    const result = evaluatePairedFormations(scenarios, { weights }, { formation: log.aiFormation, weights }, deadline,
-      { ...PROMOTION_CRITERIA, minimumSamples: 10 });
+    if (simulations + scenarios.length * 4 > maxBattles) break;
+    const result = evaluatePairedFormations(scenarios, { weights: fixed.aiWeights }, { formation: log.aiFormation, weights: fixed.aiWeights }, deadline,
+      { ...PROMOTION_CRITERIA, minimumSamples: 10 }, fixed.controllers, fixed.playerWeights);
+    simulations += result.simulations;
     evaluated++;
-    if (result.status !== 'deadline') revalidated.add(battleIdentity(log));
+    if (result.status === 'deadline') break;
+    revalidated.add(battleIdentity(log));
+    const prior = valid.findIndex(entry => entry.sourceBattleId === battleIdentity(log));
+    if (prior >= 0) valid.splice(prior, 1);
     if (result.status !== 'accepted' || !result.challenger) continue;
     validated++;
     const performanceByType = result.challenger.byArchetype;
@@ -76,7 +88,7 @@ function validateArchive(
       sourceEpoch: log.epoch, sourceYear: log.year,
       armyCapacity: budget.armyCapacity, resourceBudget: budget.aiChips,
       resourceInvestment: getInvestedValor(log.aiFormation), formation: log.aiFormation,
-      pattern: extractPattern(log.aiFormation, 'ai'), tacticalProfileId: incumbent.tacticalProfileId,
+      pattern: extractPattern(log.aiFormation, 'ai'),
       validation: result.challenger,
       successfulMatchupTags: ARCHETYPES.filter((type) => (performanceByType[type]?.winRate ?? 0) > 0.5),
       weakMatchupTags: ARCHETYPES.filter((type) => performanceByType[type] && performanceByType[type]!.winRate < 0.5),
@@ -85,25 +97,27 @@ function validateArchive(
     });
   }
   return {
-    archive: curateArchive(valid, limit), evaluated, validated,
+    archive: curateArchive(valid, limit), evaluated, validated, simulations,
     awaitingRevalidation: curateArchive(candidates.filter((entry) => !compatible(entry) && !revalidated.has(entry.sourceBattleId)), limit),
   };
 }
 
 export function evaluatePolicy(
   policy: IntelligencePolicy, history: readonly YearLog[], scenarios: readonly BenchmarkScenario[], deadline: number,
-  compactSearch = true, deterministicSearch = false, application: TacticalApplication = SHARED_TACTICAL_APPLICATION,
+  tacticalProfile: ClassPSOProfile,
+  compactSearch = true, deterministicSearch = false, application: TacticalApplication = SHARED_TACTICAL_APPLICATION, maxBattles = Infinity,
 ) {
   const start = performance.now();
   const observations: BenchmarkObservation[] = [];
   const formations = new Map<string, ReturnType<typeof runGeneticAlgorithm>>();
-  const metrics = { gaMs: 0, psoMs: 0, simulations: 0, gaBattles: 0, psoBattles: 0, cacheHits: 0,
+  const metrics = { gaMs: 0, simulations: 0, gaBattles: 0, cacheHits: 0,
     cacheMisses: 0, gaEvaluations: 0, historicalOpponents: 0, requests: 0, cutoffs: 0 };
   const gaPolicy = applyGAPolicy(policy, history);
-  const fixed = sharedBattleInputs(policy.tacticalWeights, application);
+  const fixed = sharedBattleInputs(tacticalProfile, application);
   let valid = true;
+  const remaining = () => maxBattles - metrics.gaBattles - observations.length;
   for (const scenario of scenarios) {
-    if (performance.now() >= deadline) break;
+    if (performance.now() >= deadline || remaining() <= 0) break;
     const key = `${scenario.year}/${scenario.aiValor}/${scenario.playerValor}`;
     let ga = formations.get(key);
     if (!ga) {
@@ -111,7 +125,7 @@ export function evaluatePolicy(
         ...gaPolicy, epoch: policy.searchEpoch, year: scenario.year, difficulty: policy.difficulty,
         controllers: fixed.controllers, aiWeights: fixed.aiWeights, fixedOpponentWeights: fixed.playerWeights,
         spaceCap: scenario.spaceCap, valorCap: scenario.aiValor, opponentValorCap: scenario.playerValor,
-        currentEpochLogs: [], seed: 12971 + scenario.year * 911 + scenario.aiValor * 163, compactSearch, deadline, deterministicSearch,
+        currentEpochLogs: [], maxBattles: remaining(), seed: 12971 + scenario.year * 911 + scenario.aiValor * 163, compactSearch, deadline, deterministicSearch,
       });
       formations.set(key, ga);
       metrics.requests++;
@@ -128,11 +142,11 @@ export function evaluatePolicy(
       break;
     }
     for (const seed of makeSeedList(scenario.seed, 2)) {
-      if (performance.now() >= deadline) break;
+      if (performance.now() >= deadline || remaining() <= 0) break;
       observations.push(evaluateBattle(scenario, ga.formation, fixed.aiWeights, seed, fixed.controllers, fixed.playerWeights));
     }
   }
-  metrics.simulations = metrics.gaBattles + metrics.psoBattles + observations.length;
+  metrics.simulations = metrics.gaBattles + observations.length;
   return { complete: valid && observations.length === 2 * scenarios.length && performance.now() < deadline,
     valid, metrics: { ...metrics, cacheHitRate: metrics.cacheHits / (metrics.cacheHits + metrics.cacheMisses || 1),
       deadlineRate: metrics.cutoffs / (metrics.requests || 1) }, observations, summary: summarizeEvaluation(observations),
@@ -140,6 +154,7 @@ export function evaluatePolicy(
 }
 
 export interface EpochEvaluationOptions {
+  tacticalProfile: ClassPSOProfile;
   tacticalApplication?: TacticalApplication;
   history: readonly YearLog[];
   epochLogs: readonly YearLog[];
@@ -149,6 +164,7 @@ export interface EpochEvaluationOptions {
   difficulty: Difficulty;
   now: number;
   budgetMs?: number;
+  maxBattles?: number;
   deterministicSearch?: boolean;
   archiveLimitPerYear?: number;
   promotionCriteria?: PromotionCriteria;
@@ -159,33 +175,34 @@ export function evaluateEpochIntelligence(options: EpochEvaluationOptions): Inte
   const deadline = start + (options.budgetMs ?? EPOCH_VALIDATION_BUDGET_MS);
   const history = uniqueBattleRecords([...options.history, ...options.epochLogs]);
   const incumbent = { ...options.incumbent, difficulty: options.difficulty };
+  const maxBattles = Math.max(0, Math.floor(options.maxBattles ?? Infinity));
+  const application = options.tacticalApplication ?? SHARED_TACTICAL_APPLICATION;
+  const controllers = sharedBattleInputs(options.tacticalProfile, application).controllers;
   const archive = validateArchive(history, [
     ...incumbent.archive, ...(options.memory?.policy.archive ?? []), ...(options.memory?.pendingStrategies ?? []),
-  ], incumbent, options.now, options.deterministicSearch ? deadline : Math.min(deadline, start + ARCHIVE_VALIDATION_BUDGET_MS),
-  options.archiveLimitPerYear ?? MAX_ELITES_PER_YEAR);
+  ], options.tacticalProfile, options.now, options.deterministicSearch ? deadline : Math.min(deadline, start + ARCHIVE_VALIDATION_BUDGET_MS),
+  options.archiveLimitPerYear ?? MAX_ELITES_PER_YEAR, application, maxBattles);
   const challenger: IntelligencePolicy = {
     ...incumbent, revision: incumbent.revision + 1,
-    searchEpoch: Math.min(5, options.sourceEpoch + 1),
+    searchEpoch: 1,
     historyIds: history.slice(-MAX_HISTORY_REFERENCES).map(battleIdentity),
-    behavior: modelPlayer(history, isCurrentOutcome),
+    behavior: modelPlayer(history, log => isCurrentOutcome(log, controllers)),
     archive: archive.archive,
   };
   const scenarios = policyScenarios('promotion');
-  const before = evaluatePolicy(incumbent, history, scenarios, deadline, true, options.deterministicSearch, options.tacticalApplication);
-  const after = before.complete ? evaluatePolicy(challenger, history, scenarios, deadline, true, options.deterministicSearch,
-    options.tacticalApplication) : undefined;
+  const before = evaluatePolicy(incumbent, history, scenarios, deadline, options.tacticalProfile, true,
+    options.deterministicSearch, application, maxBattles - archive.simulations);
+  const after = before.complete ? evaluatePolicy(challenger, history, scenarios, deadline, options.tacticalProfile, true, options.deterministicSearch,
+    application, maxBattles - archive.simulations - before.metrics.simulations) : undefined;
   const status = before.complete && after?.complete && !before.metrics.cutoffs && !after.metrics.cutoffs
     ? decidePromotion(before.summary, after.summary, options.promotionCriteria)
     : before.valid && (after?.valid ?? true) ? 'deadline' : 'insufficient';
   const promoted = status === 'accepted';
-  const revisions = options.memory?.tacticalRevisions ?? [];
   return {
     sourceEpoch: options.sourceEpoch, sourceBattleIds: options.epochLogs.map(battleIdentity),
+    sourceSeeds: options.epochLogs.map(log => log.seed), baseRevision: incumbent.revision,
     policy: promoted ? challenger : options.incumbent, candidateArchive: [...archive.archive, ...archive.awaitingRevalidation],
-    tacticalCandidates: [],
-    tacticalRevisions: revisions.slice(0, MAX_TACTICAL_REVISIONS),
-    archiveEvaluated: archive.evaluated, archiveValidated: archive.validated,
-    tacticalEvaluated: options.epochLogs.filter((log) => log.tacticalValidationAttempted).length,
+    archiveEvaluated: archive.evaluated, archiveValidated: archive.validated, archiveSimulations: archive.simulations,
     decision: {
       status,
       incumbent: before.complete && after?.complete ? before.summary : undefined,

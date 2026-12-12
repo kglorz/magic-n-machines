@@ -17,7 +17,7 @@ Advancing to the next Epoch requires a completed Epoch that Humanity won. The Ch
 
 ## Compatibility
 
-The campaign and settings keys remain `epoch_campaign_save_v1` and `epoch_settings_v1`. `migrateCampaignState` checks the battlefield version, migrates or archives old deployments, normalizes narrative history and preserves recorded outcomes. Import/export go through the same migration and retain the existing format. This refactor adds no schema migration.
+The campaign and settings keys remain `epoch_campaign_save_v1` and `epoch_settings_v1`. `migrateCampaignState` checks the battlefield version, migrates or archives old deployments, normalizes narrative history and preserves recorded outcomes. It queues compatible pre-shared tactical profiles as candidates for the shared search and strips obsolete optimization fields. The old player setting migrates to a toggle that applies the shared profile to the player's army. Import and export use the same migration.
 
 `recordYearChronicle` stores the relevant awards and telemetry. Replay compatibility uses the recorded rules and battlefield versions. When reconstructing a replay, use its saved formation, seed and tactical profiles. A legacy record that cannot replay can still appear in the Chronicle.
 

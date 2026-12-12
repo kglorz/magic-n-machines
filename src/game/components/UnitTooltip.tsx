@@ -31,7 +31,7 @@ import {
   resolveTeamClassSide,
 } from '../engine/factions';
 import { getUnitLiveSkillStatus } from '../engine/skillIndicators';
-import { getEffectiveAttackSpeedForUnit, getEffectiveCritChanceForUnit } from '../engine/simulator';
+import { getEffectiveAttackSpeedForUnit, getEffectiveCritChanceForUnit } from '../engine/combat/damage';
 import type { AssetFaction, PlacedUnit, PlayerFaction, UnitClassId } from '../engine/types';
 import {
   ApprovedStatusIcon,

@@ -4,7 +4,6 @@ import {
   getFactionCurrencyLabel,
   getFactionForceLabel,
   resolveTeamAssetFaction,
-  resolveTeamClassSide,
 } from '../engine/factions';
 import { computeBattleMvp } from '../engine/mvp';
 import { formatSec, formatWholeNumber, getBattleTelemetry } from '../engine/telemetry';
@@ -48,12 +47,11 @@ interface ComparisonMetricRow {
   aiText: string;
 }
 
-function describeTacticalChange(change: PsoWeightChange, playerFaction: PlayerFaction = 'magic'): string {
+function describeTacticalChange(change: PsoWeightChange): string {
   const higher = change.delta > 0;
   if (change.paramKey === 'd_kite') return `H.I.M. tuned ${change.unitName} to prefer ${higher ? 'longer' : 'shorter'} firing distance.`;
   if (change.paramKey.startsWith('p_')) {
-    const aiSide = resolveTeamClassSide('ai', playerFaction);
-    const ability = CLASS_DEFS[change.classId].superName[aiSide];
+    const ability = CLASS_DEFS[change.classId].superName.player;
     return higher ? `H.I.M. tuned ${change.unitName} to wait for a better opening before using ${ability}.`
       : `H.I.M. tuned ${change.unitName} to use ${ability} in more situations.`;
   }
@@ -169,25 +167,25 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
       ? 'Archiving clash telemetry for the upcoming Epoch.'
       : 'May probe fresh squad synergies next Year.',
   };
-  const fallbackEnemyPsoBlock: HimIntelBlock = {
+  const fallbackSharedPsoBlock: HimIntelBlock = {
     narrative: playerWonMatch
       ? 'My droids inflicted considerable damage but failed to secure the elimination of your remaining forces.'
       : 'My droids sustained targeting discipline across key exchanges to secure the field.',
     primaryLabel: 'Candidate adjustment',
     primaryValue: explanation?.psoInsights?.ran ? 'Target prioritization' : 'Baseline combat instincts',
     observed: explanation?.psoInsights?.ran
-      ? 'Tested Machine targeting priorities in battle.'
-      : 'Machine units held standard baseline instincts.',
+      ? 'Tested the shared class profile against paired opponents.'
+      : 'Units used their assigned combat controllers.',
     optimized:
       psoChanges.length > 0
         ? `Shifted ${psoChanges.length} tactical ${psoChanges.length === 1 ? 'instinct' : 'instincts'}:`
-        : 'Retained current Machine combat discipline.',
+        : 'Retained the shared class preferences.',
     next: 'May evaluate tighter target focus before next Year.',
     changes: psoChanges.slice(0, 2),
   };
 
   const himGa = explanation?.himReport?.ga ?? fallbackGaBlock;
-  const himPso = explanation?.himReport?.enemyPso ?? fallbackEnemyPsoBlock;
+  const himPso = explanation?.himReport?.sharedPso ?? fallbackSharedPsoBlock;
 
   const renderTeamStatsSection = () => (
     <section
@@ -299,7 +297,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
 
   const renderObservationCard = (
     title: string,
-    variant: 'ga' | 'enemy-pso',
+    variant: 'ga' | 'shared-pso',
     block: HimIntelBlock
   ) => {
     const narrativeText = block.narrative ?? block.compactNarrative ?? block.observed;
@@ -310,9 +308,9 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
     const change = explanation?.psoInsights?.weightChanges[0];
     const details = variant === 'ga'
       ? explanation?.gaInsights?.findings[0]
-      : psoStats?.aiValidated && change
-        ? describeTacticalChange(change, resolvedFaction)
-        : psoStats?.validationSeeds ? 'H.I.M. tested class tactics on paired battle seeds.' : undefined;
+      : explanation?.psoInsights?.validated && change
+        ? describeTacticalChange(change)
+        : psoStats?.shared.matchValidation ? 'H.I.M. tested class tactics on paired battle seeds.' : undefined;
 
     return (
       <article
@@ -405,7 +403,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
               <h3>H.I.M. Tactical Assessment</h3>
               <div className="year-report-observations">
                 {renderObservationCard('GA Strategic Adaptation', 'ga', himGa)}
-                {renderObservationCard('PSO Tactical Recalibration', 'enemy-pso', himPso)}
+                {renderObservationCard('Shared Tactical Recalibration', 'shared-pso', himPso)}
               </div>
             </section>
           </div>

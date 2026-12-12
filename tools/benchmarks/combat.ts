@@ -2,11 +2,12 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 
-import { runBattleSimulation } from '../../src/game/engine/simulator';
+import { runBattleSimulation as simulateReference } from '../../src/game/engine/simulator';
+import { runBattleSimulation as simulateBrowser } from '../../src/game/engine/framework/combat';
+import { framework, initializeFramework } from '../../src/game/engine/framework/runtime';
 import { deploymentHex } from '../../src/game/engine/hex';
 import { getDefaultPSOProfile, RULES_11_CHANGES, RULES_12_CHANGES, withGameplayChanges } from '../../src/game/engine/classes';
 import { runGeneticAlgorithm } from '../../src/game/engine/ga';
-import { runDualPSO } from '../../src/game/engine/pso';
 import { runSharedPSO } from '../../src/game/engine/optimization/sharedPso';
 import { CAMPAIGN_CONTROLLERS, LEGACY_CONTROLLERS } from '../../src/game/engine/combat/controllerPolicy';
 import type { Team, UnitClassId } from '../../src/game/engine/types';
@@ -36,7 +37,8 @@ const cases = sampleFormations.flatMap(([left,right], index) =>
   })),
 );
 
-function runBenchmark(original: boolean, legacy: boolean, dual: boolean) {
+function runBenchmark(original: boolean, legacy: boolean, wasm: boolean) {
+  const runBattleSimulation = wasm ? simulateBrowser : simulateReference;
   const controllers = legacy ? LEGACY_CONTROLLERS : CAMPAIGN_CONTROLLERS;
   const profile = getDefaultPSOProfile(legacy ? 2 : 3);
   const control = { controllers, playerWeights: profile, aiWeights: profile };
@@ -49,7 +51,7 @@ function runBenchmark(original: boolean, legacy: boolean, dual: boolean) {
     survivors: [result.playerSurvivors,result.aiSurvivors],
     events: result.logs.length,
     suddenDeath: result.telemetry?.enteredSuddenDeath,
-    resultSha256: hash(result),
+    resultSha256: hash(withoutNativeFitness(result)),
   }));
 
   const fastOptions = { ...control, recordSnapshots: false, recordLogs: false, recordTelemetry: false };
@@ -60,10 +62,10 @@ function runBenchmark(original: boolean, legacy: boolean, dual: boolean) {
     return (performance.now() - start) / (5 * cases.length);
   }).sort((a,b) => a-b);
 
-  const ga = runGeneticAlgorithm({epoch: 1, year: 1, spaceCap: 3, valorCap: 5, difficulty: 'easy', currentEpochLogs: [], trainingHistory: [], aiWeights: profile, controllers, seed: 593, improvedExecution: !original, improvedOpponentModel: !original});
-  const pso = dual || legacy ? runDualPSO({playerFormation: cases[12].playerFormation, aiFormation: cases[12].aiFormation,
-    previousAiWeights: profile, previousPlayerWeights: profile, controllers, autoTunePlayer: false, difficulty: 'normal', isOverclock: false, seed: 593, improvedExecution: !original})
-    : runSharedPSO({ ...cases[12], difficulty: 'normal', seed: 593 });
+  const gaOptions = {epoch: 1, year: 1, spaceCap: 3, valorCap: 5, difficulty: 'easy' as const, currentEpochLogs: [], trainingHistory: [], aiWeights: profile, controllers, seed: 593, improvedExecution: !original, improvedOpponentModel: !original};
+  const psoOptions = { ...cases[12], difficulty: 'normal' as const, seed: 593 };
+  const ga = wasm ? framework().runGA(gaOptions, undefined) : runGeneticAlgorithm(gaOptions);
+  const pso = legacy ? null : wasm ? framework().runPSO(psoOptions, undefined) : runSharedPSO(psoOptions);
   const withoutElapsed = <T extends { elapsedMs: number; diagnostics?: unknown }>({ elapsedMs, diagnostics, ...result }: T) => result;
   return {
     records,
@@ -71,10 +73,15 @@ function runBenchmark(original: boolean, legacy: boolean, dual: boolean) {
     simulationMsPerBattle: durationSamples,
     medianMsPerBattle: durationSamples[2],
     ga: { sha256: hash(withoutElapsed(ga)), battles: ga.battlesSimulated, generations: ga.generationsRun, cutoff: ga.cutoffReason },
-    pso: { sha256: hash(pso.shared ? { profile: pso.sharedProfile, revision: pso.sharedMemory?.revision, source: pso.shared.profileSource } : withoutElapsed(pso)),
-      battles: pso.battlesSimulated, validationSeeds: pso.validationSeeds, cutoff: pso.cutoffReason,
-      updatedIterations: pso.shared?.advancedSwarmIterations },
+    pso: pso ? { sha256: hash({ profile: pso.sharedProfile, revision: pso.sharedMemory.revision, source: pso.shared.profileSource }),
+      battles: pso.battlesSimulated, cutoff: pso.cutoffReason, updatedIterations: pso.shared.advancedSwarmIterations } : null,
   };
+}
+
+function withoutNativeFitness(result: ReturnType<typeof simulateReference> | ReturnType<typeof simulateBrowser>) {
+  if (!('nativeFitness' in result)) return result;
+  const { nativeFitness, ...presentation } = result;
+  return presentation;
 }
 
 const args = process.argv.slice(2);
@@ -82,14 +89,16 @@ const original = args.includes('--original');
 const rules11 = args.includes('--rules-11');
 const rules12 = args.includes('--rules-12');
 const legacy = args.includes('--legacy-controller');
-const dual = args.includes('--dual-pso');
-const [flag, referencePath, ...extra] = args.filter((arg) => !['--original', '--rules-11', '--rules-12', '--legacy-controller', '--dual-pso'].includes(arg));
+const wasm = args.includes('--wasm');
+const [flag, referencePath, ...extra] = args.filter((arg) => !['--original', '--rules-11', '--rules-12', '--legacy-controller', '--wasm'].includes(arg));
 if (Number(original) + Number(rules11) + Number(rules12) + Number(legacy) > 1 || extra.length ||
+  (wasm && (original || rules11 || rules12 || legacy)) ||
   (flag !== undefined && (flag !== '--compare' || !referencePath))) {
-  throw new Error('Usage: npm run benchmark:combat -- [--original | --rules-11 | --rules-12 | --legacy-controller] [--dual-pso] [--compare path/to/report.json]');
+  throw new Error('Usage: npm run benchmark:combat -- [--original | --rules-11 | --rules-12 | --legacy-controller | --wasm] [--compare path/to/report.json]');
 }
+if (wasm) await initializeFramework(false, new URL('../../public/framework/', import.meta.url));
 const historical = original ? [] : rules11 ? RULES_11_CHANGES : rules12 ? RULES_12_CHANGES : null;
-const report = historical ? withGameplayChanges(historical, () => runBenchmark(original, true, true)) : runBenchmark(false, legacy, dual);
+const report = historical ? withGameplayChanges(historical, () => runBenchmark(original, true, false)) : runBenchmark(false, legacy, wasm);
 console.log(JSON.stringify(report, null, 2));
 if (referencePath) {
   const reference = JSON.parse(readFileSync(referencePath, 'utf8').replace(/^\uFEFF/, '')) as typeof report;
@@ -98,8 +107,10 @@ if (referencePath) {
     process.exitCode = 1;
   }
   for (const optimizer of ['ga', 'pso'] as const) {
-    if (report[optimizer].sha256 === reference[optimizer].sha256) continue;
-    if (report[optimizer].cutoff === 'deadline' || reference[optimizer].cutoff === 'deadline') {
+    const current = report[optimizer];
+    const previous = reference[optimizer];
+    if (!current || !previous || current.sha256 === previous.sha256) continue;
+    if (current.cutoff === 'deadline' || previous.cutoff === 'deadline') {
       console.error(optimizer.toUpperCase() + ' reached its wall-clock deadline. Compare completed runs or use the fixed-clock optimizer regression test.');
     } else {
       console.error(optimizer.toUpperCase() + ' completed with a different result.');

@@ -5,7 +5,6 @@ import { predictFirstTarget } from '../components/targetingPreview';
 import { CLASS_BALANCE, CLASS_DEFS, COMBAT_RULES_VERSION, getDefaultPSOProfile } from './classes';
 import { runGeneticAlgorithm } from './ga';
 import { BATTLEFIELD_CONFIG, hexDistance, hexKey, hexNeighbors, offsetToAxial } from './hex';
-import { runDualPSO } from './pso';
 import { runBattleSimulation, type TrainingDemoUnitOverride } from './simulator';
 import type { BattleResult, PlacedUnit, Tier } from './types';
 
@@ -746,7 +745,7 @@ test('Tier 3 Assassins stop casting during Sudden Death', () => {
   assert.ok(casts.every(({ tick }) => tick <= 600));
 });
 
-test('seeded GA and dual PSO return the same results against a fixed clock', (context) => {
+test('seeded GA returns the same results against a fixed clock', (context) => {
   context.mock.method(performance, 'now', () => 0);
   const weights = getDefaultPSOProfile();
   weights.mage.w_splash = 0.82;
@@ -767,17 +766,5 @@ test('seeded GA and dual PSO return the same results against a fixed clock', (co
   assert.ok(formation.battlesSimulated > 0);
   assert.deepEqual(ga(), formation);
 
-  const pso = () => runDualPSO({
-    playerFormation: [player[0], { ...player[1], tier: 3 }],
-    aiFormation: ai.map((placed) => ({ ...placed, q: placed.q + 1 })),
-    previousAiWeights: weights, previousPlayerWeights: weights,
-    autoTunePlayer: true, difficulty: 'normal', isOverclock: false, seed: 90210,
-  });
-  const optimized = pso();
-  assert.ok(optimized.battlesSimulated > 0);
-  assert.ok(optimized.validationSeeds > 0);
-  assert.deepEqual(optimized.aiWeights.mage, weights.mage);
-  assert.deepEqual(optimized.playerWeights.mage, weights.mage);
-  assert.deepEqual(pso(), optimized);
 });
 

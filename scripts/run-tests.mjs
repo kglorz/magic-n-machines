@@ -14,7 +14,7 @@ const testFiles = files.length ? files : ['src', 'tools', 'scripts'].flatMap((di
 if (!testFiles.length) throw new Error('No tests were discovered.');
 
 const { status, error } = spawnSync(
-  process.execPath, ['--import', 'tsx', '--test', '--test-concurrency=4', ...testFiles],
+  process.execPath, ['--import', 'tsx', '--import', './scripts/framework-test-setup.ts', '--test', '--test-concurrency=4', ...testFiles],
   { cwd: root, stdio: 'inherit' },
 );
 if (error) throw error;

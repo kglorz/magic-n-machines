@@ -2996,28 +2996,16 @@
   color: #F26D73;
 }
 
-.mm-app .him-intel-card.is-enemy-pso {
+.mm-app .him-intel-card.is-shared-pso {
   border-left-color: #B388FF;
 }
-.mm-app .him-intel-card.is-enemy-pso .him-intel-title,
-.mm-app .him-intel-card.is-enemy-pso .him-intel-tag {
+.mm-app .him-intel-card.is-shared-pso .him-intel-title,
+.mm-app .him-intel-card.is-shared-pso .him-intel-tag {
   color: #C4B5FD;
 }
-.mm-app .him-intel-card.is-enemy-pso .him-chip {
+.mm-app .him-intel-card.is-shared-pso .him-chip {
   color: #DDD6FE;
   border-color: rgba(179, 136, 255, 0.45);
-}
-
-.mm-app .him-intel-card.is-humanity-pso {
-  border-left-color: #60A5FA;
-}
-.mm-app .him-intel-card.is-humanity-pso .him-intel-title,
-.mm-app .him-intel-card.is-humanity-pso .him-intel-tag {
-  color: #93C5FD;
-}
-.mm-app .him-intel-card.is-humanity-pso .him-chip {
-  color: #BFDBFE;
-  border-color: rgba(96, 165, 250, 0.45);
 }
 
 .mm-app .him-intel-card.is-telemetry {

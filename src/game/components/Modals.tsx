@@ -158,7 +158,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               { key: 'colorBlindMode', label: 'Color-blind-friendly palette (Okabe-Ito)' },
               { key: 'showDamageNumbers', label: 'Show floating damage & crit numbers' },
               { key: 'soundEnabled', label: 'Synthesized UI audio cues' },
-              { key: 'autoTunePlayer', label: 'Apply shared tactics to my army' },
+              { key: 'applySharedTacticsToPlayer', label: 'Apply shared tactics to my army' },
             ] as const
           ).map((item) => (
             <PixelCheckboxRow
@@ -486,9 +486,9 @@ const TUTORIAL_STEPS = [
     body: 'Click any deployed unit on the battlefield to enable Upgrade on the right Tarot deck, or click Recall (or right-click) to refund 100% of its Valor immediately whenever the AI adapts.',
   },
   {
-    title: '5 / 6 · Adaptive GA & Dual-PSO AI',
+    title: '5 / 6 · Adaptive GA & Shared PSO',
     target: 'phase-stepper',
-    body: 'From Year 2 onward, a Genetic Algorithm evolves the AI squad against your recent formations, then Dual-PSO tunes targeting, kiting, and Super hold thresholds for both sides.',
+    body: 'The Genetic Algorithm uses recent formations to improve the opposing squad. One shared swarm then tests class preferences for targeting, positioning, and Super timing.',
   },
   {
     title: '6 / 6 · Winning an Epoch',

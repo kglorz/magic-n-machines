@@ -9,6 +9,25 @@ npm run build
 
 `lint` runs TypeScript's no-emit check. `test` discovers colocated test files under `src`, `scripts` and `tools`. Pass paths to run a focused set. The suite covers deterministic combat, legality and economy, optimizer objectives, H.I.M. evidence and history, old saves, Codex scenarios, asset manifests and Asset Forge. The asset test assembles a registry from the checked-in images and metadata, and the production browser checks cover the Vite-supplied asset sources.
 
+The portrait integration test compares deployed assets with generated review fixtures. If `tools/asset-forge/workspace/head-icons` is absent, run `node --import tsx scripts/generate-head-icons.ts` first. The script writes to the ignored review workspace.
+
+## Native framework study
+
+Run from the repository root with the project dependencies, Node 24, CMake 3.24+, a C++20 compiler and the [configured Emscripten SDK](WINDOWS_WASM.md). Use a Release build. The headless target is excluded from the default app build.
+
+```sh
+cmake -S framework -B build/native-study -DCMAKE_BUILD_TYPE=Release
+cmake --build build/native-study --config Release --target mnm_study --parallel 4
+node scripts/build-framework.mjs --study
+npm run benchmark:study -- build/native-study/mnm_study build/study-results
+```
+
+On Windows with MinGW use `-G "MinGW Makefiles"` when configuring and append `.exe` to the native executable path. Multi-configuration generators put the executable under `Release/`. The runner executes the native matrix, paired memory sequences and one-worker timing comparison, checks native and WebAssembly outputs, then writes `results.csv` and `results.json`. Keep the device idle for speed measurements. The [technical evaluation](../research/FRAMEWORK_EVALUATION.md) explains the configuration, recorded work and limitations.
+
+For one direct native run use `mnm_study matrix 50 918271 4`. Arguments select the suite (`matrix`, `learning` or `speed`), fixture count, root seed and number of independent workers. The runner invokes the Emscripten module factory with the same arguments and one worker. Use the [versioned settings](../../tools/benchmarks/study.v1.json) for comparable runs.
+
+For browser verification run `npm run build` followed by `npm run test:browser-framework`. Set `MNM_BROWSER` to a Chromium executable if the default is unavailable. Both production bundles reject imports of executable TypeScript reference optimizers, combat and fitness modules.
+
 ## Compare seeded combat
 
 ```sh
@@ -16,7 +35,15 @@ npm run --silent benchmark:combat > before.json
 npm run benchmark:combat -- --compare before.json
 ```
 
-Keep the benchmark inputs and runtime consistent when comparing revisions. The report hashes the entire result for each of 16 battles, including snapshots, ordered logs, telemetry, survival and Sudden Death. The timed sample uses the optimizer recording flags and reports the median of five batches. The benchmark also records completed GA and PSO outcomes with elapsed time excluded. A wall-clock cutoff is reported separately. The fixed-clock test in `simulator.vanish.test.ts` checks deterministic optimizer output independently of machine load.
+Keep the benchmark inputs and runtime consistent when comparing revisions. The report hashes the entire result for each of 16 battles, including snapshots, ordered logs, telemetry, survival and Sudden Death. The timed sample uses the optimizer recording flags and reports the median of five batches. The live benchmark also records GA and shared PSO outcomes with elapsed time excluded. GA calibration can change the search size with machine load, including runs marked completed. The seeded GA and shared PSO regressions check deterministic optimizer output independently of machine load.
+
+For cross-Epoch retention, run `npm test -- src/game/campaign/epochLearning.test.ts` to build the browser framework and exercise a real campaign save and reload. Then run the paired benchmark on the same build.
+
+```sh
+node --import tsx tools/benchmarks/epochLearning.ts 3 > epoch-learning.json
+```
+
+The argument is the number of paired runs. Progress goes to stderr. [Cross-Epoch learning](../research/EPOCH_LEARNING.md) describes the sequence, caps, score panels and adoption checks.
 
 The rules-10 profile is available through `npm run benchmark:combat -- --original`. Use it with `--compare` to check the original battle hashes against a report captured before the overhaul.
 
@@ -24,13 +51,31 @@ Use `--rules-11` for rules-11 reference traces and `--rules-12` for the permanen
 
 Use `--legacy-controller` to check a pre-controller rules-13 trace. The live benchmark uses the advanced controller on both sides.
 
-Use `--dual-pso` to compare the historical optimizer on current rules. The default combat benchmark exercises the shared swarm. Run the paired workload separately from the full suite to reduce host-load variation.
+Historical combat profiles reproduce their combat traces and skip the live tactical search. The [benchmark archive](../research/PSO_HISTORY.md) gives the source commit and results for the removed optimizer. Run timed benchmarks separately from the full suite to reduce host-load variation.
 
 ```sh
 npm run benchmark:shared-pso
 ```
 
-The report compares the original dual search with matching wall-clock and battle-evaluation budgets, plus fixed-cap shared searches with historical memory disabled and enabled. It tests generalization on separate scenarios. Heap deltas show process measurements affected by garbage collection.
+The TypeScript reference report compares the timed shared search, fixed-cap runs with and without historical memory, and a fixed-profile holdout control. It tests generalization on separate scenarios. Heap deltas show process measurements affected by garbage collection.
+
+```sh
+node --import tsx tools/benchmarks/psoGameplay.ts
+cmake -S framework -B build/native-pso -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake --build build/native-pso --config Release --target mnm_pso_benchmark
+build/native-pso/mnm_pso_benchmark 100 96 audit
+build/native-pso/mnm_pso_benchmark 100 96 random
+build/native-pso/mnm_pso_benchmark 100 96 fixed
+build/native-pso/mnm_pso_benchmark 100 96 history
+build/native-pso/mnm_pso_benchmark 50 20 pso
+build/native-pso/mnm_pso_benchmark 100 112 persistent
+build/native-pso/mnm_pso_benchmark 50 96 pso 100
+node --import tsx tools/benchmarks/psoReport.ts docs/research/pso-unified-before.csv docs/research/pso-unified-after.csv
+```
+
+After `npm run build:framework`, the gameplay probe runs the campaign WebAssembly module with Normal budgets, fresh memory and one or two enabled armies. Its optional argument selects a saved module directory containing `single/`. Capture the JSON lines with no other benchmarks running.
+
+The native benchmark emits CSV in fixture order. Arguments set fixture count, battle cap, mode and optional starting index. Use the executable under `Release/` for multi-configuration generators. The audit adds behavior counters for promoted profiles and their paired fixed controls. Persistent mode reports the memory gate and scores the inherited profile. Save CSV output to a file and pass it to the report script to summarize promotion rates and follow-up outcomes. For the experiment design, baselines and limitations see [PSO efficacy](../research/PSO_EFFICACY.md).
 
 ```sh
 node --import tsx tools/benchmarks/tacticalControllers.ts
@@ -45,12 +90,43 @@ node --import tsx tools/benchmarks/knightFrontline.ts --rules-12
 node --import tsx tools/benchmarks/knightFrontline.ts
 ```
 
+## GA and unified PSO cooperation
+
+```sh
+npm test -- src/game/campaign/combinedSearch.test.ts
+cmake -S framework -B build/native-cooperation -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake --build build/native-cooperation --config Release --target mnm_cooperation_benchmark
+build/native-cooperation/mnm_cooperation_benchmark 100 audit 0 > first.csv
+build/native-cooperation/mnm_cooperation_benchmark 100 audit 100 > confirmation.csv
+node --import tsx tools/benchmarks/cooperationReport.ts first.csv confirmation.csv
+```
+
+Each fixture runs both application settings. The first argument counts fixture IDs and the last sets the starting ID. The optional `audit` mode checks the original GA scores by replaying the finalist panel with unchanged tactics. The benchmark excludes these verification battles and independent scoring runs from search cost. Use UTF-8 or ASCII CSV output. See [the cooperation study](../research/GA_PSO_COOPERATION.md) for the comparison and decision.
+
+## Machine deployment search
+
+```sh
+npm run build:framework
+node --import tsx tools/benchmarks/gaGameplay.ts
+cmake -S framework -B build/native-ga -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake --build build/native-ga --config Release --target mnm_ga_benchmark
+build/native-ga/mnm_ga_benchmark 200 120 ga
+build/native-ga/mnm_ga_benchmark 200 120 fixed
+build/native-ga/mnm_ga_benchmark 200 120 random
+build/native-ga/mnm_ga_benchmark 40 120 screen
+build/native-ga/mnm_ga_benchmark 20 360 ga
+build/native-ga/mnm_ga_benchmark 40 360 ga 80
+build/native-ga/mnm_ga_benchmark 20 720 ga 40
+```
+
+Run the timed WebAssembly probe on an idle machine. It accepts an optional framework directory containing `single/`. The native executable writes CSV in fixture order. Its arguments are count, battle cap, mode and optional starting ID. Multi-configuration generators put the executable in `Release/`. Class IDs such as `archer` select single-class controls. The `screen` mode independently scores every candidate from the first screen. Those audit battles are excluded from the search. See [GA efficacy](../research/GA_EFFICACY.md) for the comparison and limits.
+
 ## Run the balance benchmark
 
 ```sh
 npm run benchmark:balance -- --suite combat --profiles original,complete
 npm run benchmark:balance -- --suite combat --profiles synergy,barbarian,assassin,knight,archer,mage,gameplay,tactics
-npm run benchmark:balance -- --suite optimizers --profiles original,opponent-model,ga,pso,complete --optimization-trials 12
+npm run benchmark:balance -- --suite optimizers --profiles original,opponent-model,ga,complete --optimization-trials 12
 npm run benchmark:balance -- --suite protection --profiles rules-12,complete --simulations 100
 ```
 
@@ -61,3 +137,5 @@ The optimizer suite uses fixed search sizes for reproducibility. Add `--timed` t
 `complete` follows live rules. `rules-11` selects the balance and optimizer profile before Knight guard, starting Mage Mana, and the Tier III ally bubble. `rules-12` retains those balance changes and uses the original Knight guard. The protection suite forces one Tier III Knight in a five-unit screened or Knight–Mage army and invests exactly five Valor on each side. It exports first Mage cast, Mage death before cast, actual ally shielding granted and absorbed, and the first observed ranged shield and ranged death per trial. [Rules 12 measurements](../architecture/BALANCE_RULES_12.md)
 
 In a browser, exercise the game from a fresh or isolated profile, then separately verify a representative saved campaign. Check title and settings, deployment, GA and PSO worker responses, the battle and replay, the Battle Report and Chronicle, Codex and an ability demonstration. Check both bundled paths and legacy assets when changing build or resolver behavior.
+
+Run `npm run test:browser-framework` after `npm run build` to verify the real campaign path and initialization diagnostics in Edge. Pass the Vite development URL to include the development server in the same run. [Windows WebAssembly setup](WINDOWS_WASM.md)

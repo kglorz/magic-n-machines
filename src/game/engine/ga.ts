@@ -10,7 +10,7 @@ import {
 } from './optimization/formationOperators';
 import { buildOpponentArchive, isCurrentOutcome, sampleIntelligenceOpponents, type OpponentArchiveOptions } from './optimization/opponentArchive';
 import { allocateQuotas, getEpochSearchParams, hashFormation } from './optimization/shared';
-import { deployPattern, legalDeployment, modelPlayer } from './optimization/strategy';
+import { archetypeFor, deployPattern, legalDeployment, modelPlayer } from './optimization/strategy';
 import { BENCHMARK_VERSION, type EliteStrategy, type LearningMode, type PlayerBehaviorProfile } from './optimization/intelligenceTypes';
 
 export { crossoverFormations, mutateFormation, repairFormation } from './optimization/formationOperators';
@@ -33,6 +33,7 @@ export interface GARunOptions extends OpponentArchiveOptions {
   improvedOpponentModel?: boolean;
   observedHistory?: readonly YearLog[];
   deadline?: number;
+  maxBattles?: number;
   onProgress?: (progress: GAProgress) => void;
 }
 
@@ -42,12 +43,24 @@ interface Individual {
   winRate: number;
   hash: string;
   source?: 'elite' | 'pattern';
+  random?: boolean;
+}
+
+const composition = (c: Pick<Individual, 'units'>) => c.units.map(u => u.classId).sort().join(',');
+
+function diversityOf(population: Individual[]) {
+  const counts = new Map<string, number>();
+  for (const c of population) {
+    const key = composition(c);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return { compositions: counts.size, formations: new Set(population.map(c => c.hash)).size,
+    largestComposition: Math.max(0, ...counts.values()) };
 }
 
 export const POPULATION_MIX = [
   { elite: 0, pattern: 0, synergy: 40, template: 35, random: 25 },
   { elite: 20, pattern: 15, synergy: 30, template: 15, random: 20 },
-  { elite: 25, pattern: 20, synergy: 25, template: 10, random: 20 },
 ] as const;
 
 function seedLearnedPopulation(options: GARunOptions, rng: SeededRNG, count: number): Individual[] {
@@ -57,7 +70,7 @@ function seedLearnedPopulation(options: GARunOptions, rng: SeededRNG, count: num
     entry.rulesVersion === rulesVersion && entry.battlefieldVersion === BATTLEFIELD_CONFIG.version
     && entry.evaluationVersion === BENCHMARK_VERSION);
   const legal = compatible.filter((entry) => entry.sourceYear <= options.year && legalDeployment(entry.formation, 'ai', spaceCap, valorCap));
-  const mix = POPULATION_MIX[Math.min(2, Math.max(0, (options.searchEpoch ?? options.epoch) - 1))];
+  const mix = POPULATION_MIX[compatible.length ? 1 : 0];
   const transfer = options.learningMode === 'progression';
   const random = Math.ceil(count * mix.random / 100);
   const quotas = allocateQuotas(count - random, [legal.length ? mix.elite : 0, transfer && compatible.length ? mix.pattern : 0, mix.synergy, mix.template]);
@@ -78,6 +91,63 @@ function seedLearnedPopulation(options: GARunOptions, rng: SeededRNG, count: num
   for (let i = 0; i < quotas[3]; i++) push(placeClasses(TEMPLATES[i % TEMPLATES.length], spaceCap, valorCap, rng, i));
   for (let attempt = 0; result.length < count && attempt < count * 10; attempt++) {
     push(randomFormation(spaceCap, valorCap, rng), undefined, attempt >= count * 8);
+  }
+  return result;
+}
+
+// Match the native source order even when calibration shortens the first generation.
+function seedAdaptive(options: GARunOptions, rng: SeededRNG, count: number): Individual[] {
+  const { spaceCap, valorCap, behavior } = options;
+  const stable = behavior && (behavior.predictability ?? 0) >= 0.45 && behavior.compositionChangeRate < 0.5;
+  const matchup = behavior && archetypeFor(behavior);
+  const candidates = (options.eliteStrategies ?? [])
+    .filter(e => e.rulesVersion === activeCombatRulesVersion() && e.battlefieldVersion === BATTLEFIELD_CONFIG.version
+      && e.evaluationVersion === BENCHMARK_VERSION)
+    .map(e => ({
+      e, direct: e.sourceYear <= options.year && e.formation.length === spaceCap && legalDeployment(e.formation, 'ai', spaceCap, valorCap),
+      relevance: matchup ? Number(e.successfulMatchupTags.includes(matchup)) - Number(e.weakMatchupTags.includes(matchup)) : 0,
+    }))
+    .filter(c => c.direct || options.learningMode === 'progression')
+    .sort((a, b) => b.relevance - a.relevance || Number(b.direct) - Number(a.direct)
+      || Math.abs(a.e.sourceYear - options.year) - Math.abs(b.e.sourceYear - options.year)
+      || b.e.validation.winRate - a.e.validation.winRate || b.e.sourceEpoch - a.e.sourceEpoch);
+  const types = new Set<string>();
+  const archive = candidates.filter(({ e, relevance }) => {
+    if (relevance < 0 || (types.size && (e.validation.samples && e.validation.winRate < 0.5))) return false;
+    const type = archetypeFor(e.pattern);
+    if (types.has(type)) return false;
+    types.add(type);
+    return true;
+  });
+  const result: Individual[] = [];
+  const seen = new Set<string>();
+  const exploration = new SeededRNG(options.seed + 3109);
+  const offset = exploration.int(0, UNIT_CLASS_IDS.length);
+  const individual = (units: PlacedUnit[], source?: Individual['source'], random = false): Individual =>
+    ({ units, source, random, hash: hashFormation(units), winRate: 0, fitness: 0 });
+  const random = () => individual(randomFormation(spaceCap, valorCap, rng), undefined, true);
+  let historical = 0, variant = 0, pairIndex = 0;
+  for (let i = 0; i < count; i++) {
+    let candidate: Individual;
+    if (i % 5 === 2) candidate = random();
+    else if (i % (stable ? 4 : 8) === 0 && historical < archive.length) {
+      const { e, direct } = archive[historical++];
+      candidate = direct ? individual(e.formation, 'elite')
+        : individual(deployPattern(e.pattern, 'ai', spaceCap, valorCap, rng, i), 'pattern');
+    } else if (i % 2) {
+      const n = pairIndex++;
+      candidate = individual(explorationFormation(spaceCap, valorCap, exploration, (n + offset) % 5 + (n < 5 ? 5 : 0)));
+    } else {
+      const n = variant < 5 ? (variant + offset) % 5 : variant;
+      variant++;
+      candidate = individual(n < 5 ? synergyFormation(spaceCap, valorCap, rng, n)
+        : placeClasses(TEMPLATES[n % TEMPLATES.length], spaceCap, valorCap, rng, n));
+    }
+    for (let retry = 0; retry < 8 && seen.has(candidate.hash); retry++) candidate = random();
+    if (!seen.has(candidate.hash)) {
+      seen.add(candidate.hash);
+      result.push(candidate);
+    }
   }
   return result;
 }
@@ -120,9 +190,12 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
   const evaluatedFormations=new Set<string>();
   const evaluatedOpponents = new Set<number>();
   const evaluatedCompositions = new Set<string>();
+  const diversity: ReturnType<typeof diversityOf>[] = [];
+  let duplicateRetries = 0, mutationBoosts = 0, randomStarts = 0, historicalStarts = 0, eliteEvaluations = 0;
+  const maxBattles = Math.max(0, Math.floor(options.maxBattles ?? Infinity));
   const rememberEvaluation = (individual: Individual) => {
     evaluatedFormations.add(individual.hash);
-    evaluatedCompositions.add(individual.units.map((unit) => unit.classId).sort().join(','));
+    evaluatedCompositions.add(composition(individual));
     uniqueFormationsEvaluated = evaluatedFormations.size;
   };
   const seedSet=makeSeedList(options.seed+4049,3);
@@ -130,24 +203,41 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
     JSON.stringify(opponent.formation), JSON.stringify(options.fixedOpponentWeights ?? opponent.weights), opponent.isOverclock,
   ].join('~'));
   const deadline=Math.min(options.deterministicSearch ? Infinity : start+params.timeBudgetMs,options.deadline ?? Infinity); let cutoff=false;
+  let exhausted = false;
   const evaluate=(ind:Individual,opponentIndices:number[],seedsPerOpponent:number):{fitness:number;winRate:number}|null=>{
     let f=0,w=0,weightTotal=0;
     const candidateKey = modern || improved ? JSON.stringify(ind.units) : ind.hash;
+    // Candidate ordering and IDs participate in simulator tie-breaking.
+    const trialKey = (oi: number, seed: number) => `${candidateKey}~${opponentKeys[oi]}~${seed}`;
+    const remaining = maxBattles - battlesSimulated;
+    if (remaining < opponentIndices.length * seedsPerOpponent) {
+      if (performance.now() >= deadline) { cutoff = true; return null; }
+      let missing = 0;
+      for (const oi of opponentIndices) {
+        for (let si = 0; si < seedsPerOpponent; si++) {
+          if (!cache.has(trialKey(oi, seedSet[si] + oi * 1009)) && ++missing > remaining) {
+            exhausted = cutoff = true;
+            return null;
+          }
+        }
+      }
+    }
     for(const oi of opponentIndices) {
       const opp=opponents[oi]; weightTotal+=opp.weight;
       for(let si=0;si<seedsPerOpponent;si++) {
         if(performance.now()>=deadline){cutoff=true;return null;}
-        const seed=seedSet[si]+oi*1009; evaluationRequests++;
-        // Candidate ordering and IDs participate in simulator tie-breaking.
-        const key = `${candidateKey}~${opponentKeys[oi]}~${seed}`;
+        const seed=seedSet[si]+oi*1009;
+        const key = trialKey(oi, seed);
         let outcome=cache.get(key);
         if(outcome){cacheHits++;}else{
+          if (battlesSimulated >= maxBattles) { exhausted = cutoff = true; return null; }
           cacheMisses++;
           const simulationStart = performance.now();
           const result=runBattleSimulation({playerFormation:opp.formation,aiFormation:ind.units,playerWeights:options.fixedOpponentWeights ?? opp.weights,aiWeights:options.aiWeights,controllers:options.controllers ?? CAMPAIGN_CONTROLLERS,seed,isOverclock:opp.isOverclock,recordSnapshots:false,recordLogs:false,recordTelemetry:false});
           simulationTime += performance.now() - simulationStart;
           battlesSimulated++;outcome=scoreBattleForTeam(result,'ai');cache.set(key,outcome);if(cache.size>12000)cache.delete(cache.keys().next().value as string);
         }
+        evaluationRequests++;
         f+=outcome.fitness*opp.weight/seedsPerOpponent;w+=outcome.won?opp.weight/seedsPerOpponent:0;
         evaluatedOpponents.add(oi);
       }
@@ -161,14 +251,15 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
     scores.forEach(({individual,score})=>{Object.assign(individual, score);rememberEvaluation(individual);});
     return true;
   };
-  const count=params.popSize;
+  let count=params.popSize;
   const quotas=[count*.35,count*.25,count*.20,count*.20];
   const sourceCounts=quotas.map(Math.floor);
   const unassigned=count-sourceCounts.reduce((sum,n)=>sum+n,0);
   const remainders=quotas.map((quota,index)=>({index,remainder:quota-sourceCounts[index]})).sort((a,b)=>b.remainder-a.remainder||a.index-b.index);
   for(let i=0;i<unassigned;i++)sourceCounts[remainders[i].index]++;
   const [nSynergy,nTemplate,nElite,nRandom]=sourceCounts;
-  const population:Individual[]=modern ? seedLearnedPopulation(options,rng,count) : [];
+  const learned = modern && improved && options.spaceCap > 0;
+  const population: Individual[] = learned ? seedAdaptive(options, rng, count) : modern ? seedLearnedPopulation(options,rng,count) : [];
   if (!modern) {
   const push=(units:PlacedUnit[])=>population.push({units,fitness:0,winRate:0,hash:hashFormation(units)});
   for(let i=0;i<nSynergy&&population.length<count;i++)push(synergyFormation(options.spaceCap,options.valorCap,rng,i));
@@ -190,7 +281,7 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
   for(let i=0;i<nRandom;i++)push(randomFormation(options.spaceCap,options.valorCap,rng));
   while(population.length<count)push(randomFormation(options.spaceCap,options.valorCap,rng));
   }
-  if (improved && options.spaceCap > 0) {
+  if (improved && !learned && options.spaceCap > 0) {
     // Interleave conventional, mono-class and two-class candidates before optional generations.
     const exploration = new SeededRNG(options.seed + 3109);
     const starts = Math.floor(count / 2);
@@ -216,6 +307,25 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
   const rankedOpponents = opponents.map((_, index) => index).sort((a, b) => opponents[b].weight - opponents[a].weight);
   const screenIndices = rankedOpponents.slice(0, 2);
   const refinementIndices = rankedOpponents.slice(0, 4);
+  count = population.length;
+  const adaptive = improved && !options.compactSearch && options.spaceCap > 0;
+  let refinementLimit = options.difficulty === 'hard' ? 12 : options.difficulty === 'normal' ? 8 : 4;
+  let finalistLimit = options.difficulty === 'hard' ? 4 : options.difficulty === 'normal' ? 3 : 2;
+  let refinementSeeds = Math.min(2, params.seedsPerOpponent);
+  const plan = () => {
+    const now = performance.now();
+    const budget = Math.min(maxBattles, Number.isFinite(deadline)
+      ? battlesSimulated * (1 + Math.max(0, deadline - now) / Math.max(0.001, now - start)) : Infinity);
+    count = Math.min(count, Math.max(6, Math.min(18, Math.floor(budget / 10))));
+    population.length = count;
+    refinementLimit = Math.min(refinementLimit, Math.ceil(count / 3));
+    if (budget < 240) finalistLimit = 2;
+    if (budget < 480) refinementSeeds = 1;
+    const cost = count * screenIndices.length +
+      refinementLimit * (refinementIndices.length * refinementSeeds - screenIndices.length) +
+      finalistLimit * (opponents.length * params.seedsPerOpponent - refinementIndices.length * refinementSeeds);
+    params.generations = Math.max(1, Math.min(params.generations, Math.ceil(budget / Math.max(1, cost - 2 * opponents.length))));
+  };
   const spreadOpponentIndices=(requested:number)=>{
     const amount=Math.min(requested,opponents.length);
     if(amount<=1)return amount ? [0] : [];
@@ -224,12 +334,19 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
   for(let gen=1;gen<=params.generations;gen++){
     if (!population.length || !opponents.length) break;
     if (improved) {
-      for (const individual of population) {
+      for (let i = 0; i < population.length; i++) {
+        if (adaptive && gen === 1 && i === 4) plan();
+        const individual = population[i];
         const score = evaluate(individual, screenIndices, 1);
         if (!score) break;
         Object.assign(individual, score);
         rememberEvaluation(individual);
-        if (gen === 1) evaluatedInitialPopulation++;
+        if (gen === 1) {
+          evaluatedInitialPopulation++;
+          randomStarts += Number(!!individual.random);
+          historicalStarts += Number(!!individual.source);
+          eliteEvaluations += Number(individual.source === 'elite');
+        }
         if (better(individual, screened)) screened = { ...individual };
       }
       if (cutoff) break;
@@ -238,11 +355,11 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
       if (gen === 1) evaluatedInitialPopulation = population.length;
     }
     population.sort((a,b)=>b.winRate-a.winRate||b.fitness-a.fitness);
-    const refineCount=Math.min(population.length,options.difficulty==='hard'?12:options.difficulty==='normal'?8:4);
+    const refineCount = Math.min(population.length, refinementLimit);
     const refinement=population.slice(0,refineCount);
     if (improved) {
       for (const individual of refinement) {
-        const score = evaluate(individual, refinementIndices, Math.min(2, params.seedsPerOpponent));
+        const score = evaluate(individual, refinementIndices, refinementSeeds);
         if (!score) break;
         Object.assign(individual, score);
         if (better(individual, refined)) refined = { ...individual };
@@ -250,7 +367,7 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
       if (cutoff) break;
     } else if(!evaluateBatch(refinement,spreadOpponentIndices(4),Math.min(2,params.seedsPerOpponent)))break;
     refinement.sort((a,b)=>b.winRate-a.winRate||b.fitness-a.fitness);
-    const finalCount=Math.min(refinement.length,options.difficulty==='hard'?4:options.difficulty==='normal'?3:2);
+    const finalCount = Math.min(refinement.length, finalistLimit);
     parentPool=refinement.map(c=>({...c,units:c.units.map(u=>({...u}))}));
     const finalists=refinement.slice(0,finalCount);
     if (modern || improved) {
@@ -267,6 +384,7 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
     finalists.sort((a,b)=>b.winRate-a.winRate||b.fitness-a.fitness);
     const generationBest={...finalists[0],units:finalists[0].units.map(u=>({...u}))};
     if(!best||generationBest.winRate>best.winRate||(generationBest.winRate===best.winRate&&generationBest.fitness>best.fitness))best=generationBest;
+    diversity.push(diversityOf(population));
     generationsRun=gen;fitnessHistory.push(best.fitness);
     if (!modern && !improved) finalistEvaluations+=finalists.length;
     finalists.forEach(c=>c.units.forEach(u=>{classAppearances[u.classId]++;tierSum[u.classId]+=u.tier;}));
@@ -276,13 +394,31 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
     const next:Individual[]=[...finalists.slice(0,2).map(c=>({...c,units:c.units.map(u=>({...u}))}))];
     const select = () => parentPool[selectTournamentIndex(parentPool, rng)];
     const nextHashes = new Set(next.map((entry) => entry.hash));
+    const copies = new Map<string, number>();
+    for (const c of next) copies.set(composition(c), (copies.get(composition(c)) ?? 0) + 1);
+    const stats = diversity[diversity.length - 1];
+    const collapsed = adaptive && (stats.compositions * 2 < population.length || stats.largestComposition * 3 > population.length);
+    if (collapsed) mutationBoosts++;
     let duplicateAttempts = 0;
     while(next.length<count){
+      if (adaptive && duplicateAttempts >= count * 8) break;
       const a=select(),b=select();
       let units=rng.chance(.75)?crossoverFormations(a.units,b.units,options.spaceCap,options.valorCap,rng):a.units.map(u=>({...u}));
-      if(rng.chance(.70))units=mutateFormation(units,options.spaceCap,options.valorCap,rng);
+      if(rng.chance(collapsed ? .95 : .70))units=mutateFormation(units,options.spaceCap,options.valorCap,rng);
+      if (adaptive && (duplicateAttempts >= count * 2 || (collapsed && next.length === 2))) {
+        units = randomFormation(options.spaceCap, options.valorCap, rng);
+      }
       const hash = hashFormation(units);
-      if ((modern || improved) && nextHashes.has(hash) && duplicateAttempts++ < count * 4) continue;
+      if (adaptive) {
+        const key = composition({ units });
+        const peers = copies.get(key) ?? 0;
+        if (nextHashes.has(hash) || (peers >= Math.max(2, Math.floor(count / 4)) && duplicateAttempts < count * 2)) {
+          duplicateAttempts++;
+          duplicateRetries++;
+          continue;
+        }
+        copies.set(key, peers + 1);
+      } else if ((modern || improved) && nextHashes.has(hash) && duplicateAttempts++ < count * 4) continue;
       nextHashes.add(hash);
       next.push({units,fitness:0,winRate:0,hash,source:hash === a.hash ? a.source : undefined});
     }
@@ -310,6 +446,8 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
   } : undefined;
   return {formation:best.units,fitness:best.fitness,winRate:best.winRate,fitnessHistory,generationsRun,battlesSimulated,elapsedMs,classAppearances,tierSum,candidateCount:finalistEvaluations,uniqueFormationsEvaluated,evaluationRequests,cacheHits,cacheMisses,cutoffReason:cutoff?'deadline':'completed',
     diagnostics: { configuredPopulation: count, evaluatedInitialPopulation, configuredGenerations: params.generations,
-      averageSimulationMs: battlesSimulated ? simulationTime / battlesSimulated : 0, selectionStage, compositionDiversity: evaluatedCompositions.size },
+      averageSimulationMs: battlesSimulated ? simulationTime / battlesSimulated : 0, selectionStage, compositionDiversity: evaluatedCompositions.size,
+      stopReason: exhausted ? 'evaluation_budget' : cutoff ? 'deadline' : 'completed',
+      diversity, duplicateRetries, mutationBoosts, randomStarts, historicalStarts, eliteEvaluations },
     ...(intelligence ? { intelligence } : {})};
 }

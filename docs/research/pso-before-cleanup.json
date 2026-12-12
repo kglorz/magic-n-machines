@@ -1,0 +1,6147 @@
+﻿{
+  "budgetMs": 2000,
+  "memoryEvaluationCap": 96,
+  "summary": {
+    "dual": {
+      "ms": 12148.198300000011,
+      "battles": 232,
+      "simulationsPerSecond": 19.0974821344495,
+      "completedUpdates": 0,
+      "accepted": 0,
+      "persistentAccepted": 0,
+      "heldOutBattles": 72,
+      "heldOutWins": 36,
+      "meanHeldOutFitness": 0.5004844312836146
+    },
+    "timed": {
+      "ms": 10787.183499999997,
+      "battles": 217,
+      "simulationsPerSecond": 20.116465062451198,
+      "completedUpdates": 12,
+      "accepted": 2,
+      "persistentAccepted": 0,
+      "heldOutBattles": 72,
+      "heldOutWins": 37,
+      "meanHeldOutFitness": 0.5154361913324171
+    },
+    "evaluationMatched": {
+      "ms": 8256.089599999985,
+      "battles": 209,
+      "simulationsPerSecond": 25.314647748008984,
+      "completedUpdates": 14,
+      "accepted": 1,
+      "persistentAccepted": 0,
+      "heldOutBattles": 72,
+      "heldOutWins": 36,
+      "meanHeldOutFitness": 0.4997114068476507
+    },
+    "fresh": {
+      "ms": 25152.590699999997,
+      "battles": 484,
+      "simulationsPerSecond": 19.24255062918827,
+      "completedUpdates": 23,
+      "accepted": 1,
+      "persistentAccepted": 0,
+      "heldOutBattles": 72,
+      "heldOutWins": 35,
+      "meanHeldOutFitness": 0.48220691461410214
+    },
+    "learned": {
+      "ms": 23062.391600000003,
+      "battles": 504,
+      "simulationsPerSecond": 21.85376125518569,
+      "completedUpdates": 24,
+      "accepted": 0,
+      "persistentAccepted": 0,
+      "heldOutBattles": 72,
+      "heldOutWins": 36,
+      "meanHeldOutFitness": 0.5
+    }
+  },
+  "fixed": {
+    "heldOutWins": 36,
+    "meanHeldOutFitness": 0.5
+  },
+  "finalMemory": {
+    "version": 1,
+    "rulesVersion": 13,
+    "battlefieldVersion": 5,
+    "policyVersion": 1,
+    "incumbent": {
+      "knight": {
+        "w_allyProtection": 0.5,
+        "w_engagement": 0.5,
+        "p_shield": 0.5
+      },
+      "barbarian": {
+        "w_cluster": 0.5,
+        "w_nearest": 0.5,
+        "p_cleave": 0.5,
+        "w_assistance": 0.5
+      },
+      "assassin": {
+        "w_execute": 0.5,
+        "w_backline": 0.5,
+        "p_shadowSlash": 0.5,
+        "w_assistance": 0.5
+      },
+      "archer": {
+        "w_effectiveDamage": 0.5,
+        "d_kite": 0.5,
+        "p_volley": 0.5,
+        "w_assistance": 0.5
+      },
+      "mage": {
+        "w_splash": 0.5,
+        "d_kite": 0.5,
+        "p_freeze": 0.5,
+        "w_assistance": 0.5
+      },
+      "schemaVersion": 3
+    },
+    "revision": 0,
+    "validatedEpoch": 0,
+    "alternatives": [],
+    "migrationCandidates": []
+  },
+  "trials": [
+    {
+      "scene": "training-1-balanced-1",
+      "epoch": 1,
+      "optimizerSeed": 462914,
+      "finalSeed": 793754,
+      "playerFormation": [
+        {
+          "id": "p_archive_1",
+          "classId": "archer",
+          "tier": 1,
+          "q": 0,
+          "r": 1
+        },
+        {
+          "id": "p_archive_2",
+          "classId": "barbarian",
+          "tier": 1,
+          "q": 1,
+          "r": 2
+        },
+        {
+          "id": "p_archive_3",
+          "classId": "knight",
+          "tier": 1,
+          "q": 2,
+          "r": 1
+        }
+      ],
+      "aiFormation": [
+        {
+          "id": "ai_u_1",
+          "classId": "mage",
+          "tier": 1,
+          "q": 5,
+          "r": 6
+        },
+        {
+          "id": "ai_u_2",
+          "classId": "knight",
+          "tier": 1,
+          "q": 6,
+          "r": 3
+        },
+        {
+          "id": "ai_u_3",
+          "classId": "knight",
+          "tier": 1,
+          "q": 7,
+          "r": 0
+        }
+      ],
+      "maxBattles": 12,
+      "dual": {
+        "ms": 2002.4695,
+        "heapDelta": 2999032,
+        "battles": 12,
+        "cutoff": "deadline",
+        "initialOrUpdatedIterations": 0,
+        "completedUpdates": 0,
+        "accepted": false,
+        "persistentAccepted": false,
+        "playerProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "aiProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5
+        }
+      },
+      "timed": {
+        "ms": 2191.9955999999997,
+        "heapDelta": 2309424,
+        "battles": 27,
+        "cutoff": "deadline",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "deadline",
+          "profileSource": "incumbent",
+          "budgetMs": 2000,
+          "completedIterations": 2,
+          "advancedSwarmIterations": 1,
+          "evaluatedUpdates": 5,
+          "candidateEvaluations": 12,
+          "distinctProfilesEvaluated": 9,
+          "battles": 27,
+          "initialFitness": 0.49999999999999994,
+          "bestFitness": 0.5244439175180181,
+          "meanFitness": 0.5022858636747709,
+          "diversity": 0.08994394721978621,
+          "stagnantIterations": 0,
+          "trainingMs": 1456.1572999999999,
+          "validationMs": 726.0113000000001,
+          "activeClasses": [
+            "archer",
+            "barbarian",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 0,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            1443938915
+          ],
+          "matchSeeds": [
+            2020747758,
+            1705467645
+          ],
+          "persistentSeeds": [
+            371286603,
+            1766837367,
+            1709163154,
+            1498310422
+          ],
+          "matchValidation": {
+            "status": "deadline",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5685845840883652
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.4314154159116348
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.49999999999999994
+                },
+                "tactical-1-ranged-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                }
+              }
+            },
+            "battles": 1,
+            "milliseconds": 196.71240000000034
+          }
+        },
+        "initialOrUpdatedIterations": 2,
+        "completedUpdates": 1,
+        "accepted": false,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "playerProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "aiProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5
+        }
+      },
+      "evaluationMatched": {
+        "ms": 426.1157999999996,
+        "heapDelta": -1221288,
+        "battles": 4,
+        "cutoff": "deadline",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "evaluation_budget",
+          "profileSource": "incumbent",
+          "budgetMs": null,
+          "completedIterations": 0,
+          "advancedSwarmIterations": 0,
+          "evaluatedUpdates": 0,
+          "candidateEvaluations": 2,
+          "distinctProfilesEvaluated": 2,
+          "battles": 4,
+          "initialFitness": 0.49999999999999994,
+          "bestFitness": null,
+          "meanFitness": null,
+          "diversity": 0,
+          "stagnantIterations": 0,
+          "trainingMs": 424.08510000000024,
+          "validationMs": 0,
+          "activeClasses": [
+            "archer",
+            "barbarian",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 0,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            1443938915
+          ],
+          "matchSeeds": [
+            2020747758,
+            1705467645
+          ],
+          "persistentSeeds": [
+            371286603,
+            1766837367,
+            1709163154,
+            1498310422
+          ]
+        },
+        "initialOrUpdatedIterations": 0,
+        "completedUpdates": 0,
+        "accepted": false,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "playerProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "aiProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5
+        }
+      },
+      "fresh": {
+        "ms": 4547.856,
+        "heapDelta": 149440,
+        "battles": 84,
+        "cutoff": "completed",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "completed",
+          "profileSource": "incumbent",
+          "budgetMs": null,
+          "completedIterations": 5,
+          "advancedSwarmIterations": 4,
+          "evaluatedUpdates": 16,
+          "candidateEvaluations": 28,
+          "distinctProfilesEvaluated": 20,
+          "battles": 84,
+          "initialFitness": 0.49999999999999994,
+          "bestFitness": 0.8213011796157321,
+          "meanFitness": 0.5914495334907202,
+          "diversity": 0.0637402517649457,
+          "stagnantIterations": 0,
+          "trainingMs": 3908.4756000000007,
+          "validationMs": 635.9599000000017,
+          "activeClasses": [
+            "archer",
+            "barbarian",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 0,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            1443938915,
+            1028290482
+          ],
+          "matchSeeds": [
+            2020747758,
+            1705467645
+          ],
+          "persistentSeeds": [
+            371286603,
+            1766837367,
+            1709163154,
+            1498310422
+          ],
+          "matchValidation": {
+            "status": "retained",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5685845840883652
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.4314154159116348
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.49999999999999994
+                },
+                "tactical-1-ranged-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                }
+              }
+            },
+            "challenger": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.4993217984555863,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.577506569277926
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.42113702763324656
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5089219851895608
+                },
+                "tactical-1-ranged-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.48972161172161177
+                }
+              }
+            },
+            "battles": 4,
+            "milliseconds": 276.5461000000014
+          }
+        },
+        "initialOrUpdatedIterations": 5,
+        "completedUpdates": 4,
+        "accepted": false,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "playerProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "aiProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5
+        }
+      },
+      "learned": {
+        "ms": 3335.6702999999998,
+        "heapDelta": 3102536,
+        "battles": 84,
+        "cutoff": "completed",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "completed",
+          "profileSource": "incumbent",
+          "budgetMs": null,
+          "completedIterations": 5,
+          "advancedSwarmIterations": 4,
+          "evaluatedUpdates": 16,
+          "candidateEvaluations": 28,
+          "distinctProfilesEvaluated": 20,
+          "battles": 84,
+          "initialFitness": 0.49999999999999994,
+          "bestFitness": 0.8213011796157321,
+          "meanFitness": 0.5914495334907202,
+          "diversity": 0.0637402517649457,
+          "stagnantIterations": 0,
+          "trainingMs": 2881.9645,
+          "validationMs": 451.16929999999957,
+          "activeClasses": [
+            "archer",
+            "barbarian",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 0,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            1443938915,
+            1028290482
+          ],
+          "matchSeeds": [
+            2020747758,
+            1705467645
+          ],
+          "persistentSeeds": [
+            371286603,
+            1766837367,
+            1709163154,
+            1498310422
+          ],
+          "matchValidation": {
+            "status": "retained",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5685845840883652
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.4314154159116348
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.49999999999999994
+                },
+                "tactical-1-ranged-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                }
+              }
+            },
+            "challenger": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.4993217984555863,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.577506569277926
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.42113702763324656
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5089219851895608
+                },
+                "tactical-1-ranged-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.48972161172161177
+                }
+              }
+            },
+            "battles": 4,
+            "milliseconds": 133.83899999999994
+          }
+        },
+        "initialOrUpdatedIterations": 5,
+        "completedUpdates": 4,
+        "accepted": false,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "playerProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "aiProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5
+        }
+      },
+      "fixed": {
+        "battles": 12,
+        "wins": 6,
+        "fitness": 0.5
+      }
+    },
+    {
+      "scene": "training-2-infiltration-1",
+      "epoch": 2,
+      "optimizerSeed": 452370,
+      "finalSeed": 783210,
+      "playerFormation": [
+        {
+          "id": "p_archive_1",
+          "classId": "assassin",
+          "tier": 2,
+          "q": -1,
+          "r": 4
+        },
+        {
+          "id": "p_archive_2",
+          "classId": "assassin",
+          "tier": 1,
+          "q": 0,
+          "r": 2
+        },
+        {
+          "id": "p_archive_3",
+          "classId": "assassin",
+          "tier": 1,
+          "q": 0,
+          "r": 3
+        },
+        {
+          "id": "p_archive_4",
+          "classId": "knight",
+          "tier": 1,
+          "q": 1,
+          "r": 3
+        }
+      ],
+      "aiFormation": [
+        {
+          "id": "ai_u_1",
+          "classId": "knight",
+          "tier": 1,
+          "q": 5,
+          "r": 4
+        },
+        {
+          "id": "ai_u_2",
+          "classId": "knight",
+          "tier": 2,
+          "q": 5,
+          "r": 5
+        },
+        {
+          "id": "ai_u_3",
+          "classId": "mage",
+          "tier": 1,
+          "q": 6,
+          "r": 5
+        },
+        {
+          "id": "ai_u_4",
+          "classId": "archer",
+          "tier": 1,
+          "q": 7,
+          "r": 5
+        }
+      ],
+      "maxBattles": 41,
+      "dual": {
+        "ms": 2050.0753999999997,
+        "heapDelta": 4888368,
+        "battles": 41,
+        "cutoff": "deadline",
+        "initialOrUpdatedIterations": 0,
+        "completedUpdates": 0,
+        "accepted": false,
+        "persistentAccepted": false,
+        "playerProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "aiProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5
+        }
+      },
+      "timed": {
+        "ms": 2048.5123999999996,
+        "heapDelta": 2410184,
+        "battles": 34,
+        "cutoff": "deadline",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "deadline",
+          "profileSource": "incumbent",
+          "budgetMs": 2000,
+          "completedIterations": 3,
+          "advancedSwarmIterations": 2,
+          "evaluatedUpdates": 9,
+          "candidateEvaluations": 16,
+          "distinctProfilesEvaluated": 13,
+          "battles": 34,
+          "initialFitness": 0.5,
+          "bestFitness": 1.1092008049678335,
+          "meanFitness": 0.8086811070633763,
+          "diversity": 0.08288908117380892,
+          "stagnantIterations": 0,
+          "trainingMs": 1410.9199999999983,
+          "validationMs": 634.7769999999982,
+          "activeClasses": [
+            "archer",
+            "assassin",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 0,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            703764243
+          ],
+          "matchSeeds": [
+            576479797,
+            1226746328
+          ],
+          "persistentSeeds": [
+            189608725,
+            1515393413,
+            2075452608,
+            1466933264
+          ],
+          "matchValidation": {
+            "status": "deadline",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5000000000000001,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 2,
+                  "fitness": 1.1172235020031298
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 0,
+                  "fitness": -0.11722350200312952
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5000000000000001
+                },
+                "tactical-2-aggressive-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5000000000000001
+                }
+              }
+            },
+            "battles": 0,
+            "milliseconds": 0.2062999999980093
+          }
+        },
+        "initialOrUpdatedIterations": 3,
+        "completedUpdates": 2,
+        "accepted": false,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "playerProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "aiProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5
+        }
+      },
+      "evaluationMatched": {
+        "ms": 2399.573199999999,
+        "heapDelta": -2743608,
+        "battles": 41,
+        "cutoff": "deadline",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "evaluation_budget",
+          "profileSource": "incumbent",
+          "budgetMs": null,
+          "completedIterations": 4,
+          "advancedSwarmIterations": 3,
+          "evaluatedUpdates": 12,
+          "candidateEvaluations": 19,
+          "distinctProfilesEvaluated": 16,
+          "battles": 41,
+          "initialFitness": 0.5,
+          "bestFitness": 1.1092008049678335,
+          "meanFitness": 1.0811166202038267,
+          "diversity": 0.06996945801584976,
+          "stagnantIterations": 1,
+          "trainingMs": 1923.1798000000017,
+          "validationMs": 473.9161000000022,
+          "activeClasses": [
+            "archer",
+            "assassin",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 0,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            703764243
+          ],
+          "matchSeeds": [
+            576479797,
+            1226746328
+          ],
+          "persistentSeeds": [
+            189608725,
+            1515393413,
+            2075452608,
+            1466933264
+          ],
+          "matchValidation": {
+            "status": "deadline",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5000000000000001,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 2,
+                  "fitness": 1.1172235020031298
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 0,
+                  "fitness": -0.11722350200312952
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5000000000000001
+                },
+                "tactical-2-aggressive-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5000000000000001
+                }
+              }
+            },
+            "battles": 0,
+            "milliseconds": 0.19800000000032014
+          }
+        },
+        "initialOrUpdatedIterations": 4,
+        "completedUpdates": 3,
+        "accepted": false,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "playerProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "aiProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5
+        }
+      },
+      "fresh": {
+        "ms": 4431.228099999997,
+        "heapDelta": -2147944,
+        "battles": 84,
+        "cutoff": "completed",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "stagnation",
+          "profileSource": "incumbent",
+          "budgetMs": null,
+          "completedIterations": 5,
+          "advancedSwarmIterations": 4,
+          "evaluatedUpdates": 16,
+          "candidateEvaluations": 28,
+          "distinctProfilesEvaluated": 20,
+          "battles": 84,
+          "initialFitness": 0.5,
+          "bestFitness": 0.8046004024839166,
+          "meanFitness": 0.7943546839222972,
+          "diversity": 0.0683142934049543,
+          "stagnantIterations": 2,
+          "trainingMs": 3840.945100000001,
+          "validationMs": 588.5739999999969,
+          "activeClasses": [
+            "archer",
+            "assassin",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 0,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            703764243,
+            1564499289
+          ],
+          "matchSeeds": [
+            576479797,
+            1226746328
+          ],
+          "persistentSeeds": [
+            189608725,
+            1515393413,
+            2075452608,
+            1466933264
+          ],
+          "matchValidation": {
+            "status": "retained",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5000000000000001,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 2,
+                  "fitness": 1.1172235020031298
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 0,
+                  "fitness": -0.11722350200312952
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5000000000000001
+                },
+                "tactical-2-aggressive-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5000000000000001
+                }
+              }
+            },
+            "challenger": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.4997848080133557,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 2,
+                  "fitness": 1.1172235020031298
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 0,
+                  "fitness": -0.11765388597641833
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.4995696160267113
+                },
+                "tactical-2-aggressive-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5000000000000001
+                }
+              }
+            },
+            "battles": 4,
+            "milliseconds": 205.2045999999973
+          }
+        },
+        "initialOrUpdatedIterations": 5,
+        "completedUpdates": 4,
+        "accepted": false,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "playerProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "aiProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5
+        }
+      },
+      "learned": {
+        "ms": 3316.5259000000005,
+        "heapDelta": 14217952,
+        "battles": 84,
+        "cutoff": "completed",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "stagnation",
+          "profileSource": "incumbent",
+          "budgetMs": null,
+          "completedIterations": 5,
+          "advancedSwarmIterations": 4,
+          "evaluatedUpdates": 16,
+          "candidateEvaluations": 28,
+          "distinctProfilesEvaluated": 20,
+          "battles": 84,
+          "initialFitness": 0.5,
+          "bestFitness": 0.8097098255879218,
+          "meanFitness": 0.799705889346071,
+          "diversity": 0.06876316446556169,
+          "stagnantIterations": 2,
+          "trainingMs": 2891.8371000000006,
+          "validationMs": 422.1245999999992,
+          "activeClasses": [
+            "archer",
+            "assassin",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 1,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            703764243,
+            1564499289
+          ],
+          "matchSeeds": [
+            576479797,
+            1226746328
+          ],
+          "persistentSeeds": [
+            189608725,
+            1515393413,
+            2075452608,
+            1466933264
+          ],
+          "matchValidation": {
+            "status": "retained",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5000000000000001,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5671084163888482
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.4328915836111519
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5000000000000001
+                },
+                "history-1-1-462914": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                }
+              }
+            },
+            "challenger": {
+              "samples": 4,
+              "wins": 1,
+              "fitness": 0.24982961658210262,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5778585206605095
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 0,
+                  "fitness": -0.0781992874963042
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.4995696160267113
+                },
+                "history-1-1-462914": {
+                  "samples": 2,
+                  "wins": 0,
+                  "fitness": 0.00008961713749397124
+                }
+              }
+            },
+            "battles": 4,
+            "milliseconds": 118.40850000000137
+          }
+        },
+        "initialOrUpdatedIterations": 5,
+        "completedUpdates": 4,
+        "accepted": false,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "playerProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "aiProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5
+        }
+      },
+      "fixed": {
+        "battles": 12,
+        "wins": 6,
+        "fitness": 0.5
+      }
+    },
+    {
+      "scene": "training-3-aggressive-1",
+      "epoch": 3,
+      "optimizerSeed": 449264,
+      "finalSeed": 780104,
+      "playerFormation": [
+        {
+          "id": "p_archive_1",
+          "classId": "assassin",
+          "tier": 1,
+          "q": -1,
+          "r": 5
+        },
+        {
+          "id": "p_archive_2",
+          "classId": "barbarian",
+          "tier": 2,
+          "q": -1,
+          "r": 6
+        },
+        {
+          "id": "p_archive_3",
+          "classId": "knight",
+          "tier": 1,
+          "q": 0,
+          "r": 4
+        },
+        {
+          "id": "p_archive_4",
+          "classId": "barbarian",
+          "tier": 1,
+          "q": 0,
+          "r": 5
+        },
+        {
+          "id": "p_archive_5",
+          "classId": "barbarian",
+          "tier": 2,
+          "q": 1,
+          "r": 3
+        }
+      ],
+      "aiFormation": [
+        {
+          "id": "ai_u_1",
+          "classId": "knight",
+          "tier": 1,
+          "q": 6,
+          "r": 2
+        },
+        {
+          "id": "ai_u_2",
+          "classId": "mage",
+          "tier": 3,
+          "q": 6,
+          "r": 5
+        },
+        {
+          "id": "ai_u_3",
+          "classId": "archer",
+          "tier": 1,
+          "q": 6,
+          "r": 6
+        },
+        {
+          "id": "ai_u_4",
+          "classId": "knight",
+          "tier": 1,
+          "q": 7,
+          "r": 0
+        },
+        {
+          "id": "ai_u_5",
+          "classId": "mage",
+          "tier": 1,
+          "q": 7,
+          "r": 3
+        }
+      ],
+      "maxBattles": 47,
+      "dual": {
+        "ms": 2035.4035000000003,
+        "heapDelta": 8057008,
+        "battles": 47,
+        "cutoff": "deadline",
+        "initialOrUpdatedIterations": 0,
+        "completedUpdates": 0,
+        "accepted": false,
+        "persistentAccepted": false,
+        "playerProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "aiProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5
+        }
+      },
+      "timed": {
+        "ms": 1518.5685000000012,
+        "heapDelta": 1176800,
+        "battles": 44,
+        "cutoff": "completed",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "stagnation",
+          "profileSource": "searched",
+          "budgetMs": 2000,
+          "completedIterations": 4,
+          "advancedSwarmIterations": 3,
+          "evaluatedUpdates": 12,
+          "candidateEvaluations": 20,
+          "distinctProfilesEvaluated": 16,
+          "battles": 44,
+          "initialFitness": 0.5,
+          "bestFitness": 0.5002877906976744,
+          "meanFitness": 0.49971656976744183,
+          "diversity": 0.07888246788402843,
+          "stagnantIterations": 2,
+          "trainingMs": 1065.9879999999976,
+          "validationMs": 451.5870000000068,
+          "activeClasses": [
+            "archer",
+            "assassin",
+            "barbarian",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 0,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            618873868
+          ],
+          "matchSeeds": [
+            439621701,
+            223552837
+          ],
+          "persistentSeeds": [
+            2146173351,
+            326257629,
+            164201455,
+            48071402
+          ],
+          "matchValidation": {
+            "status": "accepted",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.41623267339411946
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5837673266058805
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.49999999999999994
+                },
+                "tactical-3-compact-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                }
+              }
+            },
+            "challenger": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5146817148601578,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.41623267339411946
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.6131307563261961
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5011031976744187
+                },
+                "tactical-3-compact-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5282602320458969
+                }
+              }
+            },
+            "battles": 4,
+            "milliseconds": 169.60870000000432
+          }
+        },
+        "initialOrUpdatedIterations": 4,
+        "completedUpdates": 3,
+        "accepted": true,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "knight": {
+            "w_allyProtection": 0.5053958949741498,
+            "w_engagement": 0.7252787286313257,
+            "p_shield": 0.5971820542411181
+          },
+          "barbarian": {
+            "w_cluster": 0.5205773344843065,
+            "w_nearest": 0.5070477920063292,
+            "p_cleave": 0.43328196955157944,
+            "w_assistance": 0.5013014856973945
+          },
+          "assassin": {
+            "w_execute": 0.6508104115261764,
+            "w_backline": 0.6207737405084741,
+            "p_shadowSlash": 0.40567415814451113,
+            "w_assistance": 0.5377195018605999
+          },
+          "archer": {
+            "w_effectiveDamage": 0.4214077106667855,
+            "d_kite": 0.6410256758994386,
+            "p_volley": 0.7797086720611901,
+            "w_assistance": 0.43581435064593593
+          },
+          "mage": {
+            "w_splash": 0.4054034025342972,
+            "d_kite": 0.3561925335001201,
+            "p_freeze": 0.3869757809381509,
+            "w_assistance": 0.47890136287893825
+          },
+          "schemaVersion": 3
+        },
+        "playerProfile": {
+          "knight": {
+            "w_allyProtection": 0.5053958949741498,
+            "w_engagement": 0.7252787286313257,
+            "p_shield": 0.5971820542411181
+          },
+          "barbarian": {
+            "w_cluster": 0.5205773344843065,
+            "w_nearest": 0.5070477920063292,
+            "p_cleave": 0.43328196955157944,
+            "w_assistance": 0.5013014856973945
+          },
+          "assassin": {
+            "w_execute": 0.6508104115261764,
+            "w_backline": 0.6207737405084741,
+            "p_shadowSlash": 0.40567415814451113,
+            "w_assistance": 0.5377195018605999
+          },
+          "archer": {
+            "w_effectiveDamage": 0.4214077106667855,
+            "d_kite": 0.6410256758994386,
+            "p_volley": 0.7797086720611901,
+            "w_assistance": 0.43581435064593593
+          },
+          "mage": {
+            "w_splash": 0.4054034025342972,
+            "d_kite": 0.3561925335001201,
+            "p_freeze": 0.3869757809381509,
+            "w_assistance": 0.47890136287893825
+          },
+          "schemaVersion": 3
+        },
+        "aiProfile": {
+          "knight": {
+            "w_allyProtection": 0.5053958949741498,
+            "w_engagement": 0.7252787286313257,
+            "p_shield": 0.5971820542411181
+          },
+          "barbarian": {
+            "w_cluster": 0.5205773344843065,
+            "w_nearest": 0.5070477920063292,
+            "p_cleave": 0.43328196955157944,
+            "w_assistance": 0.5013014856973945
+          },
+          "assassin": {
+            "w_execute": 0.6508104115261764,
+            "w_backline": 0.6207737405084741,
+            "p_shadowSlash": 0.40567415814451113,
+            "w_assistance": 0.5377195018605999
+          },
+          "archer": {
+            "w_effectiveDamage": 0.4214077106667855,
+            "d_kite": 0.6410256758994386,
+            "p_volley": 0.7797086720611901,
+            "w_assistance": 0.43581435064593593
+          },
+          "mage": {
+            "w_splash": 0.4054034025342972,
+            "d_kite": 0.3561925335001201,
+            "p_freeze": 0.3869757809381509,
+            "w_assistance": 0.47890136287893825
+          },
+          "schemaVersion": 3
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.4982684410859042
+        }
+      },
+      "evaluationMatched": {
+        "ms": 1431.0636999999988,
+        "heapDelta": -6464512,
+        "battles": 44,
+        "cutoff": "completed",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "stagnation",
+          "profileSource": "searched",
+          "budgetMs": null,
+          "completedIterations": 4,
+          "advancedSwarmIterations": 3,
+          "evaluatedUpdates": 12,
+          "candidateEvaluations": 20,
+          "distinctProfilesEvaluated": 16,
+          "battles": 44,
+          "initialFitness": 0.5,
+          "bestFitness": 0.5002877906976744,
+          "meanFitness": 0.49971656976744183,
+          "diversity": 0.07888246788402843,
+          "stagnantIterations": 2,
+          "trainingMs": 985.9749999999985,
+          "validationMs": 443.8675000000003,
+          "activeClasses": [
+            "archer",
+            "assassin",
+            "barbarian",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 0,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            618873868
+          ],
+          "matchSeeds": [
+            439621701,
+            223552837
+          ],
+          "persistentSeeds": [
+            2146173351,
+            326257629,
+            164201455,
+            48071402
+          ],
+          "matchValidation": {
+            "status": "accepted",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.41623267339411946
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5837673266058805
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.49999999999999994
+                },
+                "tactical-3-compact-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                }
+              }
+            },
+            "challenger": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5146817148601578,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.41623267339411946
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.6131307563261961
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5011031976744187
+                },
+                "tactical-3-compact-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5282602320458969
+                }
+              }
+            },
+            "battles": 4,
+            "milliseconds": 153.24309999999969
+          }
+        },
+        "initialOrUpdatedIterations": 4,
+        "completedUpdates": 3,
+        "accepted": true,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "knight": {
+            "w_allyProtection": 0.5053958949741498,
+            "w_engagement": 0.7252787286313257,
+            "p_shield": 0.5971820542411181
+          },
+          "barbarian": {
+            "w_cluster": 0.5205773344843065,
+            "w_nearest": 0.5070477920063292,
+            "p_cleave": 0.43328196955157944,
+            "w_assistance": 0.5013014856973945
+          },
+          "assassin": {
+            "w_execute": 0.6508104115261764,
+            "w_backline": 0.6207737405084741,
+            "p_shadowSlash": 0.40567415814451113,
+            "w_assistance": 0.5377195018605999
+          },
+          "archer": {
+            "w_effectiveDamage": 0.4214077106667855,
+            "d_kite": 0.6410256758994386,
+            "p_volley": 0.7797086720611901,
+            "w_assistance": 0.43581435064593593
+          },
+          "mage": {
+            "w_splash": 0.4054034025342972,
+            "d_kite": 0.3561925335001201,
+            "p_freeze": 0.3869757809381509,
+            "w_assistance": 0.47890136287893825
+          },
+          "schemaVersion": 3
+        },
+        "playerProfile": {
+          "knight": {
+            "w_allyProtection": 0.5053958949741498,
+            "w_engagement": 0.7252787286313257,
+            "p_shield": 0.5971820542411181
+          },
+          "barbarian": {
+            "w_cluster": 0.5205773344843065,
+            "w_nearest": 0.5070477920063292,
+            "p_cleave": 0.43328196955157944,
+            "w_assistance": 0.5013014856973945
+          },
+          "assassin": {
+            "w_execute": 0.6508104115261764,
+            "w_backline": 0.6207737405084741,
+            "p_shadowSlash": 0.40567415814451113,
+            "w_assistance": 0.5377195018605999
+          },
+          "archer": {
+            "w_effectiveDamage": 0.4214077106667855,
+            "d_kite": 0.6410256758994386,
+            "p_volley": 0.7797086720611901,
+            "w_assistance": 0.43581435064593593
+          },
+          "mage": {
+            "w_splash": 0.4054034025342972,
+            "d_kite": 0.3561925335001201,
+            "p_freeze": 0.3869757809381509,
+            "w_assistance": 0.47890136287893825
+          },
+          "schemaVersion": 3
+        },
+        "aiProfile": {
+          "knight": {
+            "w_allyProtection": 0.5053958949741498,
+            "w_engagement": 0.7252787286313257,
+            "p_shield": 0.5971820542411181
+          },
+          "barbarian": {
+            "w_cluster": 0.5205773344843065,
+            "w_nearest": 0.5070477920063292,
+            "p_cleave": 0.43328196955157944,
+            "w_assistance": 0.5013014856973945
+          },
+          "assassin": {
+            "w_execute": 0.6508104115261764,
+            "w_backline": 0.6207737405084741,
+            "p_shadowSlash": 0.40567415814451113,
+            "w_assistance": 0.5377195018605999
+          },
+          "archer": {
+            "w_effectiveDamage": 0.4214077106667855,
+            "d_kite": 0.6410256758994386,
+            "p_volley": 0.7797086720611901,
+            "w_assistance": 0.43581435064593593
+          },
+          "mage": {
+            "w_splash": 0.4054034025342972,
+            "d_kite": 0.3561925335001201,
+            "p_freeze": 0.3869757809381509,
+            "w_assistance": 0.47890136287893825
+          },
+          "schemaVersion": 3
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.4982684410859042
+        }
+      },
+      "fresh": {
+        "ms": 9203.066899999998,
+        "heapDelta": 3453224,
+        "battles": 80,
+        "cutoff": "completed",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "completed",
+          "profileSource": "searched",
+          "budgetMs": null,
+          "completedIterations": 5,
+          "advancedSwarmIterations": 4,
+          "evaluatedUpdates": 16,
+          "candidateEvaluations": 26,
+          "distinctProfilesEvaluated": 20,
+          "battles": 80,
+          "initialFitness": 0.5,
+          "bestFitness": 0.5184471173547793,
+          "meanFitness": 0.5020227859914456,
+          "diversity": 0.1284373346772328,
+          "stagnantIterations": 0,
+          "trainingMs": 7658.133300000001,
+          "validationMs": 1543.8666999999987,
+          "activeClasses": [
+            "archer",
+            "assassin",
+            "barbarian",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 0,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            618873868,
+            176387316
+          ],
+          "matchSeeds": [
+            439621701,
+            223552837
+          ],
+          "persistentSeeds": [
+            2146173351,
+            326257629,
+            164201455,
+            48071402
+          ],
+          "matchValidation": {
+            "status": "accepted",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.41623267339411946
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5837673266058805
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.49999999999999994
+                },
+                "tactical-3-compact-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                }
+              }
+            },
+            "challenger": {
+              "samples": 4,
+              "wins": 3,
+              "fitness": 0.795527112615501,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.43258460967114026
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 2,
+                  "fitness": 1.158469615559862
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5030566860465115
+                },
+                "tactical-3-compact-0": {
+                  "samples": 2,
+                  "wins": 2,
+                  "fitness": 1.0879975391844905
+                }
+              }
+            },
+            "battles": 8,
+            "milliseconds": 1543.8666999999987
+          }
+        },
+        "initialOrUpdatedIterations": 5,
+        "completedUpdates": 4,
+        "accepted": true,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "knight": {
+            "w_allyProtection": 0.47931978572043377,
+            "w_engagement": 0.6756230764333705,
+            "p_shield": 0.31522927964896696
+          },
+          "barbarian": {
+            "w_cluster": 0.49967298834784685,
+            "w_nearest": 0.4475310946406363,
+            "p_cleave": 0.6279161221952732,
+            "w_assistance": 0.43009359897632315
+          },
+          "assassin": {
+            "w_execute": 0.7227246341435417,
+            "w_backline": 0.32088715208669294,
+            "p_shadowSlash": 0.4616966511415413,
+            "w_assistance": 0.7374496018780162
+          },
+          "archer": {
+            "w_effectiveDamage": 0.4337699491327618,
+            "d_kite": 0.5444551807715309,
+            "p_volley": 0.6384855035192945,
+            "w_assistance": 0.4502036263355542
+          },
+          "mage": {
+            "w_splash": 0.4579732985255749,
+            "d_kite": 0.6030044238375674,
+            "p_freeze": 0.008707879583434913,
+            "w_assistance": 0.30055020184333914
+          },
+          "schemaVersion": 3
+        },
+        "playerProfile": {
+          "knight": {
+            "w_allyProtection": 0.47931978572043377,
+            "w_engagement": 0.6756230764333705,
+            "p_shield": 0.31522927964896696
+          },
+          "barbarian": {
+            "w_cluster": 0.49967298834784685,
+            "w_nearest": 0.4475310946406363,
+            "p_cleave": 0.6279161221952732,
+            "w_assistance": 0.43009359897632315
+          },
+          "assassin": {
+            "w_execute": 0.7227246341435417,
+            "w_backline": 0.32088715208669294,
+            "p_shadowSlash": 0.4616966511415413,
+            "w_assistance": 0.7374496018780162
+          },
+          "archer": {
+            "w_effectiveDamage": 0.4337699491327618,
+            "d_kite": 0.5444551807715309,
+            "p_volley": 0.6384855035192945,
+            "w_assistance": 0.4502036263355542
+          },
+          "mage": {
+            "w_splash": 0.4579732985255749,
+            "d_kite": 0.6030044238375674,
+            "p_freeze": 0.008707879583434913,
+            "w_assistance": 0.30055020184333914
+          },
+          "schemaVersion": 3
+        },
+        "aiProfile": {
+          "knight": {
+            "w_allyProtection": 0.47931978572043377,
+            "w_engagement": 0.6756230764333705,
+            "p_shield": 0.31522927964896696
+          },
+          "barbarian": {
+            "w_cluster": 0.49967298834784685,
+            "w_nearest": 0.4475310946406363,
+            "p_cleave": 0.6279161221952732,
+            "w_assistance": 0.43009359897632315
+          },
+          "assassin": {
+            "w_execute": 0.7227246341435417,
+            "w_backline": 0.32088715208669294,
+            "p_shadowSlash": 0.4616966511415413,
+            "w_assistance": 0.7374496018780162
+          },
+          "archer": {
+            "w_effectiveDamage": 0.4337699491327618,
+            "d_kite": 0.5444551807715309,
+            "p_volley": 0.6384855035192945,
+            "w_assistance": 0.4502036263355542
+          },
+          "mage": {
+            "w_splash": 0.4579732985255749,
+            "d_kite": 0.6030044238375674,
+            "p_freeze": 0.008707879583434913,
+            "w_assistance": 0.30055020184333914
+          },
+          "schemaVersion": 3
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 5,
+          "fitness": 0.3932414876846128
+        }
+      },
+      "learned": {
+        "ms": 4291.2647,
+        "heapDelta": 4139784,
+        "battles": 84,
+        "cutoff": "completed",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "completed",
+          "profileSource": "incumbent",
+          "budgetMs": null,
+          "completedIterations": 5,
+          "advancedSwarmIterations": 4,
+          "evaluatedUpdates": 16,
+          "candidateEvaluations": 28,
+          "distinctProfilesEvaluated": 20,
+          "battles": 84,
+          "initialFitness": 0.5,
+          "bestFitness": 0.5025381999747299,
+          "meanFitness": 0.4377233319052475,
+          "diversity": 0.07740363277412977,
+          "stagnantIterations": 1,
+          "trainingMs": 3766.6229999999996,
+          "validationMs": 516.0175999999992,
+          "activeClasses": [
+            "archer",
+            "assassin",
+            "barbarian",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 2,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            618873868,
+            176387316
+          ],
+          "matchSeeds": [
+            439621701,
+            223552837
+          ],
+          "persistentSeeds": [
+            2146173351,
+            326257629,
+            164201455,
+            48071402
+          ],
+          "matchValidation": {
+            "status": "retained",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.4999999999999999,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 0,
+                  "fitness": -0.14810291446945192
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 2,
+                  "fitness": 1.148102914469452
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.49999999999999994
+                },
+                "history-1-1-462914": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.4999999999999999
+                }
+              }
+            },
+            "challenger": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.4968302820429138,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 0,
+                  "fitness": -0.14810291446945192
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 2,
+                  "fitness": 1.1417634785552795
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.49925872093023255
+                },
+                "history-1-1-462914": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.494401843155595
+                }
+              }
+            },
+            "battles": 4,
+            "milliseconds": 152.57589999999618
+          }
+        },
+        "initialOrUpdatedIterations": 5,
+        "completedUpdates": 4,
+        "accepted": false,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "playerProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "aiProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5
+        }
+      },
+      "fixed": {
+        "battles": 12,
+        "wins": 6,
+        "fitness": 0.5
+      }
+    },
+    {
+      "scene": "training-1-ranged-1",
+      "epoch": 4,
+      "optimizerSeed": 455476,
+      "finalSeed": 786316,
+      "playerFormation": [
+        {
+          "id": "p_archive_1",
+          "classId": "archer",
+          "tier": 1,
+          "q": -1,
+          "r": 3
+        },
+        {
+          "id": "p_archive_2",
+          "classId": "knight",
+          "tier": 1,
+          "q": -1,
+          "r": 6
+        },
+        {
+          "id": "p_archive_3",
+          "classId": "archer",
+          "tier": 1,
+          "q": 0,
+          "r": 0
+        }
+      ],
+      "aiFormation": [
+        {
+          "id": "ai_u_1",
+          "classId": "knight",
+          "tier": 1,
+          "q": 6,
+          "r": 3
+        },
+        {
+          "id": "ai_u_2",
+          "classId": "mage",
+          "tier": 1,
+          "q": 7,
+          "r": 3
+        },
+        {
+          "id": "ai_u_3",
+          "classId": "archer",
+          "tier": 1,
+          "q": 8,
+          "r": 3
+        }
+      ],
+      "maxBattles": 48,
+      "dual": {
+        "ms": 2014.4922000000006,
+        "heapDelta": 9207768,
+        "battles": 48,
+        "cutoff": "deadline",
+        "initialOrUpdatedIterations": 0,
+        "completedUpdates": 0,
+        "accepted": false,
+        "persistentAccepted": false,
+        "playerProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "aiProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5
+        }
+      },
+      "timed": {
+        "ms": 1686.8336999999956,
+        "heapDelta": -6623472,
+        "battles": 30,
+        "cutoff": "deadline",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "deadline",
+          "profileSource": "incumbent",
+          "budgetMs": 2000,
+          "completedIterations": 2,
+          "advancedSwarmIterations": 1,
+          "evaluatedUpdates": 5,
+          "candidateEvaluations": 13,
+          "distinctProfilesEvaluated": 9,
+          "battles": 30,
+          "initialFitness": 0.5,
+          "bestFitness": 0.5124215358796856,
+          "meanFitness": 0.5027495320391796,
+          "diversity": 0.11625624732402057,
+          "stagnantIterations": 1,
+          "trainingMs": 1401.2243000000017,
+          "validationMs": 283.18070000000444,
+          "activeClasses": [
+            "archer",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 0,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            48221515
+          ],
+          "matchSeeds": [
+            1301726071,
+            906083270
+          ],
+          "persistentSeeds": [
+            1852156538,
+            696321788,
+            873439025,
+            559188318
+          ],
+          "matchValidation": {
+            "status": "retained",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 2,
+                  "fitness": 1.0951920172338676
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 0,
+                  "fitness": -0.09519201723386744
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                },
+                "tactical-1-ranged-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5000000000000001
+                }
+              }
+            },
+            "challenger": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.4963091768730536,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 2,
+                  "fitness": 1.1055940601248972
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 0,
+                  "fitness": -0.11297570637879008
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.4880029691307225
+                },
+                "tactical-1-ranged-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5046153846153847
+                }
+              }
+            },
+            "battles": 4,
+            "milliseconds": 95.15320000000065
+          }
+        },
+        "initialOrUpdatedIterations": 2,
+        "completedUpdates": 1,
+        "accepted": false,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "playerProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "aiProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5
+        }
+      },
+      "evaluationMatched": {
+        "ms": 724.4177999999956,
+        "heapDelta": 3395856,
+        "battles": 36,
+        "cutoff": "completed",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "stagnation",
+          "profileSource": "incumbent",
+          "budgetMs": null,
+          "completedIterations": 3,
+          "advancedSwarmIterations": 2,
+          "evaluatedUpdates": 8,
+          "candidateEvaluations": 16,
+          "distinctProfilesEvaluated": 12,
+          "battles": 36,
+          "initialFitness": 0.5,
+          "bestFitness": 0.5124215358796856,
+          "meanFitness": 0.5116136983427733,
+          "diversity": 0.08452722843769583,
+          "stagnantIterations": 2,
+          "trainingMs": 532.8128999999972,
+          "validationMs": 190.55389999999898,
+          "activeClasses": [
+            "archer",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 0,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            48221515
+          ],
+          "matchSeeds": [
+            1301726071,
+            906083270
+          ],
+          "persistentSeeds": [
+            1852156538,
+            696321788,
+            873439025,
+            559188318
+          ],
+          "matchValidation": {
+            "status": "retained",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 2,
+                  "fitness": 1.0951920172338676
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 0,
+                  "fitness": -0.09519201723386744
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                },
+                "tactical-1-ranged-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5000000000000001
+                }
+              }
+            },
+            "challenger": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5060839908989689,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 2,
+                  "fitness": 1.1055940601248972
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 0,
+                  "fitness": -0.09342607832695937
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.4826614384147424
+                },
+                "tactical-1-ranged-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5295065433831955
+                }
+              }
+            },
+            "battles": 4,
+            "milliseconds": 61.96280000000115
+          }
+        },
+        "initialOrUpdatedIterations": 3,
+        "completedUpdates": 2,
+        "accepted": false,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "playerProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "aiProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5
+        }
+      },
+      "fresh": {
+        "ms": 1138.3136999999988,
+        "heapDelta": 2322864,
+        "battles": 68,
+        "cutoff": "completed",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "stagnation",
+          "profileSource": "incumbent",
+          "budgetMs": null,
+          "completedIterations": 4,
+          "advancedSwarmIterations": 3,
+          "evaluatedUpdates": 12,
+          "candidateEvaluations": 24,
+          "distinctProfilesEvaluated": 16,
+          "battles": 68,
+          "initialFitness": 0.5,
+          "bestFitness": 0.5041319568830582,
+          "meanFitness": 0.4980099239967082,
+          "diversity": 0.052801049720171314,
+          "stagnantIterations": 2,
+          "trainingMs": 944.4300999999978,
+          "validationMs": 193.39020000000164,
+          "activeClasses": [
+            "archer",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 0,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            48221515,
+            865790926
+          ],
+          "matchSeeds": [
+            1301726071,
+            906083270
+          ],
+          "persistentSeeds": [
+            1852156538,
+            696321788,
+            873439025,
+            559188318
+          ],
+          "matchValidation": {
+            "status": "retained",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 2,
+                  "fitness": 1.0951920172338676
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 0,
+                  "fitness": -0.09519201723386744
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                },
+                "tactical-1-ranged-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5000000000000001
+                }
+              }
+            },
+            "challenger": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5060839908989689,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 2,
+                  "fitness": 1.1055940601248972
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 0,
+                  "fitness": -0.09342607832695937
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.4826614384147424
+                },
+                "tactical-1-ranged-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5295065433831955
+                }
+              }
+            },
+            "battles": 4,
+            "milliseconds": 63.24339999999938
+          }
+        },
+        "initialOrUpdatedIterations": 4,
+        "completedUpdates": 3,
+        "accepted": false,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "playerProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "aiProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5
+        }
+      },
+      "learned": {
+        "ms": 2012.0751999999993,
+        "heapDelta": 16680224,
+        "battles": 84,
+        "cutoff": "completed",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "stagnation",
+          "profileSource": "incumbent",
+          "budgetMs": null,
+          "completedIterations": 5,
+          "advancedSwarmIterations": 4,
+          "evaluatedUpdates": 16,
+          "candidateEvaluations": 28,
+          "distinctProfilesEvaluated": 20,
+          "battles": 84,
+          "initialFitness": 0.5,
+          "bestFitness": 0.5164819062790625,
+          "meanFitness": 0.5079138332658896,
+          "diversity": 0.12277729939582656,
+          "stagnantIterations": 2,
+          "trainingMs": 1726.7029000000039,
+          "validationMs": 284.8527999999933,
+          "activeClasses": [
+            "archer",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 2,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            48221515,
+            865790926
+          ],
+          "matchSeeds": [
+            1301726071,
+            906083270
+          ],
+          "persistentSeeds": [
+            1852156538,
+            696321788,
+            873439025,
+            559188318
+          ],
+          "matchValidation": {
+            "status": "retained",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5198987976254982
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.4801012023745019
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                },
+                "history-1-1-462914": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                }
+              }
+            },
+            "challenger": {
+              "samples": 4,
+              "wins": 1,
+              "fitness": 0.2150969858569544,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 0,
+                  "fitness": -0.04528088944648792
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.4754748611603967
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 0,
+                  "fitness": -0.07627332776742261
+                },
+                "history-1-1-462914": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5064672994813314
+                }
+              }
+            },
+            "battles": 4,
+            "milliseconds": 94.38929999999527
+          }
+        },
+        "initialOrUpdatedIterations": 5,
+        "completedUpdates": 4,
+        "accepted": false,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "playerProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "aiProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5
+        }
+      },
+      "fixed": {
+        "battles": 12,
+        "wins": 6,
+        "fitness": 0.5
+      }
+    },
+    {
+      "scene": "training-2-compact-1",
+      "epoch": 5,
+      "optimizerSeed": 474684,
+      "finalSeed": 805524,
+      "playerFormation": [
+        {
+          "id": "p_archive_1",
+          "classId": "archer",
+          "tier": 1,
+          "q": -2,
+          "r": 5
+        },
+        {
+          "id": "p_archive_2",
+          "classId": "mage",
+          "tier": 2,
+          "q": -1,
+          "r": 5
+        },
+        {
+          "id": "p_archive_3",
+          "classId": "knight",
+          "tier": 1,
+          "q": 0,
+          "r": 4
+        },
+        {
+          "id": "p_archive_4",
+          "classId": "knight",
+          "tier": 1,
+          "q": 0,
+          "r": 5
+        }
+      ],
+      "aiFormation": [
+        {
+          "id": "ai_u_1",
+          "classId": "knight",
+          "tier": 1,
+          "q": 7,
+          "r": 1
+        },
+        {
+          "id": "ai_u_2",
+          "classId": "mage",
+          "tier": 1,
+          "q": 7,
+          "r": 2
+        },
+        {
+          "id": "ai_u_3",
+          "classId": "mage",
+          "tier": 2,
+          "q": 8,
+          "r": 0
+        },
+        {
+          "id": "ai_u_4",
+          "classId": "mage",
+          "tier": 1,
+          "q": 8,
+          "r": 1
+        }
+      ],
+      "maxBattles": 49,
+      "dual": {
+        "ms": 2032.4387999999963,
+        "heapDelta": 18775096,
+        "battles": 49,
+        "cutoff": "deadline",
+        "initialOrUpdatedIterations": 0,
+        "completedUpdates": 0,
+        "accepted": false,
+        "persistentAccepted": false,
+        "playerProfile": {
+          "knight": {
+            "w_allyProtection": 0.717262209393084,
+            "w_engagement": 0.3804824979742989,
+            "p_shield": 0.3805514017585665
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.6611929644132033,
+            "d_kite": 0.49362613656558096,
+            "p_volley": 0.5314605969469994,
+            "w_assistance": 0.41059001511894166
+          },
+          "mage": {
+            "w_splash": 0.625843649264425,
+            "d_kite": 0.5843428869266063,
+            "p_freeze": 0.5704078592825681,
+            "w_assistance": 0.6979641522048041
+          },
+          "schemaVersion": 3
+        },
+        "aiProfile": {
+          "knight": {
+            "w_allyProtection": 0.4897580500692129,
+            "w_engagement": 0.2625760129885748,
+            "p_shield": 0.6902284017996863
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.534471578663215,
+            "d_kite": 0.5768388350261375,
+            "p_freeze": 0.7291835692012683,
+            "w_assistance": 0.5952539998106658
+          },
+          "schemaVersion": 3
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5029065877016878
+        }
+      },
+      "timed": {
+        "ms": 1908.0083000000013,
+        "heapDelta": -16506296,
+        "battles": 46,
+        "cutoff": "deadline",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "deadline",
+          "profileSource": "incumbent",
+          "budgetMs": 2000,
+          "completedIterations": 4,
+          "advancedSwarmIterations": 3,
+          "evaluatedUpdates": 13,
+          "candidateEvaluations": 21,
+          "distinctProfilesEvaluated": 17,
+          "battles": 46,
+          "initialFitness": 0.5,
+          "bestFitness": 1.1028064775422106,
+          "meanFitness": 0.5414858514446473,
+          "diversity": 0.10065188128745446,
+          "stagnantIterations": 1,
+          "trainingMs": 1411.218200000003,
+          "validationMs": 496.0469000000012,
+          "activeClasses": [
+            "archer",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 0,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            1930015569
+          ],
+          "matchSeeds": [
+            1656127927,
+            629953859
+          ],
+          "persistentSeeds": [
+            1150689597,
+            259364197,
+            1584711988,
+            1704334947
+          ],
+          "matchValidation": {
+            "status": "retained",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5658836558359965
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.43411634416400346
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                },
+                "tactical-2-aggressive-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                }
+              }
+            },
+            "challenger": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.49545065393889925,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5658836558359965
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.425017652041802
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.4909013078777985
+                },
+                "tactical-2-aggressive-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                }
+              }
+            },
+            "battles": 4,
+            "milliseconds": 220.0155999999988
+          }
+        },
+        "initialOrUpdatedIterations": 4,
+        "completedUpdates": 3,
+        "accepted": false,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "playerProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "aiProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5000000000000001
+        }
+      },
+      "evaluationMatched": {
+        "ms": 1996.2010999999984,
+        "heapDelta": -6585960,
+        "battles": 49,
+        "cutoff": "deadline",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "evaluation_budget",
+          "profileSource": "incumbent",
+          "budgetMs": null,
+          "completedIterations": 5,
+          "advancedSwarmIterations": 4,
+          "evaluatedUpdates": 16,
+          "candidateEvaluations": 23,
+          "distinctProfilesEvaluated": 20,
+          "battles": 49,
+          "initialFitness": 0.5,
+          "bestFitness": 1.1028064775422106,
+          "meanFitness": 0.8135264820307679,
+          "diversity": 0.0814218422303092,
+          "stagnantIterations": 2,
+          "trainingMs": 1654.3426000000036,
+          "validationMs": 341.2850000000035,
+          "activeClasses": [
+            "archer",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 0,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            1930015569
+          ],
+          "matchSeeds": [
+            1656127927,
+            629953859
+          ],
+          "persistentSeeds": [
+            1150689597,
+            259364197,
+            1584711988,
+            1704334947
+          ],
+          "matchValidation": {
+            "status": "deadline",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5658836558359965
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.43411634416400346
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                },
+                "tactical-2-aggressive-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                }
+              }
+            },
+            "battles": 1,
+            "milliseconds": 41.04500000000553
+          }
+        },
+        "initialOrUpdatedIterations": 5,
+        "completedUpdates": 4,
+        "accepted": false,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "playerProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "aiProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5000000000000001
+        }
+      },
+      "fresh": {
+        "ms": 3225.7790999999997,
+        "heapDelta": 30788120,
+        "battles": 84,
+        "cutoff": "completed",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "stagnation",
+          "profileSource": "incumbent",
+          "budgetMs": null,
+          "completedIterations": 5,
+          "advancedSwarmIterations": 4,
+          "evaluatedUpdates": 16,
+          "candidateEvaluations": 28,
+          "distinctProfilesEvaluated": 20,
+          "battles": 84,
+          "initialFitness": 0.5,
+          "bestFitness": 0.8014032387711053,
+          "meanFitness": 0.656763241015384,
+          "diversity": 0.0814218422303092,
+          "stagnantIterations": 2,
+          "trainingMs": 2489.4398,
+          "validationMs": 735.7816000000021,
+          "activeClasses": [
+            "archer",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 0,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            1930015569,
+            1781909484
+          ],
+          "matchSeeds": [
+            1656127927,
+            629953859
+          ],
+          "persistentSeeds": [
+            1150689597,
+            259364197,
+            1584711988,
+            1704334947
+          ],
+          "matchValidation": {
+            "status": "retained",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5658836558359965
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.43411634416400346
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                },
+                "tactical-2-aggressive-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                }
+              }
+            },
+            "challenger": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.49545065393889925,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5658836558359965
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.425017652041802
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.4909013078777985
+                },
+                "tactical-2-aggressive-0": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                }
+              }
+            },
+            "battles": 4,
+            "milliseconds": 275.0540000000037
+          }
+        },
+        "initialOrUpdatedIterations": 5,
+        "completedUpdates": 4,
+        "accepted": false,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "playerProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "aiProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5000000000000001
+        }
+      },
+      "learned": {
+        "ms": 7088.921100000007,
+        "heapDelta": -5588936,
+        "battles": 84,
+        "cutoff": "completed",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "stagnation",
+          "profileSource": "incumbent",
+          "budgetMs": null,
+          "completedIterations": 5,
+          "advancedSwarmIterations": 4,
+          "evaluatedUpdates": 16,
+          "candidateEvaluations": 28,
+          "distinctProfilesEvaluated": 20,
+          "battles": 84,
+          "initialFitness": 0.5,
+          "bestFitness": 0.8050700167343774,
+          "meanFitness": 0.685488401942381,
+          "diversity": 0.06513687649905724,
+          "stagnantIterations": 2,
+          "trainingMs": 6442.954100000003,
+          "validationMs": 643.7608999999939,
+          "activeClasses": [
+            "archer",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 2,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            1930015569,
+            1781909484
+          ],
+          "matchSeeds": [
+            1656127927,
+            629953859
+          ],
+          "persistentSeeds": [
+            1150689597,
+            259364197,
+            1584711988,
+            1704334947
+          ],
+          "matchValidation": {
+            "status": "retained",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 2,
+                  "fitness": 1.1566454515831732
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 0,
+                  "fitness": -0.15664545158317322
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                },
+                "history-2-2-452370": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                }
+              }
+            },
+            "challenger": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.4957237758086822,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 2,
+                  "fitness": 1.1566454515831732
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 0,
+                  "fitness": -0.1651978999658088
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.4909013078777985
+                },
+                "history-2-2-452370": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5005462437395659
+                }
+              }
+            },
+            "battles": 4,
+            "milliseconds": 223.55449999999837
+          }
+        },
+        "initialOrUpdatedIterations": 5,
+        "completedUpdates": 4,
+        "accepted": false,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "playerProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "aiProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5000000000000001
+        }
+      },
+      "fixed": {
+        "battles": 12,
+        "wins": 6,
+        "fitness": 0.5000000000000001
+      }
+    },
+    {
+      "scene": "training-3-area-1",
+      "epoch": 6,
+      "optimizerSeed": 460421,
+      "finalSeed": 791261,
+      "playerFormation": [
+        {
+          "id": "p_archive_1",
+          "classId": "archer",
+          "tier": 1,
+          "q": -1,
+          "r": 3
+        },
+        {
+          "id": "p_archive_2",
+          "classId": "mage",
+          "tier": 1,
+          "q": -1,
+          "r": 4
+        },
+        {
+          "id": "p_archive_3",
+          "classId": "mage",
+          "tier": 2,
+          "q": 0,
+          "r": 2
+        },
+        {
+          "id": "p_archive_4",
+          "classId": "mage",
+          "tier": 1,
+          "q": 0,
+          "r": 3
+        },
+        {
+          "id": "p_archive_5",
+          "classId": "knight",
+          "tier": 2,
+          "q": 1,
+          "r": 3
+        }
+      ],
+      "aiFormation": [
+        {
+          "id": "ai_u_1",
+          "classId": "knight",
+          "tier": 1,
+          "q": 4,
+          "r": 6
+        },
+        {
+          "id": "ai_u_2",
+          "classId": "barbarian",
+          "tier": 1,
+          "q": 5,
+          "r": 4
+        },
+        {
+          "id": "ai_u_3",
+          "classId": "barbarian",
+          "tier": 1,
+          "q": 5,
+          "r": 5
+        },
+        {
+          "id": "ai_u_4",
+          "classId": "barbarian",
+          "tier": 3,
+          "q": 6,
+          "r": 3
+        },
+        {
+          "id": "ai_u_5",
+          "classId": "assassin",
+          "tier": 1,
+          "q": 6,
+          "r": 5
+        }
+      ],
+      "maxBattles": 35,
+      "dual": {
+        "ms": 2013.318900000013,
+        "heapDelta": -25904512,
+        "battles": 35,
+        "cutoff": "deadline",
+        "initialOrUpdatedIterations": 0,
+        "completedUpdates": 0,
+        "accepted": false,
+        "persistentAccepted": false,
+        "playerProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "aiProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5000000000000001
+        }
+      },
+      "timed": {
+        "ms": 1433.2649999999994,
+        "heapDelta": 21406264,
+        "battles": 36,
+        "cutoff": "completed",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "stagnation",
+          "profileSource": "searched",
+          "budgetMs": 2000,
+          "completedIterations": 3,
+          "advancedSwarmIterations": 2,
+          "evaluatedUpdates": 8,
+          "candidateEvaluations": 16,
+          "distinctProfilesEvaluated": 12,
+          "battles": 36,
+          "initialFitness": 0.5,
+          "bestFitness": 0.5154105960264901,
+          "meanFitness": 0.49098175496688745,
+          "diversity": 0.12798003099355207,
+          "stagnantIterations": 2,
+          "trainingMs": 923.9449000000022,
+          "validationMs": 508.58729999999923,
+          "activeClasses": [
+            "archer",
+            "assassin",
+            "barbarian",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 0,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            527092817
+          ],
+          "matchSeeds": [
+            920950455,
+            1407260535
+          ],
+          "persistentSeeds": [
+            1167021939,
+            531807480,
+            972701509,
+            1292493728
+          ],
+          "matchValidation": {
+            "status": "accepted",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5595732259347274
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.44042677406527264
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5000000000000001
+                },
+                "tactical-3-compact-1": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.49999999999999994
+                }
+              }
+            },
+            "challenger": {
+              "samples": 4,
+              "wins": 3,
+              "fitness": 0.7823558299347413,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 2,
+                  "fitness": 1.1373238262015608
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.42738783366792166
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.49139390728476817
+                },
+                "tactical-3-compact-1": {
+                  "samples": 2,
+                  "wins": 2,
+                  "fitness": 1.0733177525847144
+                }
+              }
+            },
+            "battles": 4,
+            "milliseconds": 204.80299999999988
+          }
+        },
+        "initialOrUpdatedIterations": 3,
+        "completedUpdates": 2,
+        "accepted": true,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "knight": {
+            "w_allyProtection": 0.2498778937624092,
+            "w_engagement": 0.12665529577668327,
+            "p_shield": 0.29768317778589437
+          },
+          "barbarian": {
+            "w_cluster": 0.47119528117873516,
+            "w_nearest": 0.09999999999999998,
+            "p_cleave": 0.7921162294968187,
+            "w_assistance": 0.7829164098308672
+          },
+          "assassin": {
+            "w_execute": 0.20834412889956938,
+            "w_backline": 0.48875863114595774,
+            "p_shadowSlash": 0.8999999999999999,
+            "w_assistance": 0.18356773019527006
+          },
+          "archer": {
+            "w_effectiveDamage": 0.2805089643491873,
+            "d_kite": 0.49407902743929744,
+            "p_volley": 0.09999999999999998,
+            "w_assistance": 0.3974704842077092
+          },
+          "mage": {
+            "w_splash": 0.6556194514236215,
+            "d_kite": 0.4512185606151624,
+            "p_freeze": 0.7744899851519081,
+            "w_assistance": 0.5787392203152757
+          },
+          "schemaVersion": 3
+        },
+        "playerProfile": {
+          "knight": {
+            "w_allyProtection": 0.2498778937624092,
+            "w_engagement": 0.12665529577668327,
+            "p_shield": 0.29768317778589437
+          },
+          "barbarian": {
+            "w_cluster": 0.47119528117873516,
+            "w_nearest": 0.09999999999999998,
+            "p_cleave": 0.7921162294968187,
+            "w_assistance": 0.7829164098308672
+          },
+          "assassin": {
+            "w_execute": 0.20834412889956938,
+            "w_backline": 0.48875863114595774,
+            "p_shadowSlash": 0.8999999999999999,
+            "w_assistance": 0.18356773019527006
+          },
+          "archer": {
+            "w_effectiveDamage": 0.2805089643491873,
+            "d_kite": 0.49407902743929744,
+            "p_volley": 0.09999999999999998,
+            "w_assistance": 0.3974704842077092
+          },
+          "mage": {
+            "w_splash": 0.6556194514236215,
+            "d_kite": 0.4512185606151624,
+            "p_freeze": 0.7744899851519081,
+            "w_assistance": 0.5787392203152757
+          },
+          "schemaVersion": 3
+        },
+        "aiProfile": {
+          "knight": {
+            "w_allyProtection": 0.2498778937624092,
+            "w_engagement": 0.12665529577668327,
+            "p_shield": 0.29768317778589437
+          },
+          "barbarian": {
+            "w_cluster": 0.47119528117873516,
+            "w_nearest": 0.09999999999999998,
+            "p_cleave": 0.7921162294968187,
+            "w_assistance": 0.7829164098308672
+          },
+          "assassin": {
+            "w_execute": 0.20834412889956938,
+            "w_backline": 0.48875863114595774,
+            "p_shadowSlash": 0.8999999999999999,
+            "w_assistance": 0.18356773019527006
+          },
+          "archer": {
+            "w_effectiveDamage": 0.2805089643491873,
+            "d_kite": 0.49407902743929744,
+            "p_volley": 0.09999999999999998,
+            "w_assistance": 0.3974704842077092
+          },
+          "mage": {
+            "w_splash": 0.6556194514236215,
+            "d_kite": 0.4512185606151624,
+            "p_freeze": 0.7744899851519081,
+            "w_assistance": 0.5787392203152757
+          },
+          "schemaVersion": 3
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 7,
+          "fitness": 0.5943487069085986
+        }
+      },
+      "evaluationMatched": {
+        "ms": 1278.7179999999935,
+        "heapDelta": -14818176,
+        "battles": 35,
+        "cutoff": "deadline",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "evaluation_budget",
+          "profileSource": "incumbent",
+          "budgetMs": null,
+          "completedIterations": 3,
+          "advancedSwarmIterations": 2,
+          "evaluatedUpdates": 8,
+          "candidateEvaluations": 15,
+          "distinctProfilesEvaluated": 12,
+          "battles": 35,
+          "initialFitness": 0.5,
+          "bestFitness": 0.5154105960264901,
+          "meanFitness": 0.49098175496688745,
+          "diversity": 0.12798003099355207,
+          "stagnantIterations": 2,
+          "trainingMs": 823.2026000000042,
+          "validationMs": 454.32169999998587,
+          "activeClasses": [
+            "archer",
+            "assassin",
+            "barbarian",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 0,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            527092817
+          ],
+          "matchSeeds": [
+            920950455,
+            1407260535
+          ],
+          "persistentSeeds": [
+            1167021939,
+            531807480,
+            972701509,
+            1292493728
+          ],
+          "matchValidation": {
+            "status": "deadline",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5595732259347274
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.44042677406527264
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5000000000000001
+                },
+                "tactical-3-compact-1": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.49999999999999994
+                }
+              }
+            },
+            "battles": 3,
+            "milliseconds": 102.3061999999918
+          }
+        },
+        "initialOrUpdatedIterations": 3,
+        "completedUpdates": 2,
+        "accepted": false,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "playerProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "aiProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5000000000000001
+        }
+      },
+      "fresh": {
+        "ms": 2606.346900000004,
+        "heapDelta": 6335688,
+        "battles": 84,
+        "cutoff": "completed",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "completed",
+          "profileSource": "incumbent",
+          "budgetMs": null,
+          "completedIterations": 5,
+          "advancedSwarmIterations": 4,
+          "evaluatedUpdates": 16,
+          "candidateEvaluations": 28,
+          "distinctProfilesEvaluated": 20,
+          "battles": 84,
+          "initialFitness": 0.5,
+          "bestFitness": 0.527444594651022,
+          "meanFitness": 0.5146203008875316,
+          "diversity": 0.0920896505527034,
+          "stagnantIterations": 1,
+          "trainingMs": 2139.6137000000017,
+          "validationMs": 466.06759999999485,
+          "activeClasses": [
+            "archer",
+            "assassin",
+            "barbarian",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 0,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            527092817,
+            2091297157
+          ],
+          "matchSeeds": [
+            920950455,
+            1407260535
+          ],
+          "persistentSeeds": [
+            1167021939,
+            531807480,
+            972701509,
+            1292493728
+          ],
+          "matchValidation": {
+            "status": "retained",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5595732259347274
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.44042677406527264
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5000000000000001
+                },
+                "tactical-3-compact-1": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.49999999999999994
+                }
+              }
+            },
+            "challenger": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.4821676206199645,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 2,
+                  "fitness": 1.1072189776565249
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 0,
+                  "fitness": -0.14288373641659594
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.49975165562913915
+                },
+                "tactical-3-compact-1": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.46458358561078983
+                }
+              }
+            },
+            "battles": 4,
+            "milliseconds": 141.1420999999973
+          }
+        },
+        "initialOrUpdatedIterations": 5,
+        "completedUpdates": 4,
+        "accepted": false,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "playerProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "aiProfile": {
+          "schemaVersion": 3,
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          }
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5000000000000001
+        }
+      },
+      "learned": {
+        "ms": 3017.9343999999983,
+        "heapDelta": -4804096,
+        "battles": 84,
+        "cutoff": "completed",
+        "shared": {
+          "application": {
+            "enabled": true,
+            "applyTo": {
+              "player": true,
+              "ai": true
+            }
+          },
+          "termination": "completed",
+          "profileSource": "incumbent",
+          "budgetMs": null,
+          "completedIterations": 5,
+          "advancedSwarmIterations": 4,
+          "evaluatedUpdates": 16,
+          "candidateEvaluations": 28,
+          "distinctProfilesEvaluated": 20,
+          "battles": 84,
+          "initialFitness": 0.5,
+          "bestFitness": 0.5176723320005414,
+          "meanFitness": 0.5082592993630128,
+          "diversity": 0.08242778478312884,
+          "stagnantIterations": 1,
+          "trainingMs": 2585.143400000001,
+          "validationMs": 432.14470000001893,
+          "activeClasses": [
+            "archer",
+            "assassin",
+            "barbarian",
+            "knight",
+            "mage"
+          ],
+          "historyScenarios": 2,
+          "warmAlternatives": 0,
+          "incumbentAge": 0,
+          "trainingSeeds": [
+            527092817,
+            2091297157
+          ],
+          "matchSeeds": [
+            920950455,
+            1407260535
+          ],
+          "persistentSeeds": [
+            1167021939,
+            531807480,
+            972701509,
+            1292493728
+          ],
+          "matchValidation": {
+            "status": "retained",
+            "incumbent": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.5000000000000001,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.46977420954182453
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5302257904581756
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5000000000000001
+                },
+                "history-3-3-449264": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.5
+                }
+              }
+            },
+            "challenger": {
+              "samples": 4,
+              "wins": 2,
+              "fitness": 0.47598439027695716,
+              "sides": {
+                "player": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.4468338121908311
+                },
+                "ai": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.505134968363083
+                }
+              },
+              "contexts": {
+                "current": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.46271218543046366
+                },
+                "history-3-3-449264": {
+                  "samples": 2,
+                  "wins": 1,
+                  "fitness": 0.4892565951234505
+                }
+              }
+            },
+            "battles": 4,
+            "milliseconds": 145.86700000001292
+          }
+        },
+        "initialOrUpdatedIterations": 5,
+        "completedUpdates": 4,
+        "accepted": false,
+        "persistentAccepted": false,
+        "revision": 0,
+        "selectedProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "playerProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "aiProfile": {
+          "knight": {
+            "w_allyProtection": 0.5,
+            "w_engagement": 0.5,
+            "p_shield": 0.5
+          },
+          "barbarian": {
+            "w_cluster": 0.5,
+            "w_nearest": 0.5,
+            "p_cleave": 0.5,
+            "w_assistance": 0.5
+          },
+          "assassin": {
+            "w_execute": 0.5,
+            "w_backline": 0.5,
+            "p_shadowSlash": 0.5,
+            "w_assistance": 0.5
+          },
+          "archer": {
+            "w_effectiveDamage": 0.5,
+            "d_kite": 0.5,
+            "p_volley": 0.5,
+            "w_assistance": 0.5
+          },
+          "mage": {
+            "w_splash": 0.5,
+            "d_kite": 0.5,
+            "p_freeze": 0.5,
+            "w_assistance": 0.5
+          },
+          "schemaVersion": 3
+        },
+        "heldOut": {
+          "battles": 12,
+          "wins": 6,
+          "fitness": 0.5000000000000001
+        }
+      },
+      "fixed": {
+        "battles": 12,
+        "wins": 6,
+        "fitness": 0.5000000000000001
+      }
+    }
+  ]
+}

@@ -256,7 +256,6 @@ function legacyCampaign() {
   state.year = 3;
   state.playerWins = 1;
   state.phase = 'BATTLE';
-  state.lastPsoStats = { aiValidated: true } as CampaignState['lastPsoStats'];
   const log: YearLog = {
     epoch: 1, year: 2, playerFormation: state.playerFormation, aiFormation: state.aiFormation,
     playerWeights: state.playerWeights, aiWeights: state.aiWeights, winner: 'player', seed: 123,

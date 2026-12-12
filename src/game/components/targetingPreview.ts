@@ -1,5 +1,5 @@
 import { CLASS_DEFS, getDefaultPSOProfile } from '../engine/classes';
-import { selectOpeningTarget } from '../engine/simulator';
+import { selectOpeningTarget } from '../engine/framework/previews';
 import type { CombatControllers } from '../engine/combat/controllerPolicy';
 import { AxialCoord, ClassPSOProfile, PlacedUnit, Team, UnitClassId } from '../engine/types';
 

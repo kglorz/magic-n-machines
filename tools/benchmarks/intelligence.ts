@@ -2,7 +2,7 @@ import { createYearLog } from '../../src/game/campaign/progression';
 import { getBattleValorReward } from '../../src/game/engine/economy';
 import { runGeneticAlgorithm } from '../../src/game/engine/ga';
 import { benchmarkScenario, policyScenarios } from '../../src/game/engine/optimization/benchmarkScenarios';
-import { applyGAPolicy, initialPolicy, intelligenceStage } from '../../src/game/engine/optimization/intelligencePolicy';
+import { applyGAPolicy, initialPolicy } from '../../src/game/engine/optimization/intelligencePolicy';
 import { evaluateEpochIntelligence, evaluatePolicy } from '../../src/game/engine/optimization/epochValidation';
 import { ARCHETYPES, BENCHMARK_VERSION, INTELLIGENCE_VERSION, type CampaignIntelligence, type LearningMode } from '../../src/game/engine/optimization/intelligenceTypes';
 import { battleIdentity, modelPlayer } from '../../src/game/engine/optimization/strategy';
@@ -69,26 +69,27 @@ function runExperiment(mode: LearningMode) {
       search.psoMs += pso.elapsedMs;
       search.tacticalValidationMs += pso.shared?.validationMs ?? 0;
       search.tacticsEvaluated += Number(pso.shared?.persistentValidation !== undefined);
-      search.tacticsPassed += Number(pso.aiCampaignValidated);
+      search.tacticsPassed += Number(pso.shared.persistentValidation?.status === 'accepted');
       search.cutoffs += Number(ga.cutoffReason === 'deadline') + Number(pso.cutoffReason === 'deadline');
       search.requests += 2;
       search.historicalOpponents += ga.intelligence?.historicalOpponents ?? 0;
+      const applied = sharedBattleInputs(pso.sharedProfile, pso.shared.application);
       const state = {
         ...createInitialCampaignState(), epoch, year, battleSeed: seed,
         aiValorEarned: aiValor, playerValorEarned: playerValor,
-        playerFormation: fixture.playerFormation, aiFormation: ga.formation, aiWeights: pso.aiWeights,
-        playerWeights: pso.playerWeights, sharedTactics,
+        playerFormation: fixture.playerFormation, aiFormation: ga.formation, aiWeights: applied.aiWeights,
+        playerWeights: applied.playerWeights, sharedTactics,
         lastGaStats: ga, lastPsoStats: pso,
       };
       const result = runBattleSimulation({ ...state, seed, isOverclock: false, recordSnapshots: false, recordLogs: false });
       epochLogs.push({ ...createYearLog(state, result), recordedAt: epoch * 10 + year });
-      sharedTactics = pso.sharedMemory ?? sharedTactics;
+      sharedTactics = pso.sharedMemory;
       aiValor += getBattleValorReward(year, result.winner === 'ai');
       playerValor += getBattleValorReward(year, result.winner === 'player');
     }
-    policy = { ...policy, tacticalWeights: sharedTactics.incumbent };
     const update = mode === 'baseline' ? undefined : evaluateEpochIntelligence({
       history: records, epochLogs, sourceEpoch: epoch, incumbent: policy, memory,
+      tacticalProfile: sharedTactics.incumbent,
       difficulty: 'normal', now: epoch * 10 + 9, budgetMs: promotionBudgetMs, deterministicSearch: compact,
     });
     records.push(...epochLogs);
@@ -98,18 +99,18 @@ function runExperiment(mode: LearningMode) {
       if (update.decision.status === 'accepted') accepted++;
       else rejected++;
       memory = { version: INTELLIGENCE_VERSION, policy, previousPolicy,
-        pendingStrategies: update.candidateArchive, pendingTactics: update.tacticalCandidates, tacticalRevisions: update.tacticalRevisions };
+        pendingStrategies: update.candidateArchive };
     } else {
       policy = { ...policy, historyIds: records.map(battleIdentity) };
     }
-    const fixed = evaluatePolicy(policy, records, promotion, Infinity, compact, compact);
-    const independent = evaluatePolicy(policy, records, holdout, Infinity, compact, compact);
+    const fixed = evaluatePolicy(policy, records, promotion, Infinity, sharedTactics.incumbent, compact, compact);
+    const independent = evaluatePolicy(policy, records, holdout, Infinity, sharedTactics.incumbent, compact, compact);
     const behavior = modelPlayer(records, isCurrentOutcome);
     const row = {
-      epoch, stage: intelligenceStage(epoch), revision: policy.revision, decision: update?.decision ?? null,
+      epoch, revision: policy.revision, decision: update?.decision ?? null,
       records: records.length, recordsSelected: policy.historyIds.length, behavior,
       archiveEvaluated: update?.archiveEvaluated ?? 0, archiveValidated: update?.archiveValidated ?? 0,
-      eliteCount: policy.archive.length, tacticalRevision: memory?.tacticalRevisions[0]?.revision ?? 0,
+      eliteCount: policy.archive.length, tacticalRevision: sharedTactics.revision,
       accepted, rejected, search: { ...search, cacheHitRate: search.cacheHits / (search.cacheHits + search.cacheMisses || 1),
         deadlineRate: search.cutoffs / (search.requests || 1) }, promotion: fixed, holdout: independent,
       elapsedMs: performance.now() - start,

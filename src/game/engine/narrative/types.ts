@@ -12,7 +12,6 @@ import type {
   PSOResultPayload,
   PSOWeights,
   PlacedUnit,
-  PsoWeightChange,
   Team,
   UnitClassId,
   YearLog,
@@ -221,11 +220,6 @@ export interface BattleObservationReport {
 
   psoContext: {
     ran: boolean;
-    aiValidated: boolean;
-    aiWeights: ClassPSOProfile;
-    previousAiWeights?: ClassPSOProfile;
-    aiWeightChanges: PsoWeightChange[];
-    playerWeightChanges: PsoWeightChange[];
   };
 }
 
@@ -322,10 +316,6 @@ export interface HimNarrativeInput {
   aiFormation: readonly PlacedUnit[];
   playerWeights: ClassPSOProfile;
   aiWeights: ClassPSOProfile;
-  previousAiWeights?: ClassPSOProfile;
-  previousPlayerWeights?: ClassPSOProfile;
-  aiWeightChanges?: readonly PsoWeightChange[];
-  playerWeightChanges?: readonly PsoWeightChange[];
   currentEpochLogs: readonly YearLog[];
   trainingHistory: readonly YearLog[];
   ablations: readonly AblationImpact[];

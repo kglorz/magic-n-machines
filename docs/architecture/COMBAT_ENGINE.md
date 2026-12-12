@@ -1,8 +1,10 @@
 # Combat engine
 
-`runBattleSimulation` in [simulator.ts](../../src/game/engine/simulator.ts) is the entry for campaign battles, archival replay, GA, PSO and Training Grounds. It accepts formations, class tactical profiles, a seed, Overclock status and explicit recording flags. The public simulation options and result fields remain compatible with existing callers.
+[CombatBattle](../../framework/src/magic_machines/combat.cpp) executes campaign combat, replay, GA and PSO trials, and Training Grounds. Browser callers use the [WebAssembly adapter](../../src/game/engine/framework/combat.ts) or its worker. The [TypeScript simulator](../../src/game/engine/simulator.ts) remains a parity reference. It accepts formations, class tactical profiles, a seed, Overclock status and explicit recording flags. The public simulation options and result fields remain compatible with existing callers.
 
 ## Execution and ownership
+
+The following reference modules describe the tick contract checked against C++. See [the migration audit](CPP_MIGRATION.md) for implementation ownership.
 
 1. [Unit setup](../../src/game/engine/combat/units.ts) creates unit state from class and tier definitions, rejects duplicate IDs or occupied cells, keeps stable unit order, and applies optional demonstration overrides. Rank calculation uses the same contributors and thresholds as the UI.
 2. Each tick advances the clock and ages visual effects. Sudden Death takes its own branch. During normal combat, the simulator records active status time, advances queued retaliation projectiles, applies Overclock, and updates timers before the unit action phase.
@@ -41,13 +43,13 @@ Run the [deterministic benchmark](../development/TESTING_GUIDE.md#compare-seeded
 
 The campaign selects formations with GA, then runs one faction-independent PSO swarm. The simulator receives both formations, the effective profiles, and the controller for each side. A battle can apply the same class profile to both sides or use fixed control for an opted-out army. The fixed controller obeys hostile taunts, picks the closest reachable visible opponent with stable ID ties, advances to attack range, and uses useful ready supers under fixed eligibility rules. [Shared tactical intelligence](SHARED_TACTICAL_INTELLIGENCE.md)
 
-Campaign preparation uses a legal fallback formation if GA fails to return one. A PSO worker failure leaves the shared incumbent in place. An initial-only swarm retains the incumbent. After a complete updated round, an independently validated challenger may apply to the match. Persistent promotion requires the broader validation panel.
+Campaign preparation rejects an illegal GA result. A worker failure reports an error and returns to planning. An initial-only swarm retains the incumbent. After a complete updated round, an independently validated challenger may apply to the match. Persistent promotion requires the broader validation panel.
 
 The advanced controller scores local assistance against ordinary engagement. Knights can intercept in up to two steps or improve taunt coverage in one legal step when a credible hit can trigger it. Barbarians and Assassins can engage nearby threats using their existing attacks. Archers and Mages provide supporting fire from range, or step into range without moving adjacent to a melee enemy. Urgency, ally health, expected contribution, time to engage, a lost ready attack, existing allied coverage, and brief commitment affect the comparison. Target selection and movement use observable threats, and actual occupancy is checked during execution. The chosen intent expires when it stops being useful. Passing `recordTacticalDecisions` records the assistance scores and selected intents without consuming RNG.
 
 Knight protection uses `w_allyProtection`. The other four classes use `w_assistance`. Existing parameters still determine contextual target choice, ranged spacing, and whether to use or hold a super. Tactical profile schema 3 preserves schema-2 values and supplies a neutral 0.50 assistance preference. Tactical policy version 1 is stored separately from the combat rules. Same-rules replays without policy metadata select the historical controller, and the replay guard continues to reject incompatible balance or battlefield versions.
 
-### Planned research configurations
+### Headless research configurations
 
 | Method | Formation selection | Combat controller |
 | --- | --- | --- |
@@ -56,4 +58,4 @@ Knight protection uses `w_allyProtection`. The other four classes use `w_assista
 | PSO only | Exactly the rule-based formation and resource investment | Advanced with PSO-selected preferences |
 | GA–PSO | Reuse the matched GA-only formation, then tune the profile | Advanced with PSO-selected preferences |
 
-The future fixed formation can use the existing balanced recipe up to capacity with declared placement and upgrade rules. The four methods compare complete configurations. The headless fixed-advanced diagnostic isolates how much of a difference comes from the authored controller and how much comes from searching its parameters. The diagnostic reuses the same GA formation across its three runs and keeps the opponent formation, controller, weights and final seeds fixed.
+The [versioned experiment](../research/FRAMEWORK_EVALUATION.md) uses a balanced formation recipe up to capacity, with a seeded placement and upgrade schedule. Humanity uses basic control in the attribution panel. The campaign and learning runs apply the advanced profile to both armies.

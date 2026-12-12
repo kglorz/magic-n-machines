@@ -32,6 +32,8 @@ struct BasicDamage {
     double crit_multiplier, double ambush_multiplier, double crit_rate, double precision_bonus);
 
 [[nodiscard]] double reflection_damage_budget(double absorbed, double percent);
+[[nodiscard]] double round_combat_precision(double value);
+[[nodiscard]] double round_hp_fraction(double value);
 
 struct MovementModifiers {
     double frenzy;

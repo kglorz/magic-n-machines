@@ -46,6 +46,7 @@ export interface SharedTacticalValidation {
 export interface SharedTacticalAlternative {
   profile: ClassPSOProfile;
   context: number[];
+  uses?: number;
   epoch: number;
   validation: SharedTacticalValidation;
 }
@@ -96,7 +97,7 @@ export function recoverSharedTacticalMemory(
     return {
       ...saved, incumbent: clonePSOProfile(saved.incumbent),
       alternatives: (saved.alternatives ?? []).filter((entry) => usableProfile(entry.profile) &&
-        Array.isArray(entry.context) && entry.validation?.status === 'accepted').slice(0, MAX_TACTICAL_ALTERNATIVES),
+        Array.isArray(entry.context) && [7, 24].includes(entry.context.length) && entry.context.every(Number.isFinite) && entry.validation?.status === 'accepted').slice(0, MAX_TACTICAL_ALTERNATIVES),
       migrationCandidates: (saved.migrationCandidates ?? []).filter(usableProfile).map((profile) => clonePSOProfile(profile))
         .slice(0, MAX_TACTICAL_ALTERNATIVES),
     };

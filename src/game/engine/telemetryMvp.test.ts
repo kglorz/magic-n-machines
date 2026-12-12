@@ -4,6 +4,7 @@ import { getDefaultPSOProfile } from './classes';
 import { buildBattleExplanation } from './explainer';
 import { deploymentHex } from './hex';
 import { computeBattleMvp } from './mvp';
+import { runSharedPSO } from './optimization/sharedPso';
 import { runBattleSimulation } from './simulator';
 import { getBattleTelemetry, getStableUnitLabels } from './telemetry';
 import { AssetResolver } from '../../shared/assets/AssetResolver';
@@ -299,7 +300,6 @@ test('4. GA/PSO explanations accurately distinguish Year 1 no-history from Year 
     trainingHistory: [],
     isOverclock: false,
     seed: 55,
-    aiValidated: false,
     psoStats: null,
     winner: 'player',
   });
@@ -321,37 +321,26 @@ test('4. GA/PSO explanations accurately distinguish Year 1 no-history from Year 
     playerSurvivors: 2,
     aiSurvivors: 0,
   };
+  const selected = { ...weights, mage: { ...weights.mage, d_kite: 0.78 } };
+  const search = runSharedPSO({
+    playerFormation: pForm, aiFormation: aiForm, isOverclock: false, seed: 56, difficulty: 'normal', maxBattles: 0,
+  });
   const y2 = buildBattleExplanation({
     epoch: 1,
     year: 2,
     playerFormation: pForm,
     aiFormation: aiForm,
-    playerWeights: weights,
-    aiWeights: { ...weights, mage: { ...weights.mage, d_kite: 0.78 } },
-    previousAiWeights: weights,
+    playerWeights: selected,
+    aiWeights: selected,
+    incumbentProfile: weights,
     currentEpochLogs: [priorLog],
     trainingHistory: [],
     isOverclock: false,
     seed: 56,
-    aiValidated: true,
     psoStats: {
-      aiWeights: weights,
-      playerWeights: weights,
-      aiCampaignWeights: weights,
-      playerCampaignWeights: weights,
-      aiValidated: true,
-      playerValidated: false,
-      aiCampaignValidated: false,
-      playerCampaignValidated: false,
-      aiDefaultFitness: 0.4,
-      aiIncumbentFitness: 0.45,
-      aiTunedFitness: 0.62,
-      playerDefaultFitness: 0,
-      playerIncumbentFitness: 0,
-      playerTunedFitness: 0,
-      validationSeeds: 12,
-      cacheHits: 4,
-      cacheMisses: 12,
+      ...search,
+      shared: { ...search.shared, profileSource: 'searched', battles: 36 },
+      sharedProfile: selected,
       cutoffReason: 'completed',
       battlesSimulated: 36,
       elapsedMs: 120,

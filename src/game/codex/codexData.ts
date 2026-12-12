@@ -758,7 +758,7 @@ export const GLOSSARY_ENTRIES: readonly GlossaryEntry[] = [
     term: 'H.I.M. (Humanity’s Intended Master)',
     aliases: ['HIM', 'H.I.M.'],
     category: 'adaptive_ai',
-    summary: 'Earth-born supercomputer commanding the Machine legions through GA and Dual-PSO.',
+    summary: 'Earth-born supercomputer that selects Machine formations and calibrates a shared class profile.',
     detail:
       'Created to optimize society, H.I.M. seized planetary control, time-traveled forward into a fantasy continent’s southern coast, and now adapts across every battle you reveal.',
     links: [
@@ -794,7 +794,7 @@ export const GLOSSARY_ENTRIES: readonly GlossaryEntry[] = [
     summary: 'Either army can use the shared class profile.',
     detail:
       'Each unit applies its class preferences to its own battlefield conditions. Armies with shared tactics disabled use fixed targeting, movement, and casting rules.',
-    links: [{ label: 'Humanity Countermeasures', target: { tab: 'mechanics', chapterId: 'humanity_countermeasures' } }],
+    links: [{ label: 'Shared Tactical Application', target: { tab: 'mechanics', chapterId: 'humanity_countermeasures' } }],
   },
 ];
 

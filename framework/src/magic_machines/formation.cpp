@@ -71,7 +71,8 @@ bool FormationOperators::in_zone(Hex position) const {
 }
 
 int FormationOperators::depth(Hex position) const {
-    return position.q + position.r / 2 - rules_.first_column;
+    const auto column = position.q + position.r / 2;
+    return rules_.front_at_last_column ? rules_.last_column - column : column - rules_.first_column;
 }
 
 std::optional<Hex> FormationOperators::nearest_free(Hex origin, std::span<const Hex> occupied) const {
@@ -142,6 +143,11 @@ Formation FormationOperators::repair(std::span<const Gene> raw, int space, int v
 
 Formation FormationOperators::place_classes(std::span<const UnitClass> choices, int space, int valor,
                                              SeededRng& rng, int variant) const {
+    return repair(place_template(choices, space, valor, rng, variant), space, valor, rng);
+}
+
+Formation FormationOperators::place_template(std::span<const UnitClass> choices, int space, int valor,
+                                              SeededRng& rng, int variant) const {
     Formation genes;
     std::vector<Hex> occupied;
     const auto count = std::min(static_cast<std::size_t>(cap(space)), choices.size());
@@ -174,7 +180,7 @@ Formation FormationOperators::place_classes(std::span<const UnitClass> choices, 
         remaining -= upgrade_cost(chosen.tier);
         ++chosen.tier;
     }
-    return repair(genes, space, valor, rng);
+    return genes;
 }
 
 Formation FormationOperators::random(int space, int valor, SeededRng& rng) const {

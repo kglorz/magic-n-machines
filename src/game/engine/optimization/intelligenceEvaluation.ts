@@ -5,7 +5,7 @@ import { scoreBattleForTeam } from '../fitness';
 import { makeSeedList } from '../rng';
 import { runBattleSimulation } from '../simulator';
 import type { ClassPSOProfile, PlacedUnit } from '../types';
-import { benchmarkScenario, type BenchmarkScenario } from './benchmarkScenarios';
+import type { BenchmarkScenario } from './benchmarkScenarios';
 import { ARCHETYPES, type EvaluationSummary, type ValidationDecision } from './intelligenceTypes';
 
 export const PROMOTION_CRITERIA = {
@@ -94,6 +94,7 @@ export function evaluatePairedFormations(
   deadline: number,
   criteria: PromotionCriteria = PROMOTION_CRITERIA,
   controllers: CombatControllers = CAMPAIGN_CONTROLLERS,
+  playerWeights: ClassPSOProfile = getDefaultPSOProfile(),
 ): ValidationDecision {
   const start = performance.now();
   const before: BenchmarkObservation[] = [];
@@ -102,10 +103,10 @@ export function evaluatePairedFormations(
   for (const scenario of scenarios) {
     for (const seed of makeSeedList(scenario.seed, 2)) {
       if (performance.now() >= deadline) return { status: 'deadline', simulations, runtimeMs: performance.now() - start };
-      before.push(evaluateBattle(scenario, incumbent.formation ?? scenario.aiFormation, incumbent.weights, seed, controllers));
+      before.push(evaluateBattle(scenario, incumbent.formation ?? scenario.aiFormation, incumbent.weights, seed, controllers, playerWeights));
       simulations++;
       if (performance.now() >= deadline) return { status: 'deadline', simulations, runtimeMs: performance.now() - start };
-      after.push(evaluateBattle(scenario, challenger.formation ?? scenario.aiFormation, challenger.weights, seed, controllers));
+      after.push(evaluateBattle(scenario, challenger.formation ?? scenario.aiFormation, challenger.weights, seed, controllers, playerWeights));
       simulations++;
     }
   }
@@ -115,12 +116,4 @@ export function evaluatePairedFormations(
   const challengerSummary = summarizeEvaluation(after);
   return { status: decidePromotion(incumbentSummary, challengerSummary, criteria), incumbent: incumbentSummary,
     challenger: challengerSummary, runtimeMs, simulations };
-}
-
-export function validateCampaignTactics(
-  incumbent: ClassPSOProfile, challenger: ClassPSOProfile, deadline: number, criteria: PromotionCriteria = PROMOTION_CRITERIA,
-  controllers: CombatControllers = CAMPAIGN_CONTROLLERS,
-): ValidationDecision {
-  const scenarios = ARCHETYPES.map((archetype, index) => benchmarkScenario('tactical', (index % 5) + 1, archetype, index % 2));
-  return evaluatePairedFormations(scenarios, { weights: incumbent }, { weights: challenger }, deadline, criteria, controllers);
 }

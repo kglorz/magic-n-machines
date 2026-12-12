@@ -26,7 +26,7 @@ import { preloadScreenAssets } from './components/unitSprites';
 import { ARENA_CANVAS_H, ARENA_CANVAS_W, gameAxialToArenaPixel } from '../engine/hexArenaBoard';
 import { registerPixelButtonCssVars } from './engine/pixelButtonSprites';
 import { registerPixelPanelCssVars } from './engine/pixelPanelSprites';
-import { runGAInWorker, runPSOInWorker } from './engine/aiWorkerClient';
+import { runCombatInWorker, runGAInWorker, runPSOInWorker } from './engine/aiWorkerClient';
 import { replayControllers } from './engine/combat/controllerPolicy';
 import {
   TIER_BONUSES,
@@ -41,7 +41,7 @@ import {
   nextUnitId,
   validateFormation,
 } from './engine/economy';
-import { buildBattleExplanation } from './engine/explainer';
+import { buildBattleExplanationInWorker } from './engine/explainer';
 import {
   getArenaLayoutForFaction,
   getClassNameForSide,
@@ -51,9 +51,7 @@ import {
 import { getEpochWinner } from './engine/epochChronicle';
 import { advanceEpoch, advanceYear, applyBattleOutcome, canAdvanceEpoch, createYearLog, isEpochComplete, retryEpoch, retryYear } from './campaign/progression';
 import { useEpochIntelligence } from './campaign/useEpochIntelligence';
-import { applyGAPolicy, campaignPolicy } from './engine/optimization/intelligencePolicy';
-import { recoverSharedTacticalMemory, sharedBattleInputs, type TacticalApplication } from './engine/optimization/sharedTacticalMemory';
-import { legalDeployment } from './engine/optimization/strategy';
+import { runCampaignSearch } from './campaign/combinedSearch';
 import { BATTLEFIELD_CONFIG, isHexInTeamZone, offsetToAxial } from './engine/hex';
 import {
   clearSaveSlot,
@@ -66,7 +64,8 @@ import {
   saveCampaignToSlot,
   saveSettings,
 } from './engine/persistence';
-import { runBattleSimulation } from './engine/simulator';
+import { runBattleSimulation } from './engine/framework/combat';
+import { reportFrameworkError } from './engine/framework/runtime';
 import { playEpochChronicleSound, playPlaceSound, playUpgradeSound, playVictorySound } from './engine/sound';
 import {
   BattleResult,
@@ -139,6 +138,9 @@ export function GameApp() {
 
   // Battle Playback & Replay
   const [activeBattle, setActiveBattle] = useState<BattleResult | null>(null);
+  const activeBattleRef = useRef(activeBattle);
+  activeBattleRef.current = activeBattle;
+  const pendingReports = useRef(new WeakSet<BattleResult>());
   const [tickIndex, setTickIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [victoryCelebration, setVictoryCelebration] = useState(false);
@@ -681,28 +683,29 @@ export function GameApp() {
 
   // Finalize battle into RESULT phase
   const finalizeBattleResult = useCallback(
-    (res: BattleResult, currentState: CampaignState, psoPayload?: typeof currentState.lastPsoStats) => {
+    async (res: BattleResult, currentState: CampaignState, psoPayload?: typeof currentState.lastPsoStats) => {
+      if (pendingReports.current.has(res)) return;
+      pendingReports.current.add(res);
+      try {
       const playerWon = res.winner === 'player';
 
       const alreadyScored = currentState.currentEpochLogs.some((l) => l.year === currentState.year);
       const nextPWins = alreadyScored ? currentState.playerWins : currentState.playerWins + (playerWon ? 1 : 0);
       const nextAWins = alreadyScored ? currentState.aiWins : currentState.aiWins + (playerWon ? 0 : 1);
       const isEpochDone = isEpochComplete(currentState.year, nextPWins, nextAWins);
-      const explanation = buildBattleExplanation({
+      const explanation = await buildBattleExplanationInWorker({
         epoch: currentState.epoch,
         year: currentState.year,
         playerFormation: currentState.playerFormation,
         aiFormation: currentState.aiFormation,
         playerWeights: currentState.playerWeights,
         aiWeights: currentState.aiWeights,
-        previousAiWeights: currentState.sharedTactics?.incumbent ?? currentState.lastBestAiWeights,
-        previousPlayerWeights: currentState.sharedTactics?.incumbent ?? currentState.lastBestPlayerWeights,
-        playerPsoEnabled: settings.autoTunePlayer,
+        incumbentProfile: currentState.sharedTactics?.incumbent,
+        incumbentRevision: currentState.sharedTactics?.revision,
         currentEpochLogs: currentState.currentEpochLogs,
         trainingHistory: currentState.trainingHistory,
         isOverclock: currentState.year === 5,
         seed: res.seed,
-        aiValidated: psoPayload ? psoPayload.aiValidated : false,
         gaStats: currentState.lastGaStats,
         psoStats: psoPayload ?? currentState.lastPsoStats,
         telemetry: res.telemetry ?? null,
@@ -713,13 +716,19 @@ export function GameApp() {
         isEpochFinished: isEpochDone,
         playerFaction: currentState.playerFaction ?? 'magic',
       });
+      if (activeBattleRef.current !== res) return;
 
       const yearLog = createYearLog(currentState, res);
       setCampaign((prev) => applyBattleOutcome(prev, yearLog, res, explanation));
 
       playVictorySound(settings.soundEnabled, playerWon);
+      } catch (error) {
+        if (activeBattleRef.current === res) reportFrameworkError(error);
+      } finally {
+        pendingReports.current.delete(res);
+      }
     },
-    [settings.soundEnabled, settings.autoTunePlayer, effectiveDifficulty]
+    [settings.soundEnabled, effectiveDifficulty]
   );
 
   // Start AI Preparing -> PSO Tuning -> Battle pipeline
@@ -734,13 +743,7 @@ export function GameApp() {
     const runId = ++pipelineRunIdRef.current;
     const controller = new AbortController();
     pipelineAbortRef.current = controller;
-    const policy = campaignPolicy(campaign, settings.difficulty);
-    const memory = recoverSharedTacticalMemory(campaign.sharedTactics);
-    const application: TacticalApplication = { enabled: true, applyTo: { player: settings.autoTunePlayer, ai: true } };
-    const fixed = sharedBattleInputs(memory.incumbent, application);
     const active = () => !controller.signal.aborted && pipelineRunIdRef.current === runId;
-    const capacity = getSpaceCapForYear(campaign.year);
-    const fallbackFormation = () => autoFillFormation(capacity, campaign.aiValorEarned, 'ai');
 
     try {
       // 1. AI PREPARING (H.I.M. eye GA analysis inside the Time Portal)
@@ -752,84 +755,59 @@ export function GameApp() {
         lastYearPlayerFormation: cloneFormation(prev.playerFormation),
       }));
 
-      const gaRes = await runGAInWorker(
-        {
-          ...applyGAPolicy(policy, campaign.trainingHistory),
-          controllers: fixed.controllers,
-          aiWeights: fixed.aiWeights,
-          fixedOpponentWeights: fixed.playerWeights,
-          epoch: campaign.epoch,
-          year: campaign.year,
-          spaceCap: capacity,
-          valorCap: campaign.aiValorEarned,
-          difficulty: effectiveDifficulty,
-          currentEpochLogs: campaign.currentEpochLogs,
-          observedHistory: campaign.trainingHistory,
-          opponentValorCap: campaign.playerValorEarned,
-          seed: campaign.battleSeed + campaign.epoch * 1000 + campaign.year * 77,
+      const { ga, pso, battle } = await runCampaignSearch(campaign, {
+        difficulty: effectiveDifficulty,
+        applyToPlayer: settings.applySharedTacticsToPlayer,
+        signal: controller.signal,
+        deploy: options => runGAInWorker(options, () => {}, controller.signal),
+        async tune(options, deployment) {
+          setAnalysisWorkerDone(true);
+          await gaAnimPromise;
+          controller.signal.throwIfAborted();
+
+          setAnalysisWorkerDone(false);
+          const psoAnimPromise = waitForPortalAnalysisDone();
+          setCampaign(prev => ({
+            ...prev, aiFormation: deployment.formation, lastGaStats: deployment, phase: 'PSO_TUNING',
+          }));
+          const result = await runPSOInWorker(options, () => {}, controller.signal);
+          controller.signal.throwIfAborted();
+          setAnalysisWorkerDone(true);
+          await psoAnimPromise;
+          return result;
         },
-        () => {}, controller.signal
-      ).catch(() => null);
+      });
       if (!active()) return;
 
-      const scoredFormation = gaRes && legalDeployment(gaRes.formation, 'ai', capacity, campaign.aiValorEarned);
-      const chosenAiFormation = scoredFormation ? gaRes.formation : fallbackFormation();
-      setAnalysisWorkerDone(true);
-      await gaAnimPromise;
-      if (!active()) return;
-
-      // 2. PSO TUNING (H.I.M. eye PSO analysis inside the Time Portal)
-      setAnalysisWorkerDone(false);
-      const psoAnimPromise = waitForPortalAnalysisDone();
-
-      setCampaign((prev) => ({
-        ...prev,
-        aiFormation: chosenAiFormation,
-        lastGaStats: scoredFormation ? gaRes : null,
-        phase: 'PSO_TUNING',
-      }));
-
-      const psoStatsPayload = await runPSOInWorker({
-        application, memory,
-        history: [...campaign.trainingHistory, ...campaign.currentEpochLogs].slice(-24),
-        playerFormation: campaign.playerFormation, aiFormation: chosenAiFormation,
-        epoch: campaign.epoch, year: campaign.year, difficulty: effectiveDifficulty,
-        isOverclock: campaign.year === 5, seed: campaign.battleSeed + campaign.year * 313,
-        persistentBudgetMs: effectiveDifficulty === settings.difficulty ? 850 : 0,
-      }, () => {}, controller.signal).catch(() => null);
-      if (!active()) return;
-      const battleTactics = sharedBattleInputs(psoStatsPayload?.sharedProfile ?? memory.incumbent, application);
-
-      setAnalysisWorkerDone(true);
-      await psoAnimPromise;
-      if (!active()) return;
-
-      // 3. Run full deterministic simulation with snapshots & transition to BATTLE deployment intro
-      const simResult = runBattleSimulation({
-        playerFormation: campaign.playerFormation,
-        aiFormation: chosenAiFormation,
-        ...battleTactics,
-        seed: campaign.battleSeed,
-        isOverclock: campaign.year === 5,
+      const simResult = await runCombatInWorker({
+        ...battle,
         recordSnapshots: true,
         recordLogs: true,
         playerFaction,
-      });
+      }, controller.signal);
+      if (!active()) return;
 
       setBattleIntroDone(false);
       setCampaign((prev) => ({
         ...prev,
         phase: 'BATTLE',
-        aiFormation: chosenAiFormation,
+        aiFormation: battle.aiFormation,
         battleCombatPolicy: simResult.combatPolicy,
-        aiWeights: battleTactics.aiWeights,
-        playerWeights: battleTactics.playerWeights,
-        lastPsoStats: psoStatsPayload,
+        aiWeights: battle.aiWeights,
+        playerWeights: battle.playerWeights,
+        lastGaStats: ga,
+        lastPsoStats: pso,
       }));
 
       setActiveBattle(simResult);
       setTickIndex(0);
       setIsPlaying(true);
+    } catch (error) {
+      if (active()) {
+        reportFrameworkError(error);
+        setAnalysisWorkerDone(true);
+        setCampaign(prev => ({ ...prev, phase: 'PLAN' }));
+      }
     } finally {
       if (pipelineAbortRef.current === controller) pipelineAbortRef.current = null;
     }
@@ -837,8 +815,7 @@ export function GameApp() {
     campaign,
     validationIssues.length,
     effectiveDifficulty,
-    settings.autoTunePlayer,
-    settings.difficulty,
+    settings.applySharedTacticsToPlayer,
     waitForPortalAnalysisDone,
   ]);
 
@@ -1418,6 +1395,10 @@ export function GameApp() {
       {campaign.screen === 'EPOCH_SUMMARY' && (
         <div className="flex-1 min-h-0 overflow-y-auto">
           <EpochSummaryScreen
+            reviewStatus={intelligencePending ? 'Validation in progress' :
+              intelligenceUpdate?.decision.status === 'accepted' ? 'Validated for adoption on advance' :
+              intelligenceUpdate?.decision.status === 'retained' ? 'Challenger rejected' :
+              intelligenceUpdate ? 'Review incomplete' : undefined}
             campaign={campaign}
             colorBlindMode={settings.colorBlindMode}
             reveal={revealChronicle}
@@ -1508,7 +1489,7 @@ export function GameApp() {
                 playerWeights={campaign.phase === 'BATTLE' ? campaign.playerWeights :
                   campaign.sharedTactics?.incumbent ?? campaign.playerWeights}
                 controllers={campaign.phase === 'BATTLE' ? replayControllers(activeBattle?.combatPolicy) :
-                  { player: settings.autoTunePlayer ? 'advanced' : 'basic', ai: 'advanced' }}
+                  { player: settings.applySharedTacticsToPlayer ? 'advanced' : 'basic', ai: 'advanced' }}
                 aiWeights={campaign.phase === 'BATTLE' ? campaign.aiWeights :
                   campaign.sharedTactics?.incumbent ?? campaign.aiWeights}
                 analysisWorkerDone={analysisWorkerDone}

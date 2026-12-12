@@ -24,6 +24,7 @@ struct FormationRules {
     int center_row;
     std::array<int, 3> tier_costs;
     std::array<std::uint32_t, 5> class_tags;
+    bool front_at_last_column = false;
 };
 
 using Formation = std::vector<Gene>;
@@ -37,6 +38,8 @@ public:
     [[nodiscard]] bool legal(std::span<const Gene> genes, int space, int valor) const;
     [[nodiscard]] Formation repair(std::span<const Gene> raw, int space, int valor, SeededRng& rng) const;
     [[nodiscard]] Formation place_classes(std::span<const UnitClass> classes,
+        int space, int valor, SeededRng& rng, int variant) const;
+    [[nodiscard]] Formation place_template(std::span<const UnitClass> classes,
         int space, int valor, SeededRng& rng, int variant) const;
     [[nodiscard]] Formation random(int space, int valor, SeededRng& rng) const;
     [[nodiscard]] Formation crossover(std::span<const Gene> left, std::span<const Gene> right,

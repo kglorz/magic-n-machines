@@ -2,8 +2,7 @@ import { performance } from 'node:perf_hooks';
 import { getDefaultPSOProfile } from '../../src/game/engine/classes';
 import { benchmarkScenario } from '../../src/game/engine/optimization/benchmarkScenarios';
 import { evaluateSharedTrial, runSharedPSO, sharedTrials } from '../../src/game/engine/optimization/sharedPso';
-import { newSharedTacticalMemory } from '../../src/game/engine/optimization/sharedTacticalMemory';
-import { runDualPSO } from '../../src/game/engine/pso';
+import { newSharedTacticalMemory, sharedBattleInputs } from '../../src/game/engine/optimization/sharedTacticalMemory';
 import type { ClassPSOProfile, PSOResultPayload, YearLog } from '../../src/game/engine/types';
 import { runBattleSimulation } from '../../src/game/engine/simulator';
 
@@ -24,9 +23,9 @@ function measure(run: () => PSOResultPayload) {
   return { result, ms, heapDelta: process.memoryUsage().heapUsed - heapBefore };
 }
 
-function generalize(seed: number, playerProfile: ClassPSOProfile, aiProfile: ClassPSOProfile) {
+function generalize(seed: number, profile: ClassPSOProfile) {
   const heldOut = sharedTrials(holdouts, seed, [fixed]);
-  const results = heldOut.map((trial) => evaluateSharedTrial(trial, trial.candidateSide === 'ai' ? aiProfile : playerProfile));
+  const results = heldOut.map((trial) => evaluateSharedTrial(trial, profile));
   return {
     battles: results.length, wins: results.filter((row) => row.won).length,
     fitness: results.reduce((sum, row) => sum + row.fitness, 0) / results.length,
@@ -39,54 +38,47 @@ const trials = training.map((scene, index) => {
   const seed = scene.seed + 84191;
   const finalSeed = scene.seed + 415031;
   const common = { playerFormation, aiFormation, difficulty: 'normal' as const, epoch, year, isOverclock, seed };
-  const dual = measure(() => runDualPSO({ ...common, previousAiWeights: fixed, previousPlayerWeights: fixed,
-    autoTunePlayer: true, deadline: performance.now() + budgetMs }));
   const timed = measure(() => runSharedPSO({ ...common, budgetMs, historicalLearning: false }));
-  const maxBattles = dual.result.battlesSimulated;
-  const evaluationMatched = measure(() => runSharedPSO({ ...common, maxBattles, deterministicSearch: true, historicalLearning: false }));
   const fresh = measure(() => runSharedPSO({ ...common, maxBattles: memoryEvaluationCap, deterministicSearch: true, historicalLearning: false }));
   const learned = measure(() => runSharedPSO({ ...common, maxBattles: memoryEvaluationCap, deterministicSearch: true, persistentBudgetMs: 850,
     memory, history }));
-  memory = learned.result.sharedMemory!;
+  memory = learned.result.sharedMemory;
+  const applied = sharedBattleInputs(learned.result.sharedProfile, learned.result.shared.application);
   const actual = runBattleSimulation({
-    ...common, playerWeights: learned.result.playerWeights, aiWeights: learned.result.aiWeights,
+    ...common, ...applied,
     recordTelemetry: false,
   });
   history.push({
     ...common, rulesVersion: actual.rulesVersion, formationBattlefieldVersion: actual.battlefieldVersion,
     battlefieldVersion: actual.battlefieldVersion, combatPolicy: actual.combatPolicy,
-    playerWeights: learned.result.playerWeights, aiWeights: learned.result.aiWeights,
+    playerWeights: applied.playerWeights, aiWeights: applied.aiWeights,
     winner: actual.winner, durationMs: actual.durationMs, playerSurvivors: actual.playerSurvivors, aiSurvivors: actual.aiSurvivors,
     playerRemainingHpPct: actual.playerRemainingHpPct, aiRemainingHpPct: actual.aiRemainingHpPct,
   });
   const cache = new Map<string, ReturnType<typeof generalize>>();
-  const score = (player: ClassPSOProfile, ai: ClassPSOProfile) => {
-    const key = JSON.stringify([player, ai]);
+  const score = (profile: ClassPSOProfile) => {
+    const key = JSON.stringify(profile);
     const known = cache.get(key);
     if (known) return known;
-    const measured = generalize(finalSeed, player, ai);
+    const measured = generalize(finalSeed, profile);
     cache.set(key, measured);
     return measured;
   };
   const report = ({ result, ms, heapDelta }: ReturnType<typeof measure>) =>
     ({ ms, heapDelta, battles: result.battlesSimulated, cutoff: result.cutoffReason, shared: result.shared,
-      initialOrUpdatedIterations: result.shared?.completedIterations ??
-        (result.diagnostics?.ai?.completedIterations ?? 0) + (result.diagnostics?.player?.completedIterations ?? 0),
-      completedUpdates: result.shared?.advancedSwarmIterations ??
-        Math.max(0, (result.diagnostics?.ai?.completedIterations ?? 0) - 1) +
-        Math.max(0, (result.diagnostics?.player?.completedIterations ?? 0) - 1),
-      accepted: result.aiValidated || result.playerValidated,
-      persistentAccepted: result.shared?.persistentValidation?.status === 'accepted',
-      revision: result.sharedMemory?.revision,
-      selectedProfile: result.sharedProfile, playerProfile: result.playerWeights, aiProfile: result.aiWeights,
-      heldOut: score(result.playerWeights, result.aiWeights),
+      iterations: result.shared.completedIterations,
+      completedUpdates: result.shared.advancedSwarmIterations,
+      accepted: result.shared.matchValidation?.status === 'accepted',
+      persistentAccepted: result.shared.persistentValidation?.status === 'accepted',
+      revision: result.sharedMemory.revision,
+      selectedProfile: result.sharedProfile,
+      heldOut: score(result.sharedProfile),
     });
-  return { scene: scene.id, epoch, optimizerSeed: seed, finalSeed, playerFormation, aiFormation, maxBattles,
-    dual: report(dual), timed: report(timed), evaluationMatched: report(evaluationMatched),
-    fresh: report(fresh), learned: report(learned), fixed: score(fixed, fixed) };
+  return { scene: scene.id, epoch, optimizerSeed: seed, finalSeed, playerFormation, aiFormation,
+    timed: report(timed), fresh: report(fresh), learned: report(learned), fixed: score(fixed) };
 });
 
-const summary = Object.fromEntries((['dual', 'timed', 'evaluationMatched', 'fresh', 'learned'] as const).map((name) => {
+const summary = Object.fromEntries((['timed', 'fresh', 'learned'] as const).map((name) => {
   const rows = trials.map((trial) => trial[name]);
   const sum = (get: (row: typeof rows[number]) => number) => rows.reduce((total, row) => total + get(row), 0);
   const ms = sum((row) => row.ms);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { getDefaultPSOProfile } from '../classes';
 import { buildBattleExplanation } from '../explainer';
 import { deploymentHex } from '../hex';
+import { runSharedPSO } from '../optimization/sharedPso';
 import { migrateCampaignState, createInitialCampaignState } from '../persistence';
 import { runBattleSimulation } from '../simulator';
 import type {
@@ -317,24 +318,10 @@ function assertCleanDefaultReport(out: HimNarrativeOutput) {
   assert.ok(out.tactical.statement.split(/\s+/).length <= 32, `Tactical statement too long: "${out.tactical.statement}"`);
 }
 
+const emptySearch = runSharedPSO({ playerFormation: [], aiFormation: [], seed: 1, difficulty: 'normal', isOverclock: false });
 const psoMockActive = {
-  aiWeights: getDefaultPSOProfile(),
-  playerWeights: getDefaultPSOProfile(),
-  aiCampaignWeights: getDefaultPSOProfile(),
-  playerCampaignWeights: getDefaultPSOProfile(),
-  aiValidated: true,
-  playerValidated: false,
-  aiCampaignValidated: false,
-  playerCampaignValidated: false,
-  aiDefaultFitness: 0.45,
-  aiIncumbentFitness: 0.5,
-  aiTunedFitness: 0.64,
-  playerDefaultFitness: 0,
-  playerIncumbentFitness: 0,
-  playerTunedFitness: 0,
-  validationSeeds: 12,
-  cacheHits: 2,
-  cacheMisses: 10,
+  ...emptySearch,
+  shared: { ...emptySearch.shared, profileSource: 'searched' as const, termination: 'completed' as const, battles: 36 },
   cutoffReason: 'completed' as const,
   battlesSimulated: 36,
   elapsedMs: 90,
@@ -999,12 +986,11 @@ test('23 & 24. Replay idempotency, save migration compatibility, GA/PSO explaine
     aiFormation: aiForm,
     playerWeights: weights,
     aiWeights: { ...weights, archer: { ...weights.archer, d_kite: 0.72 } },
-    previousAiWeights: weights,
+    incumbentProfile: weights,
     currentEpochLogs: [makeLog({ year: 1, winner: 'player', playerFormation: pForm, aiFormation: aiForm })],
     trainingHistory: [],
     isOverclock: false,
     seed: 999,
-    aiValidated: true,
     psoStats: psoMockActive,
     telemetry: simA.telemetry,
     battleResult: simA,
@@ -1014,12 +1000,12 @@ test('23 & 24. Replay idempotency, save migration compatibility, GA/PSO explaine
 
   assert.ok(explainerRes.himQuote);
   assert.ok(explainerRes.himReport?.ga.narrative);
-  assert.ok(explainerRes.himReport?.enemyPso.narrative);
+  assert.ok(explainerRes.himReport?.sharedPso.narrative);
   assert.equal(containsRawDiagnostics(explainerRes.himQuote!), false);
   assert.equal(containsRawDiagnostics(explainerRes.himReport!.ga.narrative!), false);
-  assert.equal(containsRawDiagnostics(explainerRes.himReport!.enemyPso.narrative!), false);
+  assert.equal(containsRawDiagnostics(explainerRes.himReport!.sharedPso.narrative!), false);
   assert.equal(containsRawDiagnostics(explainerRes.himReport!.ga.secondaryValue!), false);
-  assert.equal(containsRawDiagnostics(explainerRes.himReport!.enemyPso.secondaryValue!), false);
+  assert.equal(containsRawDiagnostics(explainerRes.himReport!.sharedPso.secondaryValue!), false);
 
   // Idempotency check when re-evaluating the exact same battleKey
   const histAfterFirst = explainerRes.updatedNarrativeHistory!;
@@ -1034,7 +1020,6 @@ test('23 & 24. Replay idempotency, save migration compatibility, GA/PSO explaine
     aiFormation: aiForm,
     playerWeights: weights,
     aiWeights: { ...weights, archer: { ...weights.archer, d_kite: 0.72 } },
-    previousAiWeights: weights,
     currentEpochLogs: [makeLog({ year: 1, winner: 'player', playerFormation: pForm, aiFormation: aiForm })],
     trainingHistory: [],
     ablations: explainerRes.ablations as AblationImpact[],

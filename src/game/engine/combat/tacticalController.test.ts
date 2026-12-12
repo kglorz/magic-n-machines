@@ -5,6 +5,7 @@ import { clonePSOProfile, getDefaultPSOProfile } from '../classes';
 import { hexDistance, offsetToAxial } from '../hex';
 import { profileToVector, vectorToProfile } from '../optimization/tacticalProfile';
 import { runBattleSimulation } from '../simulator';
+import { runBattleSimulation as runNativeBattle } from '../framework/combat';
 import type { PlacedUnit, UnitClassId } from '../types';
 import { LEGACY_CONTROLLERS, replayControllers, type CombatControllers } from './controllerPolicy';
 import type { SimulationOptions } from './state';
@@ -64,6 +65,21 @@ for (const cls of ['knight', 'barbarian', 'assassin', 'archer', 'mage'] as const
   });
 }
 
+test('C++ basic control ignores every PSO preference and leaves intervention to advanced control', () => {
+  const classes = ['knight', 'barbarian', 'assassin', 'archer', 'mage'] as const;
+  const extremes = [0, 1].map(value => vectorToProfile(Array(19).fill(value), [...classes], getDefaultPSOProfile()));
+  for (const cls of classes) {
+    const setup = fixture(cls, 1, basic);
+    if (cls === 'assassin') setup.trainingDemo!.unitOverrides!.actor.initialVanishTicks = 0;
+    const [low, high] = extremes.map(profile => runNativeBattle({ ...setup, playerWeights: profile, aiWeights: profile }));
+    assert.deepEqual(low, high, cls);
+    assert.ok(low.snapshots!.every(frame => frame.units.every(u => !u.protectionTargetId && !u.protectionAllyId)));
+    const assisted = runNativeBattle({ ...setup, controllers: advanced });
+    assert.equal(actorAt(assisted, 2).targetId, 'diver', cls);
+    assert.equal(actorAt(low, 2).targetId, 'front', cls);
+  }
+});
+
 test('fixed control ignores tactical preferences and the decision recorder is observational', () => {
   assert.deepEqual(runBattleSimulation(fixture('knight', 0, basic)), runBattleSimulation(fixture('knight', 1, basic)));
   const options = fixture('knight', 1);
@@ -79,28 +95,31 @@ test('fixed control ignores tactical preferences and the decision recorder is ob
   assert.deepEqual(replayControllers(), LEGACY_CONTROLLERS);
 });
 
-test('spacing and cast thresholds change advanced decisions while fixed control ignores them', () => {
-  const stage = (classId: UnitClassId, preference: number, controllers = advanced) => {
-    const weights = getDefaultPSOProfile();
-    weights.archer.d_kite = preference;
-    weights.mage.p_freeze = preference;
-    return runBattleSimulation({
-      playerFormation: [unit('actor', classId, 4)],
-      aiFormation: [unit('front', 'knight', classId === 'mage' ? 7 : 5)],
-      playerWeights: weights, controllers, seed: 9, isOverclock: false, recordSnapshots: true, recordLogs: true,
-      trainingDemo: { maxTicks: 8, unitOverrides: {
-        actor: { energy: classId === 'mage' ? 6 : 0, initialActionCooldownTicks: 2, allowMove: classId === 'archer' },
-        front: { allowMove: false, allowBasicAttack: false, allowSuper: false, maxHp: 500 },
-      } },
-    });
-  };
-  assert.equal(hexDistance(actorAt(stage('archer', 0), 2), unit('actor', 'archer', 4)), 0);
-  assert.equal(hexDistance(actorAt(stage('archer', 1), 2), unit('actor', 'archer', 4)), 1);
-  assert.deepEqual(stage('archer', 0, basic), stage('archer', 1, basic));
-  assert.ok(stage('mage', 0).logs.some((entry) => entry.type === 'super' && entry.tick === 2));
-  assert.ok(!stage('mage', 1).logs.some((entry) => entry.type === 'super'));
-  assert.ok(stage('mage', 1, basic).logs.some((entry) => entry.type === 'super' && entry.tick === 2));
-});
+for (const [name, simulate] of [['reference', runBattleSimulation], ['wasm', runNativeBattle]] as const) {
+  test(`${name} spacing and cast thresholds affect advanced control only`, () => {
+    const stage = (classId: UnitClassId, preference: number, controllers = advanced) => {
+      const weights = getDefaultPSOProfile();
+      weights.archer.d_kite = preference;
+      weights.mage.p_freeze = preference;
+      return simulate({
+        playerFormation: [unit('actor', classId, 4)],
+        aiFormation: [unit('front', 'knight', classId === 'mage' ? 7 : 5)],
+        playerWeights: weights, controllers, seed: 9, isOverclock: false, recordSnapshots: true, recordLogs: true,
+        trainingDemo: { maxTicks: 8, unitOverrides: {
+          actor: { energy: classId === 'mage' ? 6 : 0, initialActionCooldownTicks: 2, allowMove: classId === 'archer' },
+          front: { allowMove: false, allowBasicAttack: false, allowSuper: false, maxHp: 500 },
+        } },
+      });
+    };
+    assert.equal(hexDistance(actorAt(stage('archer', 0), 2), unit('actor', 'archer', 4)), 0);
+    assert.equal(hexDistance(actorAt(stage('archer', 1), 2), unit('actor', 'archer', 4)), 1);
+    assert.equal(hexDistance(actorAt(stage('archer', 1, basic), 2), unit('actor', 'archer', 4)), 0);
+    assert.deepEqual(stage('archer', 0, basic), stage('archer', 1, basic));
+    assert.ok(stage('mage', 0).logs.some((entry) => entry.type === 'super' && entry.tick === 2));
+    assert.ok(!stage('mage', 1).logs.some((entry) => entry.type === 'super'));
+    assert.ok(stage('mage', 1, basic).logs.some((entry) => entry.type === 'super' && entry.tick === 2));
+  });
+}
 
 test('hidden enemies and redundant cover do not pull a helper off the frontline', () => {
   const hidden = fixture('barbarian', 1);

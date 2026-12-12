@@ -2,7 +2,8 @@ import { CLASS_DEFS } from './classes';
 import { getClassNameForSide, getFactionForceLabel, resolveTeamAssetFaction, resolveTeamClassSide } from './factions';
 import { generateHimNarrative } from './narrative';
 import { makeSeedList } from './rng';
-import { runBattleSimulation } from './simulator';
+import { runHeadlessBattleBatch } from './framework/combat';
+import { runBattleBatchInWorker } from './aiWorkerClient';
 import {
   AblationImpact,
   BattleExplanation,
@@ -62,7 +63,6 @@ function computePsoWeightChanges(
   deployedClasses: UnitClassId[],
   previousWeights: ClassPSOProfile | undefined,
   currentWeights: ClassPSOProfile,
-  team: Team
 ): PsoWeightChange[] {
   if (!previousWeights) return [];
   const changes: PsoWeightChange[] = [];
@@ -77,7 +77,7 @@ function computePsoWeightChanges(
       if (Math.abs(delta) >= 0.015) {
         changes.push({
           classId: cls,
-          unitName: team === 'ai' ? CLASS_DEFS[cls].aiName : CLASS_DEFS[cls].playerName,
+          unitName: CLASS_DEFS[cls].playerName,
           paramKey: key,
           label,
           previous: +prevVal.toFixed(2),
@@ -101,21 +101,19 @@ function summarizeClasses(formation: readonly PlacedUnit[], side: Team): string 
     .join(', ');
 }
 
-export function buildBattleExplanation(params: {
+type ExplanationInputs = {
   epoch: number;
   year: number;
   playerFormation: readonly PlacedUnit[];
   aiFormation: readonly PlacedUnit[];
   playerWeights: ClassPSOProfile;
   aiWeights: ClassPSOProfile;
-  previousAiWeights?: ClassPSOProfile;
-  previousPlayerWeights?: ClassPSOProfile;
-  playerPsoEnabled?: boolean;
+  incumbentProfile?: ClassPSOProfile;
+  incumbentRevision?: number;
   currentEpochLogs: readonly YearLog[];
   trainingHistory: readonly YearLog[];
   isOverclock: boolean;
   seed: number;
-  aiValidated: boolean;
   gaStats?: GAResultPayload | null;
   psoStats?: PSOResultPayload | null;
   telemetry?: BattleTelemetrySummary | null;
@@ -125,15 +123,39 @@ export function buildBattleExplanation(params: {
   winner?: Team;
   isEpochFinished?: boolean;
   playerFaction?: PlayerFaction;
-}): BattleExplanation {
+};
+
+function explanationTrials(params: ExplanationInputs, playerFormation: readonly PlacedUnit[]) {
+  return makeSeedList(params.seed + 331, 8).map(seed => ({
+    playerFormation, aiFormation: params.aiFormation, playerWeights: params.playerWeights, aiWeights: params.aiWeights,
+    seed, isOverclock: params.isOverclock, playerFaction: params.playerFaction ?? params.battleResult?.playerFaction,
+    recordSnapshots: false, recordLogs: false, recordTelemetry: false,
+  }));
+}
+
+export async function buildBattleExplanationInWorker(params: ExplanationInputs): Promise<BattleExplanation> {
+  const formations = [params.playerFormation, ...Array.from(new Set(params.playerFormation.map(unit => unit.classId)), classId =>
+    params.playerFormation.filter(unit => unit.classId !== classId))].filter(formation => formation.length > 0);
+  const groups = formations.map(formation => explanationTrials(params, formation));
+  const results = groups.length ? await runBattleBatchInWorker(groups.flat()) : [];
+  const rates = new Map<string, number>();
+  let offset = 0;
+  for (const [index, trials] of groups.entries()) {
+    const wins = results.slice(offset, offset + trials.length).filter(result => result.winner === 'ai').length;
+    rates.set(JSON.stringify(formations[index].map(unit => unit.id)), wins / trials.length);
+    offset += trials.length;
+  }
+  return buildBattleExplanation(params, formation => rates.get(JSON.stringify(formation.map(unit => unit.id))) ?? 1);
+}
+
+export function buildBattleExplanation(params: ExplanationInputs,
+  measured?: (formation: readonly PlacedUnit[]) => number): BattleExplanation {
   const {
     playerFormation,
     aiFormation,
     playerWeights,
     aiWeights,
-    previousAiWeights,
-    previousPlayerWeights,
-    playerPsoEnabled,
+    incumbentProfile,
     currentEpochLogs,
     trainingHistory,
     gaStats,
@@ -147,30 +169,14 @@ export function buildBattleExplanation(params: {
   } = params;
   const pf: PlayerFaction = params.playerFaction ?? battleResult?.playerFaction ?? 'magic';
   const aiSide = resolveTeamClassSide('ai', pf);
-  const playerSide = resolveTeamClassSide('player', pf);
   const aiForceLabel = getFactionForceLabel(resolveTeamAssetFaction('ai', pf));
   const playerForceLabel = getFactionForceLabel(resolveTeamAssetFaction('player', pf));
 
   const evalWinRate = (pForm: readonly PlacedUnit[]): number => {
     if (pForm.length === 0) return 1.0;
-    const seeds = makeSeedList(params.seed + 331, 8);
-    let aiWins = 0;
-    for (const s of seeds) {
-      const res = runBattleSimulation({
-        playerFormation: pForm,
-        aiFormation,
-        playerWeights,
-        aiWeights,
-        seed: s,
-        isOverclock: params.isOverclock,
-        playerFaction: pf,
-        recordSnapshots: false,
-        recordLogs: false,
-        recordTelemetry: false,
-      });
-      if (res.winner === 'ai') aiWins++;
-    }
-    return aiWins / seeds.length;
+    if (measured) return measured(pForm);
+    const results = runHeadlessBattleBatch(explanationTrials(params, pForm));
+    return results.filter(result => result.winner === 'ai').length / results.length;
   };
 
   const baseAiWinRate = evalWinRate(playerFormation);
@@ -194,12 +200,6 @@ export function buildBattleExplanation(params: {
   ablations.sort((a, b) => b.deltaWinRate - a.deltaWinRate);
 
   const history = [...trainingHistory, ...currentEpochLogs];
-  const aiCounts = new Map<UnitClassId, number>();
-  for (const u of aiFormation) {
-    aiCounts.set(u.classId, (aiCounts.get(u.classId) ?? 0) + 1);
-  }
-  const deployedAiClasses = Array.from(aiCounts.keys());
-  const deployedPlayerClasses = Array.from(classCounts.keys());
   const aiSummary = summarizeClasses(aiFormation, aiSide);
 
   const psoRan = psoStats ? psoStats.battlesSimulated > 0 : false;
@@ -209,24 +209,15 @@ export function buildBattleExplanation(params: {
     ? 'The archive recovered a prior class profile through trials from both sides.'
     : sharedAccepted ? 'Matched trials from both sides selected shared tactical preferences for this engagement.'
       : shared?.termination === 'disabled' ? 'Both armies use their assigned fixed controllers.'
-        : 'The shared search retained its established tactical profile.';
-  const weightChanges = psoRan && (!shared || sharedAccepted)
-    ? computePsoWeightChanges(deployedAiClasses, previousAiWeights, aiWeights, aiSide)
+        : shared ? 'The shared search retained the incumbent profile.' : 'Units used their assigned combat controllers.';
+  const weightChanges = sharedAccepted && psoStats
+    ? computePsoWeightChanges(psoStats.shared.activeClasses, incumbentProfile, psoStats.sharedProfile)
     : [];
-  const validationSamples = psoStats?.diagnostics?.ai?.validationSamples ?? psoStats?.validationSeeds ?? 0;
-  const psoApplied = shared ? sharedAccepted : params.aiValidated || (psoStats?.diagnostics?.ai?.fitnessImprovement ?? 0) > 0;
   const selectionStage = gaStats?.diagnostics?.selectionStage ?? (gaStats?.candidateCount ? 'finalist' : 'fallback');
-  const playerAutoTuned = shared ? shared.application.enabled && shared.application.applyTo.player : Boolean(
-    psoRan &&
-      (playerPsoEnabled ||
-        (psoStats &&
-          (psoStats.playerValidated ||
-            psoStats.playerTunedFitness > 0 ||
-            psoStats.playerDefaultFitness > 0)))
-  );
-  const playerWeightChanges = playerAutoTuned && (!shared || sharedAccepted)
-    ? computePsoWeightChanges(deployedPlayerClasses, previousPlayerWeights, playerWeights, playerSide)
-    : [];
+  const applicationNote = shared?.application.enabled && shared.application.applyTo.player
+    ? 'Your army used the shared class profile.'
+    : battleResult?.combatPolicy?.controllers.player === 'basic'
+      ? 'Your army used fixed combat control.' : undefined;
 
   const postBattleObservations: string[] = [];
 
@@ -249,13 +240,22 @@ export function buildBattleExplanation(params: {
     }
   }
 
-  const pendingNote = shared ? shared.persistentValidation?.status === 'accepted'
-    ? 'The shared profile passed cross-matchup validation and was archived for future Epochs.'
-    : 'Future Epochs retain the validated shared incumbent.'
-    : psoStats?.aiCampaignValidated
-    ? 'This tactical profile passed cross-matchup trials and is eligible for Epoch policy review.'
-    : isEpochFinished ? 'Won Epochs can commit their records for future policy reviews.'
-      : 'Match tactics apply to this Year. Campaign revisions are reviewed at the Epoch boundary.';
+  const pendingNote = shared?.termination === 'cancelled' ? 'Search cancelled. No tactical changes were saved.'
+    : shared?.persistentValidation?.status === 'accepted'
+    ? 'The new shared incumbent passed validation across multiple matchups.'
+    : shared?.contextualProfileAccepted ? 'A specialist passed paired trials for similar deployments. The general profile stays in use.'
+    : shared?.migrationValidation?.status === 'accepted' ? 'A previous shared profile passed migration trials.'
+    : shared?.persistentValidation?.status === 'retained' ? 'The challenger failed cross-matchup validation. The shared incumbent stays in use.'
+    : shared?.persistentValidation?.status === 'deadline' ? 'Cross-matchup testing stopped before a decision.'
+    : shared?.matchValidation?.status === 'retained' ? 'The tactical challenger failed the battle comparison.'
+    : 'This battle produced no new validated tactical profile.';
+  const tacticalReasons = [sharedReport, pendingNote];
+  if (params.incumbentRevision && shared?.initialEvaluations) {
+    tacticalReasons.push(`The swarm started from validated shared profile ${params.incumbentRevision}.`);
+  }
+  if (shared?.warmAlternatives) tacticalReasons.push('The swarm tested a saved tactical alternative for a similar deployment.');
+  const tacticalSummary = tacticalReasons.join(' ');
+  if (applicationNote) tacticalReasons.push(applicationNote);
 
   const totalLogs = history.length;
   let bestHistClass: UnitClassId | null = null;
@@ -283,10 +283,6 @@ export function buildBattleExplanation(params: {
     aiFormation,
     playerWeights,
     aiWeights,
-    previousAiWeights,
-    previousPlayerWeights,
-    aiWeightChanges: weightChanges,
-    playerWeightChanges,
     currentEpochLogs,
     trainingHistory,
     ablations,
@@ -320,11 +316,13 @@ export function buildBattleExplanation(params: {
         : bestHistClass && totalLogs >= 3 && bestPct >= 65
           ? `Recorded your ${getClassNameForSide(bestHistClass, 'player', pf)} deployments across ${totalLogs} prior clashes.`
           : `Reviewed ${totalLogs} prior engagements for formation patterns.`,
-    optimized: `Deployed ${aiSummary}.`,
+    optimized: gaStats?.diagnostics?.historicalStarts
+      ? `Tested ${gaStats.diagnostics.historicalStarts} archive starts and deployed ${aiSummary}.`
+      : `Deployed ${aiSummary}.`,
     next: narrativeOut.strategic.nextObjective,
   };
 
-  const enemyPsoBlock: HimIntelBlock = {
+  const sharedPsoBlock: HimIntelBlock = {
     narrative: narrativeOut.tactical.statement,
     compactNarrative: narrativeOut.tactical.compactStatement,
     primaryLabel: narrativeOut.tactical.observationLabel,
@@ -338,43 +336,10 @@ export function buildBattleExplanation(params: {
     relatedParams: narrativeOut.tactical.relatedParams,
     confidence: narrativeOut.tactical.confidence,
     observed: narrativeOut.tactical.observationTitle,
-    optimized: shared ? sharedReport : !psoRan
-      ? `${aiForceLabel} fought using its existing tactical profile.`
-      : weightChanges.length > 0
-        ? `Shifted ${weightChanges.length} ${aiForceLabel} ${weightChanges.length === 1 ? 'instinct' : 'instincts'} for this duel:`
-        : `Kept saved ${aiForceLabel} combat instincts intact after pre-battle trials.`,
+    optimized: tacticalSummary,
     next: narrativeOut.tactical.candidateAdjustment,
     changes: weightChanges.slice(0, 2),
   };
-
-  const humanityPsoBlock: HimIntelBlock = shared ? {
-    observed: playerAutoTuned ? 'Your army reads the shared class archive.' : 'Your army is assigned fixed combat control.',
-    optimized: playerAutoTuned ? sharedReport : 'Units follow fixed targeting, movement and casting rules.',
-    next: pendingNote,
-  } : !psoRan
-    ? {
-        observed: `${playerForceLabel} engaged with standard tactical instincts.`,
-        optimized: 'No automated recalibration ran for this difficulty.',
-        next: 'Countermeasures engage automatically on Normal and Hard.',
-      }
-    : !playerAutoTuned
-      ? {
-          observed: 'Squad Auto-Tune is toggled off in Prep.',
-          optimized: 'Your squad relied on balanced baseline priorities.',
-          next: 'Enable Auto-Tune in Prep to let your squad adapt countermeasures.',
-        }
-      : {
-          observed:
-            playerWeightChanges.length > 0
-              ? `Spotted openings in ${aiForceLabel} positioning and cast cadence.`
-              : `Measured your squad against the incoming ${aiForceLabel} formation.`,
-          optimized:
-            playerWeightChanges.length > 0
-              ? `Adjusted ${playerWeightChanges.length} squad counter-${playerWeightChanges.length === 1 ? 'timing' : 'timings'}:`
-              : `Kept squad combat instincts steady against this ${aiForceLabel} draft.`,
-          next: 'Squad Auto-Tune runs again when the next matchup is revealed.',
-          changes: playerWeightChanges.slice(0, 2),
-        };
 
   const telemetryBlock: HimIntelBlock = telemetry
     ? {
@@ -397,8 +362,7 @@ export function buildBattleExplanation(params: {
 
   const himReport = {
     ga: gaBlock,
-    enemyPso: enemyPsoBlock,
-    humanityPso: humanityPsoBlock,
+    sharedPso: sharedPsoBlock,
     telemetry: telemetryBlock,
   };
 
@@ -407,13 +371,8 @@ export function buildBattleExplanation(params: {
     const compositionReasons = [
       selectionStage === 'fallback' ? `H.I.M. deployed a starting formation of ${aiSummary}.`
         : `H.I.M. selected ${aiSummary} after scoring it against synthetic opponents.`,
-      'This match has been logged and will inform counter-evolution from the next Year onward.',
+      'This battle adds an observation for future searches.',
     ];
-    const tacticalReasons = shared ? [sharedReport, pendingNote] : psoRan
-      ? psoApplied
-        ? [`Pre-battle PSO selected match weights after a paired holdout of ${validationSamples} seeds.`]
-        : ['Pre-battle PSO kept the existing tactical profile.']
-      : ['Units used their existing tactical profiles for this battle.'];
 
     return {
       headline,
@@ -431,10 +390,9 @@ export function buildBattleExplanation(params: {
       },
       psoInsights: {
         ran: psoRan,
-        validated: Boolean(psoStats?.aiValidated ?? params.aiValidated),
+        validated: sharedAccepted,
         summary: tacticalReasons[0],
         weightChanges,
-        playerWeightChanges,
         postBattleObservations,
         pendingNote,
       },
@@ -450,6 +408,9 @@ export function buildBattleExplanation(params: {
     const source = learning.source === 'elite' ? 'reused a validated archive formation'
       : learning.source === 'pattern' ? 'adapted a validated deployment pattern'
         : 'selected a formation from the current search';
+    if (gaStats.diagnostics?.historicalStarts) {
+      compositionReasons.push(`H.I.M. tested ${gaStats.diagnostics.historicalStarts} starting deployments from strategic memory.`);
+    }
     if (learning.observedClass && (learning.historicalOpponents || learning.predictedOpponents)) {
       const name = getClassNameForSide(learning.observedClass, 'player', pf);
       compositionReasons.push(`${playerForceLabel} repeatedly fielded ${name}. H.I.M. tested ${learning.historicalOpponents} observed and ${learning.predictedOpponents} projected deployments.`);
@@ -489,48 +450,11 @@ export function buildBattleExplanation(params: {
     }
   }
 
-  const tacticalReasons: string[] = [];
-  if (shared) {
-    tacticalReasons.push(sharedReport, pendingNote);
-  } else if (!psoRan) {
-    tacticalReasons.push('Units used their existing tactical profiles for this battle.');
-  } else if (!psoApplied) {
-    tacticalReasons.push('Pre-battle PSO kept the existing tactical profile.');
-  } else {
-    for (const cls of deployedAiClasses) {
-      const w = aiWeights[cls];
-      const name = getClassNameForSide(cls, 'ai', pf);
-      if (cls === 'archer' || cls === 'mage') {
-        const kite = w.d_kite ?? 0.5;
-        if (kite >= 0.65) {
-          tacticalReasons.push(`${name} used a longer preferred ranged distance (d_kite ${kite.toFixed(2)}).`);
-        } else if (kite <= 0.35) {
-          tacticalReasons.push(`${name} used a shorter preferred ranged distance (d_kite ${kite.toFixed(2)}).`);
-        }
-      }
-      const targeting = w.w_execute ?? w.w_effectiveDamage ?? w.w_splash ?? w.w_cluster ?? w.w_allyProtection ?? 0.5;
-      if (targeting >= 0.68) {
-        tacticalReasons.push(`${name} emphasized class targeting priority (${targeting.toFixed(2)}).`);
-      }
-      const cast = w.p_shield ?? w.p_cleave ?? w.p_shadowSlash ?? w.p_volley ?? w.p_freeze ?? 0.5;
-      if (cast >= 0.68) {
-        tacticalReasons.push(`${name} held ${CLASS_DEFS[cls].superName[aiSide]} for higher utility (${cast.toFixed(2)} threshold).`);
-      }
-    }
-    if (tacticalReasons.length === 0) {
-      tacticalReasons.push(`PSO selected the battle profile after a paired holdout of ${validationSamples} seeds.`);
-    }
-  }
 
   const gaSummary = gaStats
     ? `Searched ${gaStats.uniqueFormationsEvaluated} distinct formations over ${gaStats.generationsRun} completed generations.`
     : `Deployed ${aiSummary}.`;
 
-  const psoSummary = shared ? sharedReport : !psoRan
-    ? `${aiForceLabel} fought using its existing tactical profile.`
-    : psoApplied
-      ? `Selected match weights on ${validationSamples} matched seeds with ${weightChanges.length} parameter changes.`
-      : `Evaluated ${psoStats?.battlesSimulated ?? 0} swarm trials and kept the existing tactical profile.`;
 
   return {
     headline: `H.I.M. fielded ${aiSummary}`,
@@ -548,10 +472,9 @@ export function buildBattleExplanation(params: {
     },
     psoInsights: {
       ran: psoRan,
-      validated: Boolean(psoStats?.aiValidated ?? params.aiValidated),
-      summary: psoSummary,
+      validated: sharedAccepted,
+      summary: sharedReport,
       weightChanges,
-      playerWeightChanges,
       postBattleObservations,
       pendingNote,
     },

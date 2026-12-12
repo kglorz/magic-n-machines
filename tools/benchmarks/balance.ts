@@ -5,7 +5,6 @@ import { activeCombatRulesVersion, GAMEPLAY_CHANGES, getDefaultPSOProfile, RULES
 import { getInvestedValor, getUpgradeCostToNextTier, validateFormation, YEAR_SCHEDULE } from '../../src/game/engine/economy';
 import { runGeneticAlgorithm } from '../../src/game/engine/ga';
 import { BATTLEFIELD_CONFIG, deploymentDepth, deploymentHex, getTeamHexes } from '../../src/game/engine/hex';
-import { runDualPSO } from '../../src/game/engine/pso';
 import { runSharedPSO } from '../../src/game/engine/optimization/sharedPso';
 import { sharedBattleInputs } from '../../src/game/engine/optimization/sharedTacticalMemory';
 import { runBattleSimulation } from '../../src/game/engine/simulator';
@@ -30,9 +29,9 @@ const layoutRows = [
   [6, 5, 4, 3, 2, 1, 0],
 ];
 const depths: Record<UnitClassId, number> = { knight: 0, barbarian: 0, assassin: 0, archer: 2, mage: 1 };
-const profile = (changes: readonly GameplayChange[], opponentModel = false, ga = false, pso = false,
+const profile = (changes: readonly GameplayChange[], opponentModel = false, ga = false,
   controllers: CombatControllers = LEGACY_CONTROLLERS) =>
-  ({ changes, opponentModel, ga, pso, controllers });
+  ({ changes, opponentModel, ga, controllers });
 const profiles: Record<string, ReturnType<typeof profile>> = {
   original: profile([]),
   synergy: profile(['synergy']),
@@ -41,11 +40,10 @@ const profiles: Record<string, ReturnType<typeof profile>> = {
   tactics: profile(['tactics']),
   'opponent-model': profile([], true),
   ga: profile([], false, true),
-  pso: profile([], false, false, true),
-  'rules-11': profile(RULES_11_CHANGES, true, true, true),
-  'rules-12': profile(RULES_12_CHANGES, true, true, true),
-  'legacy-controller': profile(GAMEPLAY_CHANGES, true, true, true),
-  complete: profile(GAMEPLAY_CHANGES, true, true, true, CAMPAIGN_CONTROLLERS),
+  'rules-11': profile(RULES_11_CHANGES, true, true),
+  'rules-12': profile(RULES_12_CHANGES, true, true),
+  'legacy-controller': profile(GAMEPLAY_CHANGES, true, true),
+  complete: profile(GAMEPLAY_CHANGES, true, true, CAMPAIGN_CONTROLLERS),
 };
 
 const { values: cli } = parseArgs({ options: {
@@ -213,6 +211,7 @@ function record(result: BattleResult, settings: Pick<Trial, 'profile' | 'matchup
   | 'leftSide' | 'machinePlayer' | 'layout' | 'investment' | 'opening'>, ga?: GAResultPayload, pso?: PSOResultPayload): Trial {
   const tie = result.playerSurvivors === result.aiSurvivors
     && Math.abs(result.playerRemainingHpPct - result.aiRemainingHpPct) <= 1e-6;
+  const validation = pso?.shared.matchValidation;
   return {
     ...settings, seed: result.seed, rawWinner: result.winner,
     outcome: tie ? 'tie' : result.winner === settings.leftSide ? 'win' : 'loss',
@@ -220,7 +219,9 @@ function record(result: BattleResult, settings: Pick<Trial, 'profile' | 'matchup
     left: sideMetrics(result, settings.leftSide), right: sideMetrics(result, settings.leftSide === 'ai' ? 'player' : 'ai'),
     gaMs: ga?.elapsedMs, psoMs: pso?.elapsedMs,
     gaSimulations: ga?.battlesSimulated, psoSimulations: pso?.battlesSimulated,
-    gaEstimate: ga?.fitness, psoImprovement: pso?.diagnostics?.[settings.leftSide]?.fitnessImprovement ?? undefined,
+    gaEstimate: ga?.fitness,
+    psoImprovement: validation?.incumbent && validation.challenger
+      ? validation.challenger.fitness - validation.incumbent.fitness : undefined,
     gaStage: ga?.diagnostics?.selectionStage, gaDeadline: ga && ga.cutoffReason === 'deadline',
     psoDeadline: pso && pso.cutoffReason === 'deadline', historicalOpponents: ga?.intelligence?.historicalOpponents,
     predictability: ga?.intelligence?.predictability,
@@ -285,9 +286,7 @@ function optimizers(name: string, config: ReturnType<typeof profile>, trials: Tr
       const staticAi = formation('balanced', 'ai', capacity, valor, (layout + 1) % 4, true);
       const settings = { profile: name, matchup: `Machine/${enemy}`, year, capacity, valor, leftSide: 'ai' as const,
         machinePlayer: false, layout: String(layout), investment: 'campaign', opening: trial };
-      const shared = config.controllers === CAMPAIGN_CONTROLLERS;
-      const baselineControl = shared ? sharedBattleInputs(weights, { enabled: false, applyTo: { player: false, ai: false } }).controllers :
-        config.controllers;
+      const baselineControl: CombatControllers = { player: 'basic', ai: 'basic' };
       const ga = runGeneticAlgorithm({
         controllers: baselineControl,
         epoch: 1, year, spaceCap: capacity, valorCap: valor, opponentValorCap: valor, difficulty: 'normal',
@@ -297,21 +296,15 @@ function optimizers(name: string, config: ReturnType<typeof profile>, trials: Tr
       });
       if (validateFormation(ga.formation, 'ai', capacity, valor).length || getInvestedValor(p) > valor) throw Error('Illegal trial formation');
       const application = (side: Team) => ({ enabled: true, applyTo: { player: side === 'player', ai: side === 'ai' } });
-      const tune = (human: readonly PlacedUnit[], machine: readonly PlacedUnit[], side: Team) => shared ? runSharedPSO({
+      const tune = (human: readonly PlacedUnit[], machine: readonly PlacedUnit[], side: Team) => runSharedPSO({
         application: application(side), playerFormation: human, aiFormation: machine, year, historicalLearning: false,
         difficulty: 'normal', isOverclock: false, seed: seed + 313, deterministicSearch: !cli.timed, compactSearch: !cli['full-search'],
-      }) : runDualPSO({
-        controllers: config.controllers,
-        playerFormation: human, aiFormation: machine, previousAiWeights: weights, previousPlayerWeights: weights,
-        year, searchEpoch: 1, tuneAi: side === 'ai', autoTunePlayer: side === 'player',
-        difficulty: 'normal', isOverclock: false, seed: seed + 313,
-        improvedExecution: config.pso, deterministicSearch: !cli.timed, compactSearch: !cli['full-search'],
       });
       const pso = tune(p, ga.formation, 'ai');
-      const tunedControl = shared ? sharedBattleInputs(pso.aiWeights, application('ai')).controllers : config.controllers;
+      const tunedInput = sharedBattleInputs(pso.sharedProfile, application('ai'));
       const baseline = battle(p, staticAi, seed, year, baselineControl);
       const gaBattle = battle(p, ga.formation, seed, year, baselineControl);
-      const tuned = battle(p, ga.formation, seed, year, tunedControl, weights, pso.aiWeights);
+      const tuned = battle(p, ga.formation, seed, year, tunedInput.controllers, tunedInput.playerWeights, tunedInput.aiWeights);
       trials.push(record(baseline, { ...settings, method: 'static vs static' }));
       trials.push(record(gaBattle, { ...settings, method: 'GA vs static' }, ga));
       trials.push(record(tuned, { ...settings, method: 'GA+PSO vs static' }, ga, pso));
@@ -319,12 +312,12 @@ function optimizers(name: string, config: ReturnType<typeof profile>, trials: Tr
         ...deploymentHex('player', deploymentDepth('ai', unit), unit.r) }));
       const leftSide = trial % 2 ? 'player' : 'ai';
       const duelPSO = tune(mirrored, ga.formation, leftSide);
-      const duelControl = shared ? sharedBattleInputs(duelPSO.sharedProfile ?? weights, application(leftSide)).controllers : config.controllers;
-      const duel = battle(mirrored, ga.formation, seed, year, duelControl, duelPSO.playerWeights, duelPSO.aiWeights);
+      const duelInput = sharedBattleInputs(duelPSO.sharedProfile, application(leftSide));
+      const duel = battle(mirrored, ga.formation, seed, year, duelInput.controllers, duelInput.playerWeights, duelInput.aiWeights);
       trials.push(record(duel, { ...settings, leftSide, matchup: 'GA+PSO/GA', method: 'GA+PSO vs GA' }, ga, duelPSO));
       logs.push({
-        epoch: 1, year, seed, playerFormation: p, aiFormation: ga.formation, playerWeights: weights,
-        aiWeights: pso.aiWeights, winner: tuned.winner, durationMs: tuned.durationMs,
+        epoch: 1, year, seed, playerFormation: p, aiFormation: ga.formation, playerWeights: tunedInput.playerWeights,
+        aiWeights: tunedInput.aiWeights, winner: tuned.winner, durationMs: tuned.durationMs,
         playerRemainingHpPct: tuned.playerRemainingHpPct, aiRemainingHpPct: tuned.aiRemainingHpPct,
         playerSurvivors: tuned.playerSurvivors, aiSurvivors: tuned.aiSurvivors,
         combatPolicy: tuned.combatPolicy, rulesVersion: activeCombatRulesVersion(), battlefieldVersion: BATTLEFIELD_CONFIG.version,

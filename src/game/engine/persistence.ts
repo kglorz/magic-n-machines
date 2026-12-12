@@ -4,13 +4,18 @@ import { FINAL_CAMPAIGN_YEAR } from './economy';
 import { axialToOffset, BATTLEFIELD_CONFIG, deploymentDepth, deploymentHex, getTeamHexes, hexDistance, hexKey, isHexInTeamZone } from './hex';
 import { createEmptyNarrativeHistory, normalizeNarrativeHistory } from './narrative/NarrativeHistory';
 import { newSharedTacticalMemory, recoverSharedTacticalMemory } from './optimization/sharedTacticalMemory';
+import type { CampaignIntelligence, EliteStrategy, IntelligencePolicy } from './optimization/intelligenceTypes';
 import {
   BalanceStats,
+  BattleExplanation,
   BattleUnitState,
   CampaignState,
+  ClassPSOProfile,
   GameSettings,
+  HimIntelBlock,
   PlacedUnit,
   PlayerFaction,
+  PSOResultPayload,
   SaveSlotId,
   SaveSlotSummary,
   Team,
@@ -33,7 +38,7 @@ export function getDefaultSettings(): GameSettings {
     showCoordinates: false,
     showRangeOverlay: true,
     showFacingArcs: true,
-    autoTunePlayer: true,
+    applySharedTacticsToPlayer: true,
     soundEnabled: false,
   };
 }
@@ -76,8 +81,6 @@ export function createInitialCampaignState(
     lastKnownAiFormation: [],
     playerWeights: getDefaultPSOProfile(),
     aiWeights: getDefaultPSOProfile(),
-    lastBestAiWeights: getDefaultPSOProfile(),
-    lastBestPlayerWeights: getDefaultPSOProfile(),
     currentEpochLogs: [],
     trainingHistory: [],
     battleSeed: Math.floor(10000 + Math.random() * 900000),
@@ -253,11 +256,63 @@ export function disambiguateCrossTeamIds(
   });
 }
 
-function migrateLog(log: YearLog, saveVersion: number): YearLog {
+type SavedYearLog = YearLog & { tacticalRevision?: unknown; tacticalValidationAttempted?: boolean };
+type SavedIntelligencePolicy = IntelligencePolicy & { tacticalWeights?: ClassPSOProfile; tacticalProfileId?: string };
+type SavedIntelligence = CampaignIntelligence & {
+  policy: SavedIntelligencePolicy;
+  previousPolicy?: SavedIntelligencePolicy;
+  tacticalRevisions?: unknown;
+  pendingTactics?: unknown;
+};
+type SavedCampaign = CampaignState & {
+  lastBestAiWeights?: ClassPSOProfile;
+  lastBestPlayerWeights?: ClassPSOProfile;
+  intelligence?: SavedIntelligence;
+};
+
+function migrateIntelligence(saved?: SavedIntelligence): CampaignIntelligence | undefined {
+  if (!saved?.policy) return undefined;
+  const { tacticalRevisions, pendingTactics, policy, previousPolicy, pendingStrategies, lastUpdate, ...current } = saved;
+  const migrateElite = ({ tacticalProfileId, ...entry }: EliteStrategy & { tacticalProfileId?: string }) => entry;
+  const migratePolicy = ({ tacticalWeights, tacticalProfileId, ...entry }: SavedIntelligencePolicy) =>
+    ({ ...entry, archive: (entry.archive ?? []).map(migrateElite) });
+  const { tacticalEvaluated, ...review } = (lastUpdate ?? {}) as Partial<NonNullable<CampaignIntelligence['lastUpdate']>> &
+    { tacticalEvaluated?: number };
+  return {
+    ...current, policy: migratePolicy(policy), previousPolicy: previousPolicy && migratePolicy(previousPolicy),
+    pendingStrategies: (pendingStrategies ?? []).map(migrateElite),
+    lastUpdate: lastUpdate ? review as CampaignIntelligence['lastUpdate'] : undefined,
+  };
+}
+
+function migratePsoResult(saved: PSOResultPayload | null | undefined): PSOResultPayload | null {
+  if (!saved?.shared || !saved.sharedMemory || !saved.sharedProfile) return null;
+  const { shared, sharedMemory, sharedProfile, cacheHits, cacheMisses, battlesSimulated, elapsedMs, cutoffReason } = saved;
+  return { shared, sharedMemory: recoverSharedTacticalMemory(sharedMemory), sharedProfile, cacheHits, cacheMisses,
+    battlesSimulated, elapsedMs, cutoffReason };
+}
+
+function migrateExplanation(saved: BattleExplanation | null | undefined): BattleExplanation | null {
+  if (!saved) return null;
+  const { himReport, psoInsights, ...explanation } = saved;
+  const oldReport = himReport as (Partial<NonNullable<BattleExplanation['himReport']>> & { enemyPso?: HimIntelBlock }) | undefined;
+  const sharedPso = oldReport?.sharedPso ?? oldReport?.enemyPso;
+  const { playerWeightChanges, ...insights } = (psoInsights ?? {}) as Partial<NonNullable<BattleExplanation['psoInsights']>> &
+    { playerWeightChanges?: unknown };
+  return {
+    ...explanation,
+    psoInsights: psoInsights ? insights as BattleExplanation['psoInsights'] : undefined,
+    himReport: oldReport?.ga && sharedPso && oldReport.telemetry
+      ? { ga: oldReport.ga, sharedPso, telemetry: oldReport.telemetry } : undefined,
+  };
+}
+
+function migrateLog(log: SavedYearLog, saveVersion: number): YearLog {
+  const { tacticalRevision, tacticalValidationAttempted, ...current } = log;
   const battlefieldVersion = log.battlefieldVersion ?? saveVersion;
   const source = log.formationBattlefieldVersion ?? battlefieldVersion;
   const next: YearLog = {
-    ...log,
+    ...current,
     battlefieldVersion,
     playerWeights: clonePSOProfile(log.playerWeights ?? getDefaultPSOProfile()),
     aiWeights: clonePSOProfile(log.aiWeights ?? getDefaultPSOProfile()),
@@ -279,7 +334,7 @@ function migrateLog(log: YearLog, saveVersion: number): YearLog {
   };
 }
 
-export function migrateCampaignState(parsed: CampaignState): CampaignState | null {
+export function migrateCampaignState(parsed: SavedCampaign): CampaignState | null {
   const sourceVersion = parsed.battlefieldVersion ?? LEGACY_BATTLEFIELD.version;
   if (!supportsDeployment(sourceVersion)) return null;
 
@@ -291,7 +346,7 @@ export function migrateCampaignState(parsed: CampaignState): CampaignState | nul
     aiFormation: 'ai',
     lastKnownAiFormation: 'ai',
   } as const;
-  const deployments = { ...parsed };
+  const { lastBestAiWeights, lastBestPlayerWeights, intelligence, ...deployments } = parsed;
   for (const field of Object.keys(formations) as (keyof typeof formations)[]) {
     const units = parsed[field] ?? [];
     const migrated = migrateFormation(units, formations[field], sourceVersion);
@@ -336,9 +391,10 @@ export function migrateCampaignState(parsed: CampaignState): CampaignState | nul
   return {
     ...deployments,
     sharedTactics: recoverSharedTacticalMemory(parsed.sharedTactics, legacy ? [] : [
-      parsed.lastBestAiWeights ?? parsed.intelligence?.policy.tacticalWeights ?? parsed.aiWeights,
-      parsed.lastBestPlayerWeights ?? parsed.playerWeights,
+      lastBestAiWeights ?? intelligence?.policy.tacticalWeights ?? parsed.aiWeights,
+      lastBestPlayerWeights ?? parsed.playerWeights,
     ]),
+    intelligence: migrateIntelligence(intelligence),
     playerFaction: parsed.playerFaction === 'machine' ? 'machine' : 'magic',
     battlefieldVersion: BATTLEFIELD_CONFIG.version,
     rulesVersion: COMBAT_RULES_VERSION,
@@ -348,14 +404,12 @@ export function migrateCampaignState(parsed: CampaignState): CampaignState | nul
     phase,
     playerWeights: clonePSOProfile(parsed.playerWeights ?? getDefaultPSOProfile()),
     aiWeights: clonePSOProfile(parsed.aiWeights ?? getDefaultPSOProfile()),
-    lastBestAiWeights: clonePSOProfile(parsed.lastBestAiWeights ?? getDefaultPSOProfile()),
-    lastBestPlayerWeights: clonePSOProfile(parsed.lastBestPlayerWeights ?? getDefaultPSOProfile()),
     currentEpochLogs,
     trainingHistory,
     lastBattleResult: archivedResult,
     lastGaStats: legacy ? null : parsed.lastGaStats,
-    lastPsoStats: legacy ? null : parsed.lastPsoStats,
-    lastExplanation: legacy ? null : parsed.lastExplanation,
+    lastPsoStats: legacy ? null : migratePsoResult(parsed.lastPsoStats),
+    lastExplanation: legacy ? null : migrateExplanation(parsed.lastExplanation),
     narrativeHistory: normalizeNarrativeHistory(parsed.narrativeHistory),
     balanceStats: legacy ? createEmptyBalanceStats() : parsed.balanceStats,
   };
@@ -546,16 +600,20 @@ export function saveSettings(settings: GameSettings): void {
   }
 }
 
+function migrateSettings(saved: Partial<GameSettings> & { autoTunePlayer?: boolean }): GameSettings {
+  const { autoTunePlayer, ...current } = saved;
+  const merged = { ...getDefaultSettings(), ...current };
+  merged.applySharedTacticsToPlayer = typeof current.applySharedTacticsToPlayer === 'boolean'
+    ? current.applySharedTacticsToPlayer : autoTunePlayer !== false;
+  if (merged.animationSpeed !== 1 && merged.animationSpeed !== 2) merged.animationSpeed = 2;
+  return merged;
+}
+
 export function loadSettings(): GameSettings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return getDefaultSettings();
-    const parsed = JSON.parse(raw) as Partial<GameSettings>;
-    const merged = { ...getDefaultSettings(), ...parsed };
-    if (merged.animationSpeed !== 1 && merged.animationSpeed !== 2) {
-      merged.animationSpeed = 2;
-    }
-    return merged;
+    return migrateSettings(JSON.parse(raw));
   } catch {
     return getDefaultSettings();
   }
@@ -581,7 +639,7 @@ export function importSaveJson(raw: string): { campaign: CampaignState; settings
     if (!campaign) return null;
     return {
       campaign,
-      settings: parsed.settings as GameSettings | undefined,
+      settings: parsed.settings ? migrateSettings(parsed.settings) : undefined,
     };
   } catch {
     return null;

@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { CLASS_DEFS } from '../engine/classes';
 import type { BattleExplanation, GAResultPayload, PSOResultPayload } from '../engine/types';
 
@@ -6,8 +7,9 @@ export function BattleReportTechnical({ explanation, gaStats, psoStats }: {
   gaStats: GAResultPayload | null;
   psoStats: PSOResultPayload | null;
 }) {
+  const diversity = gaStats?.diagnostics?.diversity;
+  const last = diversity?.[diversity.length - 1];
   const psoChanges = explanation?.psoInsights?.weightChanges ?? [];
-  const playerPsoChanges = explanation?.psoInsights?.playerWeightChanges ?? [];
 
   return (
     <details className="year-report-technical">
@@ -40,7 +42,7 @@ export function BattleReportTechnical({ explanation, gaStats, psoStats }: {
                 </span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-[var(--fi-text-secondary)]">Best GA Fitness</span>
+                <span className="text-[var(--fi-text-secondary)]">Best fitness during GA</span>
                 <span>{gaStats.fitness.toFixed(3)}</span>
               </div>
               {gaStats.diagnostics && (
@@ -49,8 +51,21 @@ export function BattleReportTechnical({ explanation, gaStats, psoStats }: {
                   <dt>Generations completed</dt><dd>{gaStats.generationsRun}/{gaStats.diagnostics.configuredGenerations}</dd>
                   <dt>Time per simulation</dt><dd>{gaStats.diagnostics.averageSimulationMs.toFixed(2)} ms</dd>
                   <dt>Evaluated compositions</dt><dd>{gaStats.diagnostics.compositionDiversity}</dd>
+                  {last && <>
+                    <dt>Last generation compositions / formations</dt><dd>{last.compositions} / {last.formations}</dd>
+                    <dt>Largest group with the same composition</dt><dd>{last.largestComposition}</dd>
+                    <dt>Duplicate retries / mutation boosts</dt><dd>{gaStats.diagnostics.duplicateRetries} / {gaStats.diagnostics.mutationBoosts}</dd>
+                  </>}
+                  {gaStats.diagnostics.historicalStarts !== undefined && <>
+                    <dt>Historical / random starts screened</dt><dd>{gaStats.diagnostics.historicalStarts} / {gaStats.diagnostics.randomStarts}</dd>
+                  </>}
+                  {gaStats.diagnostics.tacticalRevision !== undefined && <>
+                    <dt>GA tactical profile</dt><dd>{gaStats.diagnostics.tacticalRevision === 0
+                      ? 'Default' : `Revision ${gaStats.diagnostics.tacticalRevision}`}</dd>
+                    <dt>Battle tactics</dt><dd>{gaStats.diagnostics.tacticsChanged ? 'Updated after GA' : 'Unchanged'}</dd>
+                  </>}
                   <dt>Candidate trial win rate</dt><dd>{Math.round(gaStats.winRate * 100)}%</dd>
-                  <dt>Selection and termination</dt><dd>{gaStats.diagnostics.selectionStage} · {gaStats.cutoffReason}</dd>
+                  <dt>Selection and termination</dt><dd>{gaStats.diagnostics.selectionStage} · {gaStats.diagnostics.stopReason ?? gaStats.cutoffReason}</dd>
                   {gaStats.intelligence?.predictability !== undefined && (
                     <><dt>Observed predictability</dt><dd>{Math.round(gaStats.intelligence.predictability * 100)}%</dd></>
                   )}
@@ -112,58 +127,20 @@ export function BattleReportTechnical({ explanation, gaStats, psoStats }: {
           {psoStats?.shared ? (
             <dl className="grid grid-cols-[1fr_auto] gap-x-2">
               <dt>Shared swarm battles</dt><dd>{psoStats.shared.battles}</dd>
+              <dt>Initial particle evaluations</dt><dd>{psoStats.shared.initialEvaluations ?? 'Unknown'}</dd>
               <dt>Completed updated swarms</dt><dd>{psoStats.shared.advancedSwarmIterations}</dd>
               <dt>Evaluated particle updates</dt><dd>{psoStats.shared.evaluatedUpdates}</dd>
+              <dt>Evaluated restarts</dt><dd>{psoStats.shared.recoveryEvaluations ?? 0}</dd>
               <dt>Termination</dt><dd>{psoStats.shared.termination}</dd>
+              {psoStats.shared.promotionAttempts?.map((attempt, i) => (
+                <Fragment key={i}>
+                  <dt>{attempt.stage} comparison {i + 1}{attempt.extended ? ' (mirrored)' : ''}</dt>
+                  <dd>{attempt.reason.replaceAll('_', ' ')}</dd>
+                </Fragment>
+              ))}
               <dt>Battle profile</dt><dd>{psoStats.shared.profileSource}</dd>
               <dt>Persistent validation</dt><dd>{psoStats.shared.persistentValidation?.status ?? 'Unevaluated'}</dd>
             </dl>
-          ) : psoStats && psoStats.battlesSimulated > 0 ? (
-            <>
-              <div className="flex justify-between">
-                <span className="text-[var(--fi-text-secondary)]">Swarm Battles</span>
-                <span>
-                  {psoStats.battlesSimulated} ({psoStats.elapsedMs}ms)
-                </span>
-              </div>
-              {psoStats.diagnostics && Object.entries(psoStats.diagnostics).map(([side, diagnostics]) => diagnostics && (
-                <dl key={side} className="grid grid-cols-[1fr_auto] gap-x-2">
-                  <dt>{side === 'ai' ? 'H.I.M.' : 'Player'} particles</dt><dd>{diagnostics.particlesEvaluated} evaluated · {diagnostics.configuredParticles} per iteration</dd>
-                  <dt>Iterations completed</dt><dd>{diagnostics.completedIterations}/{diagnostics.configuredIterations}</dd>
-                  <dt>Fitness gain on paired seeds</dt><dd>{diagnostics.fitnessImprovement?.toFixed(3) ?? 'Pending'} · {psoStats.cutoffReason}</dd>
-                </dl>
-              ))}
-              <div className="flex justify-between">
-                <span className="text-[var(--fi-text-secondary)]">Validation Seeds</span>
-                <span>{psoStats.validationSeeds || (psoStats.diagnostics?.ai?.validationSamples
-                  ? `${psoStats.diagnostics.ai.validationSamples} on short holdout` : 'Incomplete')}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--fi-text-secondary)]">Enemy Match Validation</span>
-                <span>{psoStats.aiValidated ? 'Passed'
-                  : (psoStats.diagnostics?.ai?.fitnessImprovement ?? 0) > 0 ? 'Applied paired result' : 'Incumbent retained'}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--fi-text-secondary)]">Enemy Def / Inc / Chal</span>
-                <span>
-                  {psoStats.aiDefaultFitness.toFixed(3)} / {psoStats.aiIncumbentFitness.toFixed(3)} /{' '}
-                  {psoStats.aiTunedFitness.toFixed(3)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--fi-text-secondary)]">Humanity Def / Inc / Chal</span>
-                <span>
-                  {psoStats.playerDefaultFitness.toFixed(3)} / {psoStats.playerIncumbentFitness.toFixed(3)} /{' '}
-                  {psoStats.playerTunedFitness.toFixed(3)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--fi-text-secondary)]">Cross-Matchup Tactical Validation</span>
-                <span>{psoStats.aiCampaignValidated ? 'Eligible for Epoch review'
-                  : psoStats.aiCampaignValidationBattles === undefined ? 'No challenger evaluated'
-                    : `Incumbent retained · ${psoStats.aiCampaignValidationBattles} trials`}</span>
-              </div>
-            </>
           ) : (
             <div className="text-[var(--fi-text-muted)]">
               This match has no recorded swarm search.
@@ -173,7 +150,7 @@ export function BattleReportTechnical({ explanation, gaStats, psoStats }: {
           {psoChanges.length > 0 && (
             <div className="pt-2 border-t border-[var(--fi-border-standard)] space-y-1">
               <div className="uppercase tracking-wider text-[#B388FF]">
-                Enemy Parameter Shifts vs Prior Incumbent
+                Shared Class Profile Changes
               </div>
               {psoChanges.map((chg) => (
                 <div key={`${chg.classId}-${chg.paramKey}`} className="flex justify-between">
@@ -181,24 +158,6 @@ export function BattleReportTechnical({ explanation, gaStats, psoStats }: {
                     {chg.unitName} · {chg.label}
                   </span>
                   <span className="text-[#C4B5FD]">
-                    {chg.previous.toFixed(2)} → {chg.current.toFixed(2)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {playerPsoChanges.length > 0 && (
-            <div className="pt-2 border-t border-[var(--fi-border-standard)] space-y-1">
-              <div className="uppercase tracking-wider text-[#60A5FA]">
-                Humanity Parameter Shifts vs Prior Incumbent
-              </div>
-              {playerPsoChanges.map((chg) => (
-                <div key={`pl-${chg.classId}-${chg.paramKey}`} className="flex justify-between">
-                  <span className="text-[var(--fi-text-secondary)]">
-                    {chg.unitName} · {chg.label}
-                  </span>
-                  <span className="text-[#93C5FD]">
                     {chg.previous.toFixed(2)} → {chg.current.toFixed(2)}
                   </span>
                 </div>

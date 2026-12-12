@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { canAdvanceEpoch } from '../campaign/progression';
 import { getChronicleYears, getEpochChampion, getEpochDistinction, getEpochTransmission, getEpochWinner } from '../engine/epochChronicle';
-import { getFactionBannerLabel, getFactionForceLabel, resolveTeamAssetFaction } from '../engine/factions';
+import { getFactionBannerLabel, resolveTeamAssetFaction } from '../engine/factions';
 import { axialToOffset, BATTLEFIELD_CONFIG } from '../engine/hex';
 import { formatSec, formatWholeNumber, getUnitDisplayName, getUnitTierLabel } from '../engine/telemetry';
 import type { CampaignState, PlacedUnit, PlayerFaction, Team, YearLog } from '../engine/types';
@@ -13,6 +13,7 @@ import { UnitPortrait } from './UnitPortrait';
 
 interface EpochSummaryScreenProps {
   campaign: CampaignState;
+  reviewStatus?: string;
   colorBlindMode: boolean;
   reveal: boolean;
   initialYear?: number;
@@ -126,7 +127,8 @@ function BattleReview({ log, playerFaction, onReplay, colorBlindMode }: {
   );
 }
 
-function EpochStatistics({ campaign, playerFaction, years }: {
+function EpochStatistics({ campaign, playerFaction, years, reviewStatus }: {
+  reviewStatus?: string;
   campaign: CampaignState;
   playerFaction: PlayerFaction;
   years: readonly YearLog[];
@@ -162,7 +164,11 @@ function EpochStatistics({ campaign, playerFaction, years }: {
           <div><dt>Previously saved battles</dt><dd>{trainingHistory.length}</dd></div>
           <div><dt>Battles added when you advance</dt><dd>{years.length}</dd></div>
           {lastGaStats && <div><dt>Final Year formation candidates</dt><dd>{formatWholeNumber(lastGaStats.candidateCount)}</dd></div>}
-          {lastPsoStats && <div><dt>Final Year {getFactionForceLabel(rightAsset)} tuning</dt><dd>{lastPsoStats.aiCampaignValidated ? 'Campaign update validated' : 'Existing campaign weights kept'}</dd></div>}
+          {reviewStatus && <div><dt>Machine strategy review</dt><dd>{reviewStatus}</dd></div>}
+          {campaign.intelligence?.lastUpdate && <div><dt>Epoch {campaign.intelligence.lastUpdate.sourceEpoch} strategy</dt>
+            <dd>{campaign.intelligence.lastUpdate.decision.status === 'accepted' ? 'Adopted validated policy'
+              : campaign.intelligence.lastUpdate.decision.status === 'retained' ? 'Challenger rejected' : 'Review incomplete'}</dd></div>}
+          {lastPsoStats && <div><dt>Final Year shared tactics</dt><dd>{lastExplanation?.psoInsights?.pendingNote}</dd></div>}
         </dl>
         {lastExplanation?.gaInsights?.summary && <p>{lastExplanation.gaInsights.summary}</p>}
         {lastExplanation?.psoInsights?.summary && <p>{lastExplanation.psoInsights.summary}</p>}
@@ -171,7 +177,7 @@ function EpochStatistics({ campaign, playerFaction, years }: {
   );
 }
 
-export function EpochSummaryScreen({ campaign, colorBlindMode, reveal, initialYear, onHome, onReplayYearLog, onCommitAndAdvance, onRetryEpoch }: EpochSummaryScreenProps) {
+export function EpochSummaryScreen({ campaign, reviewStatus, colorBlindMode, reveal, initialYear, onHome, onReplayYearLog, onCommitAndAdvance, onRetryEpoch }: EpochSummaryScreenProps) {
   const { epoch, playerWins, aiWins, currentEpochLogs, lastBattleResult, lastExplanation, narrativeHistory } = campaign;
   const playerFaction: PlayerFaction = campaign.playerFaction ?? 'magic';
   const years = useMemo(() => getChronicleYears(currentEpochLogs, lastBattleResult), [currentEpochLogs, lastBattleResult]);
@@ -299,7 +305,7 @@ export function EpochSummaryScreen({ campaign, colorBlindMode, reveal, initialYe
       )}
       {dialog === 'statistics' && (
         <CampaignDialog title="Epoch Statistics" onClose={() => setDialog(null)}>
-          <EpochStatistics campaign={campaign} playerFaction={playerFaction} years={years} />
+          <EpochStatistics campaign={campaign} reviewStatus={reviewStatus} playerFaction={playerFaction} years={years} />
         </CampaignDialog>
       )}
     </div>

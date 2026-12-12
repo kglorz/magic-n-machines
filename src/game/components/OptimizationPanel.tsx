@@ -157,7 +157,7 @@ export const OptimizationPanel: React.FC<OptimizationPanelProps> = ({
             <span>H.I.M. Lab · Epoch {epoch} Year {year}</span>
           </div>
           <h2 className="font-display text-base font-bold tracking-wide uppercase text-[var(--fi-text-primary)]">
-            {isGa ? 'Strategic Adaptation (GA)' : 'Tactical Recalibration (Dual-PSO)'}
+            {isGa ? 'Strategic Adaptation (GA)' : 'Shared Tactical Recalibration (PSO)'}
           </h2>
           <p className="text-xs text-[var(--text-secondary)] mt-0.5 leading-snug">
             {isGa
@@ -225,7 +225,7 @@ export const OptimizationPanel: React.FC<OptimizationPanelProps> = ({
             <div className="flex justify-between text-xs">
               <span className="text-[var(--text-secondary)]">Active Swarm</span>
               <span className="font-mono font-semibold text-[var(--fi-machine-cyan)]">
-                {psoProgress.stage === 'SHARED' ? 'Shared Swarm' : psoProgress.stage === 'AI' ? 'AI Swarm' : 'Player Swarm'} · {psoProgress.iteration}/
+                Shared Swarm · {psoProgress.iteration}/
                 {psoProgress.totalIterations}
               </span>
             </div>

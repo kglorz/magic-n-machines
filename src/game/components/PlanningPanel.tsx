@@ -1,9 +1,8 @@
-import { useState } from 'react';
 import { BarChart3, BookOpen, ChevronDown, CircleHelp, Eye, EyeOff, Menu, Settings, Wand2 } from 'lucide-react';
-import { CLASS_DEFS, UNIT_CLASS_IDS, getTierDisplayName, getUnitStatsForTier } from '../engine/classes';
+import { CLASS_DEFS, getTierDisplayName, getUnitStatsForTier } from '../engine/classes';
 import { getUpgradeCostToNextTier } from '../engine/economy';
 import { axialToOffset } from '../engine/hex';
-import type { ClassPSOProfile, GameSettings, PSOWeights, PlacedUnit, Team, UnitClassId, ValidationIssue } from '../engine/types';
+import type { GameSettings, PlacedUnit, Team, UnitClassId, ValidationIssue } from '../engine/types';
 import {
   ApprovedSynergyIcon,
   FactionEmblemIcon,
@@ -228,35 +227,22 @@ export function LeftBenchPanel({
   );
 }
 
-const MANUAL_WEIGHTS: Record<UnitClassId, { key: keyof PSOWeights; label: string }[]> = {
-  knight: [{ key: 'w_allyProtection', label: 'Ally protection' }, { key: 'w_engagement', label: 'Engagement' }, { key: 'p_shield', label: CLASS_DEFS.knight.superName.player + ' selectivity' }],
-  barbarian: [{ key: 'w_cluster', label: 'Enemy clusters' }, { key: 'w_nearest', label: 'Nearest target' }, { key: 'p_cleave', label: CLASS_DEFS.barbarian.superName.player + ' selectivity' }],
-  assassin: [{ key: 'w_execute', label: 'Execution priority' }, { key: 'w_backline', label: 'Backline priority' }, { key: 'p_shadowSlash', label: CLASS_DEFS.assassin.superName.player + ' selectivity' }],
-  archer: [{ key: 'w_effectiveDamage', label: 'Effective damage' }, { key: 'd_kite', label: 'Kiting distance' }, { key: 'p_volley', label: CLASS_DEFS.archer.superName.player + ' selectivity' }],
-  mage: [{ key: 'w_splash', label: 'Splash value' }, { key: 'd_kite', label: 'Kiting distance' }, { key: 'p_freeze', label: CLASS_DEFS.mage.superName.player + ' selectivity' }],
-};
-
 interface RightInspectorPanelProps {
   selectedUnit: PlacedUnit | null;
   selectedAiUnit: PlacedUnit | null;
   firstTargetInfo: { targetName: string; targetTeam: Team; targetCoords: string; hasBlink: boolean } | null;
   availableValor: number;
-  autoTunePlayer: boolean;
-  playerWeights: ClassPSOProfile;
   isYear5Overclock: boolean;
   collapsed: boolean;
   onToggleCollapse: () => void;
   onUpgradeUnit: (unitId: string) => void;
   onRecallUnit: (unitId: string) => void;
-  onToggleAutoTune: (val: boolean) => void;
-  onChangeManualWeight: (cls: UnitClassId, key: keyof PSOWeights, value: number) => void;
 }
 
 export function RightInspectorPanel({
-  selectedUnit, selectedAiUnit, firstTargetInfo, availableValor, autoTunePlayer, playerWeights,
-  isYear5Overclock, collapsed, onToggleCollapse, onUpgradeUnit, onRecallUnit, onToggleAutoTune, onChangeManualWeight,
+  selectedUnit, selectedAiUnit, firstTargetInfo, availableValor,
+  isYear5Overclock, collapsed, onToggleCollapse, onUpgradeUnit, onRecallUnit,
 }: RightInspectorPanelProps) {
-  const [manualClass, setManualClass] = useState<UnitClassId>('knight');
   const unit = selectedUnit ?? selectedAiUnit;
   const team = selectedUnit ? 'player' : 'ai';
   const def = unit ? CLASS_DEFS[unit.classId] : null;
@@ -270,7 +256,6 @@ export function RightInspectorPanel({
         .filter((attribute) => nextStats[attribute] > stats[attribute])
         .map((attribute) => `+${nextStats[attribute] - stats[attribute]} ${attribute.toUpperCase()}`)
     : [];
-  const activeClass = selectedUnit?.classId ?? manualClass;
   const canUpgrade = Boolean(selectedUnit && upgradeCost > 0 && availableValor >= upgradeCost);
 
   return (
@@ -358,33 +343,6 @@ export function RightInspectorPanel({
           ) : (
             <p className="prep-inspector-hint">Select a deployed unit to inspect its stats and abilities.</p>
           )}
-          <details className="prep-tactics">
-            <summary>Combat preferences</summary>
-            {stats && def && (
-              <p>{stats.atkSpeed} attacks/s · {stats.moveSpeed} hexes/s · {Math.round(stats.critRate * 100)}% crit<br />{def.tags.join(' · ')}</p>
-            )}
-            <label className="prep-autotune">
-              <input type="checkbox" checked={autoTunePlayer} onChange={(event) => onToggleAutoTune(event.target.checked)} />
-              Auto-tune my units (PSO)
-            </label>
-            {!autoTunePlayer && (
-              <div className="prep-manual-weights">
-                {!selectedUnit && (
-                  <select aria-label="Class for combat preferences" value={manualClass} onChange={(event) => setManualClass(event.target.value as UnitClassId)}>
-                    {UNIT_CLASS_IDS.map((cls) => <option key={cls} value={cls}>{CLASS_DEFS[cls].playerName}</option>)}
-                  </select>
-                )}
-                {MANUAL_WEIGHTS[activeClass].map(({ key, label }) => (
-                  <label key={key}>
-                    <span>{label}<output>{(playerWeights[activeClass][key] ?? 0.5).toFixed(2)}</output></span>
-                    <input type="range" min={0} max={1} step={0.05} className="war-slider"
-                      value={playerWeights[activeClass][key] ?? 0.5}
-                      onChange={(event) => onChangeManualWeight(activeClass, key, Number(event.target.value))} />
-                  </label>
-                ))}
-              </div>
-            )}
-          </details>
           {selectedUnit && (
             <div className="prep-unit-actions">
               <button

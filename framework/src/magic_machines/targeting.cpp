@@ -38,15 +38,16 @@ double reflection_risk(const TargetingUnit& source, const TargetingUnit& target,
     return std::min(1.0, net / std::max(1.0, source.defense.hp));
 }
 
-double mage_splash_damage(std::span<const TargetingUnit> units, const TargetingUnit& source,
-                          std::size_t target, const TargetingRules& rules) {
+} // namespace
+
+std::vector<Hex> mage_splash_hexes(Hex source, Hex target, int facing, int count) {
     constexpr auto pi = std::numbers::pi_v<double>;
-    const auto [source_x, source_y] = domain::project_hex(source.position);
-    const auto [target_x, target_y] = domain::project_hex(units[target].position);
+    const auto [source_x, source_y] = domain::project_hex(source);
+    const auto [target_x, target_y] = domain::project_hex(target);
     auto dx = target_x - source_x;
     auto dy = target_y - source_y;
     if (std::hypot(dx, dy) <= 1e-6) {
-        const auto [x, y] = domain::project_hex(domain::hex_directions.at(static_cast<std::size_t>(source.facing)));
+        const auto [x, y] = domain::project_hex(domain::hex_directions.at(static_cast<std::size_t>(facing)));
         dx = x;
         dy = y;
     }
@@ -66,16 +67,26 @@ double mage_splash_damage(std::span<const TargetingUnit> units, const TargetingU
     std::stable_sort(offsets.begin(), offsets.end(),
         [](const auto& left, const auto& right) { return left.first < right.first; });
 
-    const auto count = std::clamp(rules.mage_splash_count, 0, static_cast<int>(offsets.size()));
-    const auto hit_offsets = std::span{offsets}.first(static_cast<std::size_t>(count));
-    const auto position = units[target].position;
+    count = std::clamp(count, 0, static_cast<int>(offsets.size()));
+    std::vector<Hex> result;
+    for (const auto& [score, offset] : std::span{offsets}.first(static_cast<std::size_t>(count))) {
+        result.push_back({target.q + offset.q, target.r + offset.r});
+    }
+    return result;
+}
+
+namespace {
+
+double mage_splash_damage(std::span<const TargetingUnit> units, const TargetingUnit& source,
+                          std::size_t target, const TargetingRules& rules) {
+    const auto hexes = mage_splash_hexes(source.position, units[target].position, source.facing, rules.mage_splash_count);
     const auto raw = source.effective_attack * rules.mage_splash_fraction;
     double total = 0;
     for (std::size_t index = 0; index < units.size(); ++index) {
         const auto& unit = units[index];
-        if (index == target || !unit.alive || unit.side == source.side) continue;
-        const Hex offset{unit.position.q - position.q, unit.position.r - position.r};
-        if (std::ranges::any_of(hit_offsets, [&](const auto& item) { return item.second == offset; })) {
+        if (index == target || !unit.alive || unit.side == source.side ||
+            (rules.hide_unobserved && invisible(unit))) continue;
+        if (std::ranges::find(hexes, unit.position) != hexes.end()) {
             total += domain::predict_hit(unit.defense, raw).actual_hp_lost / std::max(1.0, unit.max_hp);
         }
     }
@@ -105,8 +116,11 @@ double apply_class_score(double score, std::span<const TargetingUnit> units, con
             ++allied_count;
             weakest_ally = std::max(weakest_ally, 1 - ally.defense.hp / ally.max_hp);
             const auto distance = hex_distance(ally.position, target.position);
-            if (distance <= std::max(1, target.range)) ++allies_threatened;
-            if (!rules.improved_tactics || item.distance > rules.provocation_radius + 2 ||
+            if (distance <= std::max(1, target.range) && (!rules.frontline_knight ||
+                (item.distance <= source.range && target.target == static_cast<std::size_t>(&ally - units.data())))) {
+                ++allies_threatened;
+            }
+            if (rules.frontline_knight || !rules.improved_tactics || item.distance > rules.provocation_radius + 2 ||
                 ally.range <= 1 || hex_distance(source.position, ally.position) > rules.provocation_radius) continue;
             const auto reach = std::max(2, target.range);
             if (distance > reach) continue;
@@ -129,7 +143,8 @@ double apply_class_score(double score, std::span<const TargetingUnit> units, con
     }
     if (source.unit_class == UnitClass::barbarian) {
         const auto clustered = std::ranges::count_if(units, [&](const auto& neighbor) {
-            return neighbor.alive && neighbor.side != source.side && hex_distance(target.position, neighbor.position) <= 1;
+            return neighbor.alive && neighbor.side != source.side && (!rules.hide_unobserved || !invisible(neighbor)) &&
+                hex_distance(target.position, neighbor.position) <= 1;
         });
         const auto cluster = std::clamp((static_cast<double>(clustered) - 1) / 3, 0.0, 1.0);
         score += primary * cluster;
@@ -240,6 +255,12 @@ std::size_t score_pool(std::span<const TargetingUnit> units, const TargetingUnit
 
 } // namespace
 
+std::size_t score_target_pool(std::span<const TargetingUnit> units, std::size_t actor,
+    std::span<const std::size_t> candidates, const TargetingRules& rules, TargetPreferences preferences) {
+    if (actor >= units.size() || candidates.empty()) throw std::invalid_argument{"invalid target pool"};
+    return score_pool(units, units[actor], candidates, rules, preferences);
+}
+
 std::optional<std::size_t> select_target(domain::Navigation& navigation,
     std::span<const TargetingUnit> units, std::size_t actor, const TargetingRules& rules,
     TargetPreferences preferences) {
@@ -253,6 +274,13 @@ std::optional<std::size_t> select_target(domain::Navigation& navigation,
         visible.push_back(index);
     }
     if (visible.empty()) return std::nullopt;
+    if (rules.frontline_knight && source.unit_class == UnitClass::knight) {
+        auto melee = visible;
+        std::erase_if(melee, [&](const auto index) {
+            return hex_distance(source.position, units[index].position) > source.range;
+        });
+        if (!melee.empty()) return score_pool(units, source, melee, rules, preferences);
+    }
     const auto initial = score_pool(units, source, visible, rules, preferences);
     if (hex_distance(source.position, units[initial].position) <= source.range || visible.size() == 1) return initial;
 

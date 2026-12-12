@@ -1,6 +1,7 @@
 node_modules/
 build/
 dist/
+public/framework/
 coverage/
 balance-results/
 .DS_Store

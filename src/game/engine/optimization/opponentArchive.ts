@@ -4,7 +4,7 @@ import { getSpaceCapForYear } from '../economy';
 import { BATTLEFIELD_CONFIG } from '../hex';
 import { benchmarkScenario } from './benchmarkScenarios';
 import { ARCHETYPES, type LearningMode, type PlayerBehaviorProfile } from './intelligenceTypes';
-import { archetypeFor, deployPattern, extractPattern, legalDeployment, uniqueBattleRecords } from './strategy';
+import { archetypeFor, compositionDistance, deployPattern, extractPattern, legalDeployment, uniqueBattleRecords } from './strategy';
 import type { SeededRNG } from '../rng';
 import type { ClassPSOProfile, PlacedUnit, UnitClassId, YearLog } from '../types';
 import { canonicalPlayerFormation, isLegalFormation, syntheticPlayerFormation, TEMPLATES } from './formationOperators';
@@ -96,7 +96,7 @@ export function sampleIntelligenceOpponents(
   const valor = options.opponentValorCap ?? options.valorCap;
   const improved = options.improvedOpponentModel !== false;
   const recent = uniqueBattleRecords(improved ? [...options.trainingHistory, ...options.currentEpochLogs] : options.trainingHistory)
-    .filter((log) => log.formationBattlefieldVersion === BATTLEFIELD_CONFIG.version)
+    .filter((log) => log.formationBattlefieldVersion === BATTLEFIELD_CONFIG.version && log.playerFormation.length > 0)
     .reverse();
   const difficult = recent.filter((log) => isCurrentOutcome(log, options.controllers) && log.winner === 'player')
     .sort((a, b) => b.playerRemainingHpPct - b.aiRemainingHpPct - (a.playerRemainingHpPct - a.aiRemainingHpPct));
@@ -131,10 +131,29 @@ export function sampleIntelligenceOpponents(
     },
   });
   const behavior = options.behavior;
+  let stability = Math.max(0, Math.min(1, behavior?.predictability ?? 0));
+  const diverse = [...diversity.values()];
+  if (improved && recent.length) {
+    const latest = extractPattern(recent[0].playerFormation, 'player');
+    if (behavior && recent.length >= 2) {
+      const shift = compositionDistance(latest, extractPattern(recent[1].playerFormation, 'player'));
+      if (shift >= 0.5) stability *= 0.5;
+      else if (shift <= 0.15) stability = Math.min(0.85, stability + 0.15);
+    }
+    const novelty = (log: YearLog) => {
+      const pattern = extractPattern(log.playerFormation, 'player');
+      return compositionDistance(latest, pattern) + 0.25 * Math.abs(latest.spread - pattern.spread);
+    };
+    diverse.sort((a, b) => novelty(b) - novelty(a));
+  }
   const predict = options.mode === 'progression' && behavior && (improved
-    ? behavior.sampleCount >= 2 && (behavior.predictability ?? 0) >= 0.25
+    ? behavior.sampleCount >= 2 && stability >= 0.25
     : behavior.confidence >= 0.55 && behavior.compositionChangeRate <= 0.6);
-  const categoryWeights = opponentCategoryWeights(behavior?.predictability);
+  const categoryWeights = opponentCategoryWeights(stability);
+  if (improved && behavior) {
+    categoryWeights.difficult *= 1 + 0.5 * Math.max(0, Math.min(1, behavior.difficultMatchupRate));
+    categoryWeights.synthetic = Math.max(0.10, categoryWeights.synthetic);
+  }
   const predictedWeight = improved ? (predict ? categoryWeights.recent * 0.25 : 0) : 0.15;
   const weights = improved
     ? { ...categoryWeights, recent: categoryWeights.recent - predictedWeight, predicted: predictedWeight }
@@ -163,7 +182,7 @@ export function sampleIntelligenceOpponents(
       formation: deployPattern(behavior, 'player', options.spaceCap, valor, rng, prediction++, improved),
       weights: getDefaultPSOProfile(), weight: 0, isOverclock: options.year === 5, source: 'predicted',
     } : undefined },
-    historyGroup([...diversity.values()], 'diverse', weights.diverse),
+    historyGroup(diverse, 'diverse', weights.diverse),
     syntheticGroup,
   ].map((group) => ({ ...group, chosen: 0 }));
   const initial = syntheticGroup.next();

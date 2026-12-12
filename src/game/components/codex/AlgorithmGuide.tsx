@@ -7,26 +7,27 @@ import { CLASS_DEFS, UNIT_CLASS_IDS } from '../../engine/classes';
 import { HimAnimatedRedEye } from '../ApprovedAssetIcons';
 
 interface AlgorithmGuideProps {
-  mode: 'ga' | 'enemy_pso' | 'humanity_pso';
+  mode: 'ga' | 'shared_pso' | 'tactical_application';
 }
 
 const ARCHIVE_MIX = [
-  { label: 'Recent Epoch Logs', pct: 45, color: '#DA454B', note: 'Prior Year logs inside current Epoch' },
-  { label: 'Difficult Defeats', pct: 20, color: '#E2B76B', note: 'Player wins sorted by highest remaining % HP' },
-  { label: 'Diverse Formations', pct: 20, color: '#64BFC5', note: 'Unique class-combination signatures across history' },
-  { label: 'Synthetic Templates', pct: 15, color: '#94A3B8', note: 'Fallback heuristics & randomized coverage' },
+  { label: 'Recent battles', color: '#DA454B', note: 'Observed deployments from this Epoch and approved history' },
+  { label: 'Difficult matchups', color: '#E2B76B', note: 'Extra attention to costly losses under compatible combat rules' },
+  { label: 'Predictions', color: '#A8C9FF', note: 'Repeated choices strengthen forecasts. A strategy change reduces their influence.' },
+  { label: 'Diverse formations', color: '#64BFC5', note: 'Different class combinations and spacing' },
+  { label: 'Synthetic armies', color: '#94A3B8', note: 'Unfamiliar opponents within the current budget' },
 ];
 
 const GA_STAGES = [
   {
     id: 'seed',
     title: '1. Population Seeding',
-    detail: '35% synergy squads, 25% preset counter templates, 20% elite Machine winners from history, and 20% legal randomized drafts.',
+    detail: 'Validated Machine formations compete with fresh class combinations, synergy squads and random legal armies. Weak matchups leave more room for exploration.',
   },
   {
     id: 'screen',
     title: '2. Multi-Stage Evaluation',
-    detail: 'Broad population screens 2 archive opponents; top finalists refine against 4 then full weighted opponent sample using deterministic seeds.',
+    detail: 'Candidates face the same opponents and seeds at each stage. Finalists face the full weighted sample.',
   },
   {
     id: 'crossover',
@@ -93,21 +94,11 @@ export const AlgorithmGuide: React.FC<AlgorithmGuideProps> = ({ mode }) => {
         {/* Archive Sampling Breakdown */}
         <div className="war-subpanel p-3.5 space-y-2.5">
           <div className="codex-section-kicker">Opponent Archive Weighting</div>
-          <div className="codex-bevel-box flex h-4 w-full overflow-hidden">
-            {ARCHIVE_MIX.map((item) => (
-              <div
-                key={item.label}
-                style={{ width: `${item.pct}%`, backgroundColor: item.color }}
-                title={`${item.label}: ${item.pct}%`}
-              />
-            ))}
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
             {ARCHIVE_MIX.map((item) => (
               <div key={item.label} className="codex-bevel-box p-2 text-xs">
                 <div className="flex items-center justify-between font-mono text-[10px]">
                   <span style={{ color: item.color }}>{item.label}</span>
-                  <span className="tabular-nums font-bold text-[#F5C26B]">{item.pct}%</span>
                 </div>
                 <p className="text-[11px] text-[#EDE3CE] mt-1">{item.note}</p>
               </div>
@@ -168,7 +159,7 @@ export const AlgorithmGuide: React.FC<AlgorithmGuideProps> = ({ mode }) => {
     );
   }
 
-  if (mode === 'enemy_pso') {
+  if (mode === 'shared_pso') {
     return (
       <div className="space-y-4">
         <blockquote className="codex-panel is-machines p-3.5">
@@ -318,7 +309,7 @@ export const AlgorithmGuide: React.FC<AlgorithmGuideProps> = ({ mode }) => {
     );
   }
 
-  // Humanity Countermeasures (blue)
+  // Tactical application
   return (
     <div className="space-y-4">
       <div className="war-panel p-3.5">

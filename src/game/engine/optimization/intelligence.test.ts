@@ -2,17 +2,19 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createYearLog } from '../../campaign/progression';
 import { createInitialCampaignState } from '../persistence';
-import { getDefaultPSOProfile } from '../classes';
+import { COMBAT_RULES_VERSION, getDefaultPSOProfile } from '../classes';
 import { runGeneticAlgorithm } from '../ga';
+import { framework } from '../framework/runtime';
+import { BATTLEFIELD_CONFIG } from '../hex';
 import { SeededRNG } from '../rng';
 import { runBattleSimulation } from '../simulator';
 import { benchmarkScenario, policyScenarios } from './benchmarkScenarios';
 import { evaluateEpochIntelligence } from './epochValidation';
-import { decidePromotion, summarizeEvaluation, validateCampaignTactics, type BenchmarkObservation } from './intelligenceEvaluation';
+import { decidePromotion, summarizeEvaluation, type BenchmarkObservation } from './intelligenceEvaluation';
 import { initialPolicy } from './intelligencePolicy';
-import { ARCHETYPES } from './intelligenceTypes';
+import { ARCHETYPES, BENCHMARK_VERSION, type EliteStrategy } from './intelligenceTypes';
 import { isCurrentOutcome, opponentCategoryWeights, sampleIntelligenceOpponents } from './opponentArchive';
-import { getEpochSearchParams } from './shared';
+import { hashFormation, getEpochSearchParams } from './shared';
 import { deployPattern, extractPattern, legalDeployment, modelPlayer, uniqueBattleRecords } from './strategy';
 
 function observed(epoch: number, year: number, kind: typeof ARCHETYPES[number]) {
@@ -128,21 +130,104 @@ test('GA preserves a completely screened candidate when its deadline interrupts 
   }
 });
 
-test('a validation deadline preserves the incumbent and does not create a tactical revision', () => {
+test('a strategic validation deadline preserves the incumbent and the GA search uses its configured cap', () => {
   const incumbent = initialPolicy('normal');
   const log = observed(1, 1, 'balanced');
   const result = evaluateEpochIntelligence({ history: [], epochLogs: [log], sourceEpoch: 1,
-    incumbent, difficulty: 'normal', now: 1, budgetMs: 0 });
+    incumbent, tacticalProfile: getDefaultPSOProfile(), difficulty: 'normal', now: 1, budgetMs: 0 });
   assert.equal(result.decision.status, 'deadline');
   assert.equal(result.policy, incumbent);
-  assert.deepEqual(result.tacticalRevisions, []);
-  assert.equal(validateCampaignTactics(incumbent.tacticalWeights, incumbent.tacticalWeights, 0).status, 'deadline');
 
   const normalStart = getEpochSearchParams('normal', 1, true);
   const normalMastery = getEpochSearchParams('normal', 5, true);
   assert.equal(normalStart.popSize, 20);
-  assert.equal(normalMastery.popSize, 28);
+  assert.deepEqual(normalMastery, normalStart);
+  assert.deepEqual(getEpochSearchParams('normal', 50, true, true), getEpochSearchParams('normal', 1, false, true));
   assert.deepEqual(getEpochSearchParams('normal', 50, true), normalMastery);
   assert.equal(normalStart.timeBudgetMs, normalMastery.timeBudgetMs);
-  assert.equal(getEpochSearchParams('easy', 5, true).runPso, false);
+});
+
+test('GA screens archive probes and random starts on the same budget in TypeScript and WebAssembly', () => {
+  const record = observed(1, 1, 'ranged');
+  const scene = benchmarkScenario('archive', 1, 'balanced', 1);
+  const elite: EliteStrategy = {
+    id: 'probe', sourceBattleId: 'test', sourceEpoch: 1, sourceYear: 1,
+    armyCapacity: scene.spaceCap, resourceBudget: scene.aiValor, resourceInvestment: 0,
+    formation: scene.aiFormation, pattern: extractPattern(scene.aiFormation, 'ai'),
+    successfulMatchupTags: ['ranged'], weakMatchupTags: [],
+    validation: { ...summarizeEvaluation([]), winRate: 1, fitness: 999 },
+    createdAt: 1, lastValidatedAt: 1, rulesVersion: COMBAT_RULES_VERSION,
+    battlefieldVersion: BATTLEFIELD_CONFIG.version, evaluationVersion: BENCHMARK_VERSION,
+  };
+  const options = {
+    epoch: 3, year: 1, seed: 5747, difficulty: 'normal' as const, learningMode: 'progression' as const,
+    spaceCap: scene.spaceCap, valorCap: scene.aiValor, opponentValorCap: scene.playerValor,
+    trainingHistory: [record, observed(2, 1, 'ranged')], currentEpochLogs: [],
+    eliteStrategies: [{ ...elite, evaluationVersion: 'obsolete' }, elite],
+    aiWeights: getDefaultPSOProfile(), deterministicSearch: true, maxBattles: 120,
+  };
+  const expected = runGeneticAlgorithm(options);
+  const result = framework().runGA(options, undefined);
+  assert.deepEqual(result.formation, expected.formation);
+  assert.deepEqual(result.fitnessHistory, expected.fitnessHistory);
+  assert.equal(result.battlesSimulated, expected.battlesSimulated);
+  const d = result.diagnostics!;
+  assert.deepEqual(d.diversity, expected.diagnostics!.diversity);
+  const later = framework().runGA({ ...options, epoch: 30, searchEpoch: 5 }, undefined);
+  assert.deepEqual(later.formation, result.formation);
+  assert.deepEqual(later.fitnessHistory, result.fitnessHistory);
+  assert.equal(later.battlesSimulated, result.battlesSimulated);
+  const weak = framework().runGA({ ...options, eliteStrategies: [{ ...elite,
+    weakMatchupTags: [...ARCHETYPES], successfulMatchupTags: [] }] }, undefined);
+  assert.equal(weak.diagnostics!.historicalStarts, 0);
+  assert.equal(d.eliteEvaluations, 1);
+  assert.equal(d.historicalStarts, 1);
+  assert.ok(d.randomStarts! >= Math.floor(d.configuredPopulation / 5));
+  assert.equal(d.configuredPopulation, 12);
+  assert.ok(result.generationsRun >= 1);
+  assert.equal(result.generationsRun, d.diversity!.length);
+  assert.equal(result.generationsRun, result.fitnessHistory.length);
+  assert.equal(d.selectionStage, 'finalist');
+  assert.ok(d.diversity!.every(g => g.compositions <= g.formations && g.formations === d.configuredPopulation));
+  assert.ok(result.battlesSimulated <= options.maxBattles);
+  assert.equal(result.evaluationRequests, result.cacheHits + result.cacheMisses);
+  assert.ok(result.fitness < 999);
+  assert.ok(legalDeployment(result.formation, 'ai', options.spaceCap, options.valorCap));
+  for (const maxBattles of [0, 1, 2, 7]) {
+    const shortOptions = { ...options, maxBattles };
+    const reference = runGeneticAlgorithm(shortOptions);
+    const short = framework().runGA(shortOptions, undefined);
+    assert.deepEqual(short.formation, reference.formation);
+    assert.equal(short.battlesSimulated, 2 * Math.floor(maxBattles / 2));
+    assert.equal(short.battlesSimulated, reference.battlesSimulated);
+    assert.equal(short.generationsRun, 0);
+    assert.deepEqual(short.diagnostics!.diversity, []);
+    assert.equal(short.diagnostics!.stopReason, 'evaluation_budget');
+    assert.equal(short.diagnostics!.evaluatedInitialPopulation, Math.floor(maxBattles / 2));
+    assert.equal(short.diagnostics!.selectionStage, maxBattles < 2 ? 'fallback' : 'screen');
+    assert.equal(short.diagnostics!.eliteEvaluations, Number(maxBattles >= 2));
+    assert.ok(short.fitness < 999);
+  }
+});
+
+test('the current opponent mix reacts to a switch and keeps legal unseen opponents', () => {
+  const early = observed(1, 3, 'infiltration');
+  const repeat = { ...early, epoch: 2 };
+  const changed = observed(2, 3, 'area');
+  const behavior = { ...modelPlayer([early, repeat], isCurrentOutcome)!, predictability: 0.65 };
+  const draw = (last: typeof early) => sampleIntelligenceOpponents({
+    mode: 'progression', year: 3, spaceCap: 5, valorCap: 6, opponentValorCap: 0,
+    behavior, trainingHistory: [early, last], currentEpochLogs: [],
+  }, new SeededRNG(404), 8);
+  const stable = draw(repeat);
+  const switched = draw(changed);
+  const familiar = (rows: typeof stable) => rows.reduce((sum, r) =>
+    sum + (r.source === 'recent' || r.source === 'predicted' ? r.weight : 0), 0);
+  assert.ok(familiar(stable) > familiar(switched));
+  for (const rows of [stable, switched]) {
+    assert.ok(rows.some(r => r.source === 'synthetic'));
+    assert.ok(rows.every(r => legalDeployment(r.formation, 'player', 5, 0)));
+    assert.equal(new Set(rows.map(r => hashFormation(r.formation))).size, rows.length);
+    assert.ok(Math.abs(rows.reduce((sum, r) => sum + r.weight, 0) - 1) < 1e-10);
+  }
 });

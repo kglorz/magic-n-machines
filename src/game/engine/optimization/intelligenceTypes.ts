@@ -1,5 +1,5 @@
 import type { SynergyTag } from '../classes';
-import type { ClassPSOProfile, Difficulty, PlacedUnit, Tier, UnitClassId } from '../types';
+import type { Difficulty, PlacedUnit, Tier, UnitClassId } from '../types';
 
 export const INTELLIGENCE_VERSION = 1;
 export const BENCHMARK_VERSION = 'him-benchmark-2';
@@ -70,7 +70,6 @@ export interface EliteStrategy {
   resourceInvestment: number;
   formation: PlacedUnit[];
   pattern: StrategicPattern;
-  tacticalProfileId?: string;
   validation: EvaluationSummary;
   successfulMatchupTags: Archetype[];
   weakMatchupTags: Archetype[];
@@ -79,20 +78,6 @@ export interface EliteStrategy {
   evaluationVersion: string;
   createdAt: number;
   lastValidatedAt: number;
-}
-
-export interface TacticalRevision {
-  id: string;
-  revision: number;
-  sourceEpoch: number;
-  sourceYear: number;
-  weights: ClassPSOProfile;
-  validation: ValidationDecision;
-  rulesVersion: number;
-  battlefieldVersion: number;
-  benchmarkVersion: string;
-  previousProfileId?: string;
-  promotedAt: number;
 }
 
 export interface IntelligencePolicy {
@@ -109,29 +94,26 @@ export interface IntelligencePolicy {
   historyIds: string[];
   behavior?: PlayerBehaviorProfile;
   archive: EliteStrategy[];
-  tacticalWeights: ClassPSOProfile;
-  tacticalProfileId?: string;
 }
 
 export interface IntelligenceUpdate {
   sourceEpoch: number;
   sourceBattleIds: string[];
+  sourceSeeds?: number[];
+  baseRevision?: number;
   policy: IntelligencePolicy;
   candidateArchive: EliteStrategy[];
-  tacticalCandidates: TacticalRevision[];
-  tacticalRevisions: TacticalRevision[];
   decision: ValidationDecision;
+  archiveSimulations?: number;
   archiveEvaluated: number;
   archiveValidated: number;
-  tacticalEvaluated: number;
 }
 
 export interface CampaignIntelligence {
   version: number;
   policy: IntelligencePolicy;
   previousPolicy?: IntelligencePolicy;
-  tacticalRevisions: TacticalRevision[];
   pendingStrategies: EliteStrategy[];
-  pendingTactics: TacticalRevision[];
-  lastUpdate?: Omit<IntelligenceUpdate, 'policy' | 'candidateArchive' | 'tacticalCandidates' | 'tacticalRevisions'>;
+  reviews?: Omit<IntelligenceUpdate, 'policy' | 'candidateArchive'>[];
+  lastUpdate?: Omit<IntelligenceUpdate, 'policy' | 'candidateArchive'>;
 }

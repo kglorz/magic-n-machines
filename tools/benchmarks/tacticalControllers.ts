@@ -48,9 +48,8 @@ const trials = ARCHETYPES.map((archetype, index) => {
   });
   const diagnostics = search.shared;
   const deployed = getDeployedClasses(aiFormation);
-  const changed = JSON.stringify(profileToVector(search.aiWeights, deployed)) !== JSON.stringify(profileToVector(fixed, deployed));
-  const treatment = search.cutoffReason === 'completed' && diagnostics?.profileSource === 'searched' && changed
-    ? 'searched' : diagnostics?.profileSource ?? 'fallback';
+  const changed = JSON.stringify(profileToVector(search.sharedProfile, deployed)) !== JSON.stringify(profileToVector(fixed, deployed));
+  const validated = diagnostics.matchValidation?.status === 'accepted';
   return {
     scenario: scenario.id, year, capacity: spaceCap, budgets: { player: playerValor, ai: aiValor },
     investment: { player: getInvestedValor(playerFormation), ai: getInvestedValor(aiFormation) },
@@ -59,10 +58,10 @@ const trials = ARCHETYPES.map((archetype, index) => {
     basic: { ...combatPolicyIdentity(basic), profile: fixed, psoEvaluations: 0, matches: basicMatches },
     fixedAdvanced: { ...combatPolicyIdentity(advanced), profile: fixed, psoEvaluations: 0, matches: fixedMatches },
     pso: {
-      ...combatPolicyIdentity(advanced), seed: psoSeed, profile: search.aiWeights, source: treatment,
-      evaluations: search.battlesSimulated, cutoff: search.cutoffReason, validated: search.aiValidated,
-      completedOptimizedTreatment: search.cutoffReason === 'completed' && treatment === 'searched' && search.aiValidated,
-      diagnostics, matches: matches(advanced, search.aiWeights),
+      ...combatPolicyIdentity(advanced), seed: psoSeed, profile: search.sharedProfile, source: diagnostics.profileSource,
+      evaluations: search.battlesSimulated, cutoff: search.cutoffReason, validated,
+      completedOptimizedTreatment: search.cutoffReason === 'completed' && changed && validated,
+      diagnostics, matches: matches(advanced, search.sharedProfile),
     },
   };
 });

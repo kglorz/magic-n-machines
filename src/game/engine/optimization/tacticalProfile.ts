@@ -36,15 +36,6 @@ export function profileToVector(profile: ClassPSOProfile, classes: UnitClassId[]
   return classes.flatMap((cls) => keysFor(cls, profile).map((key) => clamp01(profile[cls][key])));
 }
 
-export function profileKey(profile: ClassPSOProfile, classes: UnitClassId[]): string {
-  return classes.map((cls) => keysFor(cls, profile).map((key) => clamp01(profile[cls][key]).toFixed(3)).join(',')).join('|');
-}
-
-export function addToProfile(base: ClassPSOProfile, classes: UnitClassId[], delta: number[]): ClassPSOProfile {
-  const vec = profileToVector(base, classes).map((value, i) => clamp01(value + delta[i]));
-  return vectorToProfile(vec, classes, base);
-}
-
 export function alternativeProfile(base: ClassPSOProfile, classes: UnitClassId[], variant: number): ClassPSOProfile {
   const values = profileToVector(base, classes).map((value, i) => {
     const phase = (i + variant) % 3;
