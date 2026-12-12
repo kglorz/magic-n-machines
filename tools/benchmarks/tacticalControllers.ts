@@ -6,7 +6,7 @@ import { runGeneticAlgorithm } from '../../src/game/engine/ga';
 import { benchmarkScenario } from '../../src/game/engine/optimization/benchmarkScenarios';
 import { ARCHETYPES } from '../../src/game/engine/optimization/intelligenceTypes';
 import { profileToVector, getDeployedClasses } from '../../src/game/engine/optimization/tacticalProfile';
-import { runDualPSO } from '../../src/game/engine/pso';
+import { runSharedPSO } from '../../src/game/engine/optimization/sharedPso';
 import { makeSeedList } from '../../src/game/engine/rng';
 import { runBattleSimulation } from '../../src/game/engine/simulator';
 import type { ClassPSOProfile } from '../../src/game/engine/types';
@@ -41,12 +41,12 @@ const trials = ARCHETYPES.map((archetype, index) => {
   });
   const basicMatches = matches(basic, fixed);
   const fixedMatches = matches(advanced, fixed);
-  const search = runDualPSO({
-    controllers: advanced, playerFormation, aiFormation, previousPlayerWeights: fixed, previousAiWeights: fixed,
-    seed: psoSeed, autoTunePlayer: false, difficulty: 'normal', isOverclock, year,
+  const search = runSharedPSO({
+    application: { enabled: true, applyTo: { player: false, ai: true } }, playerFormation, aiFormation,
+    seed: psoSeed, difficulty: 'normal', isOverclock, year, historicalLearning: false,
     deterministicSearch: true, compactSearch: true,
   });
-  const diagnostics = search.diagnostics?.ai;
+  const diagnostics = search.shared;
   const deployed = getDeployedClasses(aiFormation);
   const changed = JSON.stringify(profileToVector(search.aiWeights, deployed)) !== JSON.stringify(profileToVector(fixed, deployed));
   const treatment = search.cutoffReason === 'completed' && diagnostics?.profileSource === 'searched' && changed

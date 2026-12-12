@@ -21,9 +21,10 @@ export type PromotionCriteria = { [Key in keyof typeof PROMOTION_CRITERIA]: numb
 
 export function evaluateBattle(scenario: BenchmarkScenario, aiFormation: readonly PlacedUnit[], aiWeights: ClassPSOProfile, seed: number,
   controllers: CombatControllers = CAMPAIGN_CONTROLLERS,
+  playerWeights: ClassPSOProfile = getDefaultPSOProfile(),
 ) {
   const result = runBattleSimulation({
-    playerFormation: scenario.playerFormation, aiFormation, playerWeights: getDefaultPSOProfile(), aiWeights, seed, controllers,
+    playerFormation: scenario.playerFormation, aiFormation, playerWeights, aiWeights, seed, controllers,
     isOverclock: scenario.isOverclock, recordSnapshots: false, recordLogs: false, recordTelemetry: false,
   });
   const score = scoreBattleForTeam(result, 'ai');

@@ -3,6 +3,8 @@ import type { TeamSynergyRanks } from './classes';
 import type { CombatPolicyIdentity } from './combat/controllerPolicy';
 import type { TacticalDecision } from './combat/tacticalController';
 import type { CampaignIntelligence, TacticalRevision } from './optimization/intelligenceTypes';
+import type { SharedTacticalMemory } from './optimization/sharedTacticalMemory';
+import type { SharedPSODiagnostics } from './optimization/sharedPso';
 
 export type UnitClassId = 'knight' | 'barbarian' | 'assassin' | 'archer' | 'mage';
 
@@ -480,6 +482,9 @@ export interface YearChronicleTelemetry {
 }
 
 export interface YearLog {
+  tacticalSearch?: SharedPSODiagnostics;
+  sharedTacticsBefore?: SharedTacticalMemory;
+  sharedTacticsAfter?: SharedTacticalMemory;
   combatPolicy?: CombatPolicyIdentity;
   battleId?: string;
   recordedAt?: number;
@@ -526,7 +531,7 @@ export interface GAProgress {
 }
 
 export interface PSOProgress {
-  stage: 'AI' | 'PLAYER';
+  stage: 'AI' | 'PLAYER' | 'SHARED';
   iteration: number;
   totalIterations: number;
   bestFitness: number;
@@ -587,6 +592,9 @@ export interface PSOSearchDiagnostics {
 }
 
 export interface PSOResultPayload {
+  shared?: SharedPSODiagnostics;
+  sharedMemory?: SharedTacticalMemory;
+  sharedProfile?: ClassPSOProfile;
   diagnostics?: { ai?: PSOSearchDiagnostics; player?: PSOSearchDiagnostics };
   aiTacticalChallenger?: TacticalRevision;
   aiCampaignValidationMs?: number;
@@ -736,6 +744,7 @@ export interface GameSettings {
 }
 
 export interface CampaignState {
+  sharedTactics?: SharedTacticalMemory;
   battleCombatPolicy?: CombatPolicyIdentity;
   slotId?: SaveSlotId;
   playerFaction?: PlayerFaction;

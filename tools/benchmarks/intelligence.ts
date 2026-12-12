@@ -1,15 +1,15 @@
 import { createYearLog } from '../../src/game/campaign/progression';
-import { getDefaultPSOProfile } from '../../src/game/engine/classes';
 import { getBattleValorReward } from '../../src/game/engine/economy';
 import { runGeneticAlgorithm } from '../../src/game/engine/ga';
 import { benchmarkScenario, policyScenarios } from '../../src/game/engine/optimization/benchmarkScenarios';
-import { applyGAPolicy, applyPSOPolicy, initialPolicy, intelligenceStage } from '../../src/game/engine/optimization/intelligencePolicy';
+import { applyGAPolicy, initialPolicy, intelligenceStage } from '../../src/game/engine/optimization/intelligencePolicy';
 import { evaluateEpochIntelligence, evaluatePolicy } from '../../src/game/engine/optimization/epochValidation';
 import { ARCHETYPES, BENCHMARK_VERSION, INTELLIGENCE_VERSION, type CampaignIntelligence, type LearningMode } from '../../src/game/engine/optimization/intelligenceTypes';
 import { battleIdentity, modelPlayer } from '../../src/game/engine/optimization/strategy';
 import { isCurrentOutcome } from '../../src/game/engine/optimization/opponentArchive';
 import { createInitialCampaignState } from '../../src/game/engine/persistence';
-import { runDualPSO } from '../../src/game/engine/pso';
+import { runSharedPSO } from '../../src/game/engine/optimization/sharedPso';
+import { newSharedTacticalMemory, sharedBattleInputs, SHARED_TACTICAL_APPLICATION } from '../../src/game/engine/optimization/sharedTacticalMemory';
 import { SeededRNG } from '../../src/game/engine/rng';
 import { runBattleSimulation } from '../../src/game/engine/simulator';
 import type { YearLog } from '../../src/game/engine/types';
@@ -22,13 +22,13 @@ const compact = !flags.has('--live-search');
 const promotion = policyScenarios('promotion');
 const holdout = policyScenarios('holdout', flags.has('--full-holdout'));
 const modes: LearningMode[] = ['baseline', 'persistent', 'progression'];
-const playerWeights = getDefaultPSOProfile();
 const promotionBudgetMs = compact ? Infinity : 20_000;
 
 function runExperiment(mode: LearningMode) {
   const records: YearLog[] = [];
   let policy = initialPolicy('normal', mode);
   let memory: CampaignIntelligence | undefined;
+  let sharedTactics = newSharedTacticalMemory();
   let accepted = 0;
   let rejected = 0;
   return Array.from({ length: 5 }, (_, index) => {
@@ -47,20 +47,19 @@ function runExperiment(mode: LearningMode) {
       // the least possible Valor earned. Machine investment follows each simulated campaign.
       const fixture = benchmarkScenario('training', year, archetype, 2 * epoch + 1);
       const seed = scenario.seed + 309_631;
+      const fixed = sharedBattleInputs(sharedTactics.incumbent, SHARED_TACTICAL_APPLICATION);
       const ga = runGeneticAlgorithm({
         ...applyGAPolicy(activePolicy, records), epoch, year, difficulty: 'normal',
+        controllers: fixed.controllers, aiWeights: fixed.aiWeights, fixedOpponentWeights: fixed.playerWeights,
         currentEpochLogs: mode === 'baseline' ? epochLogs : [],
         spaceCap: scenario.spaceCap, valorCap: aiValor, opponentValorCap: playerValor, seed: seed + 17,
         compactSearch: compact, deterministicSearch: compact,
       });
-      const pso = runDualPSO({
-        ...applyPSOPolicy(activePolicy), previousPlayerWeights: playerWeights,
-        playerFormation: fixture.playerFormation, aiFormation: ga.formation, autoTunePlayer: false, difficulty: 'normal',
+      const pso = runSharedPSO({
+        memory: sharedTactics, history: [...records, ...epochLogs], historicalLearning: mode !== 'baseline',
+        playerFormation: fixture.playerFormation, aiFormation: ga.formation, difficulty: 'normal',
         epoch, year, isOverclock: false, seed: seed + 79, compactSearch: compact, deterministicSearch: compact,
-        campaignValidation: mode === 'baseline' ? undefined : {
-          budgetMs: compact ? Infinity : 850, revision: memory?.tacticalRevisions[0]?.revision ?? 0,
-          previousProfileId: activePolicy.tacticalProfileId, timestamp: epoch * 10 + year,
-        },
+        persistentBudgetMs: mode === 'baseline' ? 0 : 850,
       });
       search.gaBattles += ga.battlesSimulated;
       search.psoBattles += pso.battlesSimulated;
@@ -68,8 +67,8 @@ function runExperiment(mode: LearningMode) {
       search.cacheMisses += ga.cacheMisses + pso.cacheMisses;
       search.gaMs += ga.elapsedMs;
       search.psoMs += pso.elapsedMs;
-      search.tacticalValidationMs += pso.aiCampaignValidationMs ?? 0;
-      search.tacticsEvaluated += Number(pso.aiCampaignValidationBattles !== undefined);
+      search.tacticalValidationMs += pso.shared?.validationMs ?? 0;
+      search.tacticsEvaluated += Number(pso.shared?.persistentValidation !== undefined);
       search.tacticsPassed += Number(pso.aiCampaignValidated);
       search.cutoffs += Number(ga.cutoffReason === 'deadline') + Number(pso.cutoffReason === 'deadline');
       search.requests += 2;
@@ -77,14 +76,17 @@ function runExperiment(mode: LearningMode) {
       const state = {
         ...createInitialCampaignState(), epoch, year, battleSeed: seed,
         aiValorEarned: aiValor, playerValorEarned: playerValor,
-        playerFormation: fixture.playerFormation, aiFormation: ga.formation, aiWeights: pso.aiWeights, playerWeights,
+        playerFormation: fixture.playerFormation, aiFormation: ga.formation, aiWeights: pso.aiWeights,
+        playerWeights: pso.playerWeights, sharedTactics,
         lastGaStats: ga, lastPsoStats: pso,
       };
       const result = runBattleSimulation({ ...state, seed, isOverclock: false, recordSnapshots: false, recordLogs: false });
       epochLogs.push({ ...createYearLog(state, result), recordedAt: epoch * 10 + year });
+      sharedTactics = pso.sharedMemory ?? sharedTactics;
       aiValor += getBattleValorReward(year, result.winner === 'ai');
       playerValor += getBattleValorReward(year, result.winner === 'player');
     }
+    policy = { ...policy, tacticalWeights: sharedTactics.incumbent };
     const update = mode === 'baseline' ? undefined : evaluateEpochIntelligence({
       history: records, epochLogs, sourceEpoch: epoch, incumbent: policy, memory,
       difficulty: 'normal', now: epoch * 10 + 9, budgetMs: promotionBudgetMs, deterministicSearch: compact,

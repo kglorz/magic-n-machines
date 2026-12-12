@@ -147,8 +147,7 @@ export const AlgorithmGuide: React.FC<AlgorithmGuideProps> = ({ mode }) => {
                   <th>Population</th>
                   <th>Generations</th>
                   <th>Seeds/Opp</th>
-                  <th>PSO Enabled</th>
-                  <th>Budget</th>
+                  <th>GA Budget</th>
                 </tr>
               </thead>
               <tbody>
@@ -158,7 +157,6 @@ export const AlgorithmGuide: React.FC<AlgorithmGuideProps> = ({ mode }) => {
                     <td className="tabular-nums">{d.popSize}</td>
                     <td className="tabular-nums">{d.generations}</td>
                     <td className="tabular-nums">{d.seedsPerOpponent}</td>
-                    <td>{d.runPso ? `Yes (${d.psoIterations} iters)` : 'No'}</td>
                     <td className="tabular-nums">{(d.timeBudgetMs / 1000).toFixed(1)}s</td>
                   </tr>
                 ))}
@@ -175,7 +173,7 @@ export const AlgorithmGuide: React.FC<AlgorithmGuideProps> = ({ mode }) => {
       <div className="space-y-4">
         <blockquote className="codex-panel is-machines p-3.5">
           <div className="text-[10px] font-mono uppercase tracking-widest text-[#B388FF]">
-            H.I.M. Tactical Recalibration · Enemy PSO
+            H.I.M. Tactical Recalibration · Shared PSO
           </div>
           <p className="text-sm font-display italic text-[#EDE3CE] mt-0.5">
             “A superior army is meaningless without superior execution.”
@@ -270,7 +268,7 @@ export const AlgorithmGuide: React.FC<AlgorithmGuideProps> = ({ mode }) => {
               </button>
             </div>
             <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
-              Particles explore `[0, 1]` tactical weights using ring neighborhood attraction (left/self/right local best, inertia `0.9 → 0.4`, velocity clamped to `[-0.2, 0.2]`).
+              Particles explore class weights between 0 and 1 using their personal best and the best result in their ring neighborhood.
             </p>
           </div>
 
@@ -280,15 +278,15 @@ export const AlgorithmGuide: React.FC<AlgorithmGuideProps> = ({ mode }) => {
                 Matched-Seed Validation Gate
               </div>
               <p className="text-[#EDE3CE] leading-relaxed">
-                A swarm challenger never overwrites the incumbent unless it clears matched-seed validation (`12` seeds on Normal, `20` on Hard):
+                Both sides test the same candidate against fixed reference profiles. Broader trials determine whether a match profile is worth keeping for future Epochs.
               </p>
               <code className="codex-bevel-box block p-2 font-mono text-[11px] text-[#EDE3CE]">
-                challengerWins &gt;= incumbentWins AND challengerFitness &gt; incumbentFitness + 0.01
+                Preserve wins on both sides and improve mean combat fitness.
               </code>
             </div>
 
             <div className="war-subpanel p-3.5 space-y-2">
-              <div className="codex-section-kicker">3 Tuned Dimensions per Deployed Class</div>
+              <div className="codex-section-kicker">Tactical preferences by class</div>
               <div className="codex-table-wrap p-1">
                 <table className="codex-table">
                   <thead>
@@ -325,24 +323,24 @@ export const AlgorithmGuide: React.FC<AlgorithmGuideProps> = ({ mode }) => {
     <div className="space-y-4">
       <div className="war-panel p-3.5">
         <div className="text-[10px] font-mono uppercase tracking-widest text-[#38F2FF]">
-          Humanity Tactical Countermeasures · Blue-Team PSO
+          Applying shared tactical intelligence
         </div>
         <p className="text-xs leading-relaxed text-[#EDE3CE] mt-1">
-          After H.I.M.’s Genetic Algorithm drafts the Machine formation and Enemy PSO calibrates Machine behavior, Humanity can run an optional matching PSO stage when <strong className="text-[#F5C26B]">Hero Auto-Tune</strong> is enabled in Army Prep (Normal and Hard difficulties).
+          After H.I.M. selects the opposing formation, one swarm tests class preferences. Both armies can use the selected profile.
         </p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
         <div className="war-subpanel p-3.5 space-y-1.5">
-          <div className="font-semibold text-[#38F2FF]">Auto-Tune Enabled (Recommended)</div>
+          <div className="font-semibold text-[#38F2FF]">Shared tactics</div>
           <p className="text-[#EDE3CE] leading-relaxed">
-            Swarm trials test your deployed hero classes against H.I.M.’s freshly compiled formation—tuning Archers’ Kite Range, Knights’ Ally Guard, Assassins’ Execute / Backline Dive priorities, and Super patience thresholds against this specific Machine lineup.
+            Units apply their class preferences to current threats, allies, attack range, and ability readiness. A Knight can cover a threatened ally while its counterpart advances into an open frontline.
           </p>
         </div>
         <div className="war-subpanel p-3.5 space-y-1.5">
-          <div className="font-semibold text-[#F5C26B]">Manual / Disabled Baseline</div>
+          <div className="font-semibold text-[#F5C26B]">Fixed combat control</div>
           <p className="text-[#EDE3CE] leading-relaxed">
-            With Hero Auto-Tune disabled, Humanity uses its existing tactical profile. A fresh campaign starts each preference at 0.50.
+            An army with shared tactics disabled uses fixed targeting, movement, and cast decisions. Its units retain their stats and abilities.
           </p>
         </div>
       </div>
@@ -352,7 +350,7 @@ export const AlgorithmGuide: React.FC<AlgorithmGuideProps> = ({ mode }) => {
           No Guaranteed Victory
         </div>
         <p className="text-[var(--text-secondary)] leading-relaxed">
-          Humanity PSO improves tactical execution and Super timing against the current Machine composition, but it cannot override unfavorable Army Size, poorly positioned units, or hard composition counters. Formation placement and synergy planning remain decisive.
+          Formation placement and synergy still shape what the shared profile can accomplish in each matchup.
         </p>
       </div>
     </div>

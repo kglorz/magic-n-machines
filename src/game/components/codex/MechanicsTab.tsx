@@ -588,12 +588,12 @@ export const MechanicsTab: React.FC<MechanicsTabProps> = ({
                   <p className="mt-1">Tracks recurring Humanity staples, runs 8-seed class-ablation counterfactuals, and states H.I.M.’s next squad goal.</p>
                 </div>
                 <div className="codex-bevel-box p-2.5">
-                  <strong className="text-[#B388FF]">2. Enemy PSO Calibration</strong>
-                  <p className="mt-1">Lists candidate weight adjustments and clearly distinguishes match-level weights from unconfirmed campaign incumbents.</p>
+                  <strong className="text-[#B388FF]">2. Shared Tactical Search</strong>
+                  <p className="mt-1">Shows whether mirrored trials selected a match profile or retained the incumbent.</p>
                 </div>
                 <div className="codex-bevel-box p-2.5">
-                  <strong className="text-[#60A5FA]">3. Humanity Countermeasures</strong>
-                  <p className="mt-1">Reports Auto-Tune blue-team adjustments or notes when heroes fought at baseline 0.50 defaults.</p>
+                  <strong className="text-[#60A5FA]">3. Army Tactical Application</strong>
+                  <p className="mt-1">Reports whether your army used the shared profile or fixed combat control.</p>
                 </div>
                 <div className="codex-bevel-box p-2.5">
                   <strong className="text-[#F5C26B]">4. Match Telemetry Summary</strong>

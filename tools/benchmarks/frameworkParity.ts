@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import {
   CLASS_BALANCE, CLASS_DEFS, computeEffectiveMoveSpeed, computeReflectionDamageBudget, computeTeamSynergyRanks,
   getAssassinStealthConfig, getDefaultPSOProfile, TIER_BONUSES,
-  getEligiblePrecisionCritBonus, getEligibleSkirmisherMoveBonus, hasGameplayChange, UNIT_CLASS_IDS, withGameplayChanges,
+  getEligiblePrecisionCritBonus, getEligibleSkirmisherMoveBonus, hasGameplayChange, RULES_11_CHANGES, UNIT_CLASS_IDS, withGameplayChanges,
 } from '../../src/game/engine/classes';
 import { ABILITY_CAST_CONFIGS, msToCastTicks, resolveCastPhase } from '../../src/game/engine/casting';
 import { getEffectiveAtk, predictBasicDamageOutcomes, predictHitOutcome } from '../../src/game/engine/combat/damage';
@@ -23,7 +23,7 @@ import {
   crossoverFormations, isLegalFormation, mutateFormation, placeClasses, randomFormation, repairFormation,
 } from '../../src/game/engine/optimization/formationOperators';
 import { SeededRNG } from '../../src/game/engine/rng';
-import { advanceRingSwarm } from '../../src/game/engine/pso';
+import { advanceRingSwarm } from '../../src/game/engine/optimization/particleSwarm';
 import { runBattleSimulation, selectTarget } from '../../src/game/engine/simulator';
 import type { AxialCoord, BattleFitnessSideSnapshot, BattleUnitState, PlacedUnit, PSOWeights } from '../../src/game/engine/types';
 
@@ -309,13 +309,13 @@ function compareTargetingRules(profile: string) {
       }
     }
     const synergyRanks = { player: computeTeamSynergyRanks(allies), ai: computeTeamSynergyRanks(enemies) };
-    const weights = getDefaultPSOProfile()[actor.classId];
+    const weights = getDefaultPSOProfile(2)[actor.classId];
     for (const key of Object.keys(weights) as (keyof PSOWeights)[]) weights[key] = cases.next() * 1.4 - 0.2;
     compareTarget(`targeting ${profile} scenario ${index}`, { units, synergyRanks, ...options }, actor, weights);
   }
 }
 
-compareTargetingRules('rules-11');
+withGameplayChanges(RULES_11_CHANGES, () => compareTargetingRules('rules-11'));
 withGameplayChanges([], () => compareTargetingRules('rules-10'));
 
 for (const classId of UNIT_CLASS_IDS) {

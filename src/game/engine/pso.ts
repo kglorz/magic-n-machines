@@ -2,7 +2,8 @@ import { activeCombatRulesVersion, clonePSOProfile, COMBAT_RULES_VERSION, getDef
 import { getDifficultyParams, getEpochSearchParams, hashFormation } from './optimization/shared';
 import { BENCHMARK_VERSION, FITNESS_VERSION, type TacticalRevision } from './optimization/intelligenceTypes';
 import { validateCampaignTactics, type PromotionCriteria } from './optimization/intelligenceEvaluation';
-import { addToProfile, alternativeProfile, clamp01, getDeployedClasses, profileKey, profileToVector, vectorToProfile } from './optimization/tacticalProfile';
+import { addToProfile, alternativeProfile, getDeployedClasses, profileKey, profileToVector, vectorToProfile } from './optimization/tacticalProfile';
+import { advanceRingSwarm, type Particle } from './optimization/particleSwarm';
 import { scoreBattleForTeam } from './fitness';
 import { BATTLEFIELD_CONFIG } from './hex';
 import { SeededRNG, makeSeedList } from './rng';
@@ -43,35 +44,7 @@ export interface DualPSOOptions {
   onProgress?: (progress: PSOProgress) => void;
 }
 
-function clampVel(v: number): number {
-  return Math.max(-0.2, Math.min(0.2, v));
-}
-
-interface Particle {
-  pos: number[];
-  vel: number[];
-  pBestPos: number[];
-  pBestFit: number;
-  pBestWins: number;
-}
-
-export function advanceRingSwarm(particles: Particle[], inertia: number, rng: SeededRNG): void {
-  for (let i = 0; i < particles.length; i++) {
-    const left = particles[(i - 1 + particles.length) % particles.length];
-    const self = particles[i];
-    const right = particles[(i + 1) % particles.length];
-    let localBest = self;
-    if (left.pBestWins > localBest.pBestWins || (left.pBestWins === localBest.pBestWins && left.pBestFit > localBest.pBestFit)) localBest = left;
-    if (right.pBestWins > localBest.pBestWins || (right.pBestWins === localBest.pBestWins && right.pBestFit > localBest.pBestFit)) localBest = right;
-    for (let d = 0; d < self.pos.length; d++) {
-      self.vel[d] = clampVel(
-        inertia * self.vel[d] + 1.5 * rng.next() * (self.pBestPos[d] - self.pos[d]) +
-        1.5 * rng.next() * (localBest.pBestPos[d] - self.pos[d])
-      );
-      self.pos[d] = clamp01(self.pos[d] + self.vel[d]);
-    }
-  }
-}
+export { advanceRingSwarm } from './optimization/particleSwarm';
 
 interface Evaluation {
   fitness: number;
@@ -420,6 +393,7 @@ function runSingleSidePSO(params: {
   };
 }
 
+/** Historical reference workload for optimizer benchmarks. The campaign worker uses shared PSO. */
 export function runDualPSO(options: DualPSOOptions): PSOResultPayload {
   const start = performance.now();
   const difficulty = getDifficultyParams(options.difficulty);

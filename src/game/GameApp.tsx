@@ -27,11 +27,9 @@ import { ARENA_CANVAS_H, ARENA_CANVAS_W, gameAxialToArenaPixel } from '../engine
 import { registerPixelButtonCssVars } from './engine/pixelButtonSprites';
 import { registerPixelPanelCssVars } from './engine/pixelPanelSprites';
 import { runGAInWorker, runPSOInWorker } from './engine/aiWorkerClient';
-import { CAMPAIGN_CONTROLLERS, replayControllers } from './engine/combat/controllerPolicy';
+import { replayControllers } from './engine/combat/controllerPolicy';
 import {
   TIER_BONUSES,
-  clonePSOProfile,
-  getDefaultPSOProfile,
 } from './engine/classes';
 import {
   autoFillFormation,
@@ -53,7 +51,8 @@ import {
 import { getEpochWinner } from './engine/epochChronicle';
 import { advanceEpoch, advanceYear, applyBattleOutcome, canAdvanceEpoch, createYearLog, isEpochComplete, retryEpoch, retryYear } from './campaign/progression';
 import { useEpochIntelligence } from './campaign/useEpochIntelligence';
-import { applyGAPolicy, applyPSOPolicy, campaignPolicy } from './engine/optimization/intelligencePolicy';
+import { applyGAPolicy, campaignPolicy } from './engine/optimization/intelligencePolicy';
+import { recoverSharedTacticalMemory, sharedBattleInputs, type TacticalApplication } from './engine/optimization/sharedTacticalMemory';
 import { legalDeployment } from './engine/optimization/strategy';
 import { BATTLEFIELD_CONFIG, isHexInTeamZone, offsetToAxial } from './engine/hex';
 import {
@@ -696,8 +695,8 @@ export function GameApp() {
         aiFormation: currentState.aiFormation,
         playerWeights: currentState.playerWeights,
         aiWeights: currentState.aiWeights,
-        previousAiWeights: currentState.lastBestAiWeights,
-        previousPlayerWeights: currentState.lastBestPlayerWeights,
+        previousAiWeights: currentState.sharedTactics?.incumbent ?? currentState.lastBestAiWeights,
+        previousPlayerWeights: currentState.sharedTactics?.incumbent ?? currentState.lastBestPlayerWeights,
         playerPsoEnabled: settings.autoTunePlayer,
         currentEpochLogs: currentState.currentEpochLogs,
         trainingHistory: currentState.trainingHistory,
@@ -736,6 +735,9 @@ export function GameApp() {
     const controller = new AbortController();
     pipelineAbortRef.current = controller;
     const policy = campaignPolicy(campaign, settings.difficulty);
+    const memory = recoverSharedTacticalMemory(campaign.sharedTactics);
+    const application: TacticalApplication = { enabled: true, applyTo: { player: settings.autoTunePlayer, ai: true } };
+    const fixed = sharedBattleInputs(memory.incumbent, application);
     const active = () => !controller.signal.aborted && pipelineRunIdRef.current === runId;
     const capacity = getSpaceCapForYear(campaign.year);
     const fallbackFormation = () => autoFillFormation(capacity, campaign.aiValorEarned, 'ai');
@@ -753,7 +755,9 @@ export function GameApp() {
       const gaRes = await runGAInWorker(
         {
           ...applyGAPolicy(policy, campaign.trainingHistory),
-          controllers: CAMPAIGN_CONTROLLERS,
+          controllers: fixed.controllers,
+          aiWeights: fixed.aiWeights,
+          fixedOpponentWeights: fixed.playerWeights,
           epoch: campaign.epoch,
           year: campaign.year,
           spaceCap: capacity,
@@ -785,46 +789,16 @@ export function GameApp() {
         phase: 'PSO_TUNING',
       }));
 
-      let nextAiWeights = effectiveDifficulty === 'easy' ? getDefaultPSOProfile() : policy.tacticalWeights;
-      let nextPlayerWeights = settings.autoTunePlayer
-        ? getDefaultPSOProfile()
-        : clonePSOProfile(campaign.playerWeights);
-      let psoStatsPayload: CampaignState['lastPsoStats'] = null;
-
-      if (effectiveDifficulty !== 'easy') {
-        const psoRes = await runPSOInWorker(
-          {
-            ...applyPSOPolicy(policy),
-            controllers: CAMPAIGN_CONTROLLERS,
-            playerFormation: campaign.playerFormation,
-            aiFormation: chosenAiFormation,
-            previousPlayerWeights: campaign.lastBestPlayerWeights,
-            previousAiFormation: campaign.lastKnownAiFormation,
-            previousPlayerFormation: [...campaign.trainingHistory, ...campaign.currentEpochLogs]
-              .reverse()
-              .find((log) => log.formationBattlefieldVersion === BATTLEFIELD_CONFIG.version)?.playerFormation,
-            epoch: campaign.epoch,
-            year: campaign.year,
-            autoTunePlayer: settings.autoTunePlayer,
-            difficulty: effectiveDifficulty,
-            isOverclock: campaign.year === 5,
-            seed: campaign.battleSeed + campaign.year * 313,
-            campaignValidation: effectiveDifficulty === settings.difficulty ? {
-              budgetMs: 850,
-              revision: campaign.intelligence?.tacticalRevisions[0]?.revision ?? 0,
-              previousProfileId: policy.tacticalProfileId,
-              timestamp: Date.now(),
-            } : undefined,
-          },
-          () => {}, controller.signal
-        ).catch(() => null);
-        if (!active()) return;
-        if (psoRes) {
-          nextAiWeights = psoRes.aiWeights;
-          nextPlayerWeights = psoRes.playerWeights;
-        }
-        psoStatsPayload = psoRes;
-      }
+      const psoStatsPayload = await runPSOInWorker({
+        application, memory,
+        history: [...campaign.trainingHistory, ...campaign.currentEpochLogs].slice(-24),
+        playerFormation: campaign.playerFormation, aiFormation: chosenAiFormation,
+        epoch: campaign.epoch, year: campaign.year, difficulty: effectiveDifficulty,
+        isOverclock: campaign.year === 5, seed: campaign.battleSeed + campaign.year * 313,
+        persistentBudgetMs: effectiveDifficulty === settings.difficulty ? 850 : 0,
+      }, () => {}, controller.signal).catch(() => null);
+      if (!active()) return;
+      const battleTactics = sharedBattleInputs(psoStatsPayload?.sharedProfile ?? memory.incumbent, application);
 
       setAnalysisWorkerDone(true);
       await psoAnimPromise;
@@ -834,9 +808,7 @@ export function GameApp() {
       const simResult = runBattleSimulation({
         playerFormation: campaign.playerFormation,
         aiFormation: chosenAiFormation,
-        controllers: CAMPAIGN_CONTROLLERS,
-        playerWeights: nextPlayerWeights,
-        aiWeights: nextAiWeights,
+        ...battleTactics,
         seed: campaign.battleSeed,
         isOverclock: campaign.year === 5,
         recordSnapshots: true,
@@ -850,8 +822,8 @@ export function GameApp() {
         phase: 'BATTLE',
         aiFormation: chosenAiFormation,
         battleCombatPolicy: simResult.combatPolicy,
-        aiWeights: nextAiWeights,
-        playerWeights: nextPlayerWeights,
+        aiWeights: battleTactics.aiWeights,
+        playerWeights: battleTactics.playerWeights,
         lastPsoStats: psoStatsPayload,
       }));
 
@@ -1533,9 +1505,12 @@ export function GameApp() {
                 benchDragPointerId={benchDragPointerId}
                 warningUnitIds={warningUnitIds}
                 settings={settings}
-                playerWeights={campaign.playerWeights}
-                controllers={campaign.phase === 'BATTLE' ? replayControllers(activeBattle?.combatPolicy) : CAMPAIGN_CONTROLLERS}
-                aiWeights={campaign.aiWeights}
+                playerWeights={campaign.phase === 'BATTLE' ? campaign.playerWeights :
+                  campaign.sharedTactics?.incumbent ?? campaign.playerWeights}
+                controllers={campaign.phase === 'BATTLE' ? replayControllers(activeBattle?.combatPolicy) :
+                  { player: settings.autoTunePlayer ? 'advanced' : 'basic', ai: 'advanced' }}
+                aiWeights={campaign.phase === 'BATTLE' ? campaign.aiWeights :
+                  campaign.sharedTactics?.incumbent ?? campaign.aiWeights}
                 analysisWorkerDone={analysisWorkerDone}
                 battleSpeed={battleSpeed}
                 battlePlaying={isPlaying}

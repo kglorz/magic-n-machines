@@ -17,6 +17,7 @@ export { crossoverFormations, mutateFormation, repairFormation } from './optimiz
 export { getDifficultyParams, hashFormation } from './optimization/shared';
 
 export interface GARunOptions extends OpponentArchiveOptions {
+  fixedOpponentWeights?: ClassPSOProfile;
   epoch: number;
   difficulty: Difficulty;
   aiWeights: ClassPSOProfile;
@@ -125,7 +126,9 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
     uniqueFormationsEvaluated = evaluatedFormations.size;
   };
   const seedSet=makeSeedList(options.seed+4049,3);
-  const opponentKeys = opponents.map((opponent) => [JSON.stringify(opponent.formation), JSON.stringify(opponent.weights), opponent.isOverclock].join('~'));
+  const opponentKeys = opponents.map((opponent) => [
+    JSON.stringify(opponent.formation), JSON.stringify(options.fixedOpponentWeights ?? opponent.weights), opponent.isOverclock,
+  ].join('~'));
   const deadline=Math.min(options.deterministicSearch ? Infinity : start+params.timeBudgetMs,options.deadline ?? Infinity); let cutoff=false;
   const evaluate=(ind:Individual,opponentIndices:number[],seedsPerOpponent:number):{fitness:number;winRate:number}|null=>{
     let f=0,w=0,weightTotal=0;
@@ -141,7 +144,7 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
         if(outcome){cacheHits++;}else{
           cacheMisses++;
           const simulationStart = performance.now();
-          const result=runBattleSimulation({playerFormation:opp.formation,aiFormation:ind.units,playerWeights:opp.weights,aiWeights:options.aiWeights,controllers:options.controllers ?? CAMPAIGN_CONTROLLERS,seed,isOverclock:opp.isOverclock,recordSnapshots:false,recordLogs:false,recordTelemetry:false});
+          const result=runBattleSimulation({playerFormation:opp.formation,aiFormation:ind.units,playerWeights:options.fixedOpponentWeights ?? opp.weights,aiWeights:options.aiWeights,controllers:options.controllers ?? CAMPAIGN_CONTROLLERS,seed,isOverclock:opp.isOverclock,recordSnapshots:false,recordLogs:false,recordTelemetry:false});
           simulationTime += performance.now() - simulationStart;
           battlesSimulated++;outcome=scoreBattleForTeam(result,'ai');cache.set(key,outcome);if(cache.size>12000)cache.delete(cache.keys().next().value as string);
         }

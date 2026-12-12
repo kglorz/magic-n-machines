@@ -7,6 +7,7 @@ import { deploymentHex } from '../../src/game/engine/hex';
 import { getDefaultPSOProfile, RULES_11_CHANGES, RULES_12_CHANGES, withGameplayChanges } from '../../src/game/engine/classes';
 import { runGeneticAlgorithm } from '../../src/game/engine/ga';
 import { runDualPSO } from '../../src/game/engine/pso';
+import { runSharedPSO } from '../../src/game/engine/optimization/sharedPso';
 import { CAMPAIGN_CONTROLLERS, LEGACY_CONTROLLERS } from '../../src/game/engine/combat/controllerPolicy';
 import type { Team, UnitClassId } from '../../src/game/engine/types';
 
@@ -35,7 +36,7 @@ const cases = sampleFormations.flatMap(([left,right], index) =>
   })),
 );
 
-function runBenchmark(original: boolean, legacy: boolean) {
+function runBenchmark(original: boolean, legacy: boolean, dual: boolean) {
   const controllers = legacy ? LEGACY_CONTROLLERS : CAMPAIGN_CONTROLLERS;
   const profile = getDefaultPSOProfile(legacy ? 2 : 3);
   const control = { controllers, playerWeights: profile, aiWeights: profile };
@@ -60,8 +61,9 @@ function runBenchmark(original: boolean, legacy: boolean) {
   }).sort((a,b) => a-b);
 
   const ga = runGeneticAlgorithm({epoch: 1, year: 1, spaceCap: 3, valorCap: 5, difficulty: 'easy', currentEpochLogs: [], trainingHistory: [], aiWeights: profile, controllers, seed: 593, improvedExecution: !original, improvedOpponentModel: !original});
-  const pso = runDualPSO({playerFormation: cases[12].playerFormation, aiFormation: cases[12].aiFormation,
-    previousAiWeights: profile, previousPlayerWeights: profile, controllers, autoTunePlayer: false, difficulty: 'normal', isOverclock: false, seed: 593, improvedExecution: !original});
+  const pso = dual || legacy ? runDualPSO({playerFormation: cases[12].playerFormation, aiFormation: cases[12].aiFormation,
+    previousAiWeights: profile, previousPlayerWeights: profile, controllers, autoTunePlayer: false, difficulty: 'normal', isOverclock: false, seed: 593, improvedExecution: !original})
+    : runSharedPSO({ ...cases[12], difficulty: 'normal', seed: 593 });
   const withoutElapsed = <T extends { elapsedMs: number; diagnostics?: unknown }>({ elapsedMs, diagnostics, ...result }: T) => result;
   return {
     records,
@@ -69,7 +71,9 @@ function runBenchmark(original: boolean, legacy: boolean) {
     simulationMsPerBattle: durationSamples,
     medianMsPerBattle: durationSamples[2],
     ga: { sha256: hash(withoutElapsed(ga)), battles: ga.battlesSimulated, generations: ga.generationsRun, cutoff: ga.cutoffReason },
-    pso: { sha256: hash(withoutElapsed(pso)), battles: pso.battlesSimulated, validationSeeds: pso.validationSeeds, cutoff: pso.cutoffReason },
+    pso: { sha256: hash(pso.shared ? { profile: pso.sharedProfile, revision: pso.sharedMemory?.revision, source: pso.shared.profileSource } : withoutElapsed(pso)),
+      battles: pso.battlesSimulated, validationSeeds: pso.validationSeeds, cutoff: pso.cutoffReason,
+      updatedIterations: pso.shared?.advancedSwarmIterations },
   };
 }
 
@@ -78,13 +82,14 @@ const original = args.includes('--original');
 const rules11 = args.includes('--rules-11');
 const rules12 = args.includes('--rules-12');
 const legacy = args.includes('--legacy-controller');
-const [flag, referencePath, ...extra] = args.filter((arg) => !['--original', '--rules-11', '--rules-12', '--legacy-controller'].includes(arg));
+const dual = args.includes('--dual-pso');
+const [flag, referencePath, ...extra] = args.filter((arg) => !['--original', '--rules-11', '--rules-12', '--legacy-controller', '--dual-pso'].includes(arg));
 if (Number(original) + Number(rules11) + Number(rules12) + Number(legacy) > 1 || extra.length ||
   (flag !== undefined && (flag !== '--compare' || !referencePath))) {
-  throw new Error('Usage: npm run benchmark:combat -- [--original | --rules-11 | --rules-12 | --legacy-controller] [--compare path/to/report.json]');
+  throw new Error('Usage: npm run benchmark:combat -- [--original | --rules-11 | --rules-12 | --legacy-controller] [--dual-pso] [--compare path/to/report.json]');
 }
 const historical = original ? [] : rules11 ? RULES_11_CHANGES : rules12 ? RULES_12_CHANGES : null;
-const report = historical ? withGameplayChanges(historical, () => runBenchmark(original, true)) : runBenchmark(false, legacy);
+const report = historical ? withGameplayChanges(historical, () => runBenchmark(original, true, true)) : runBenchmark(false, legacy, dual);
 console.log(JSON.stringify(report, null, 2));
 if (referencePath) {
   const reference = JSON.parse(readFileSync(referencePath, 'utf8').replace(/^\uFEFF/, '')) as typeof report;

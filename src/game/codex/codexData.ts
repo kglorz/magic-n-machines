@@ -779,21 +779,21 @@ export const GLOSSARY_ENTRIES: readonly GlossaryEntry[] = [
   {
     id: 'pso_weights',
     term: 'Particle Swarm Optimization (PSO)',
-    aliases: ['PSO', 'Dual-PSO', 'Weights'],
+    aliases: ['PSO', 'Shared PSO', 'Weights'],
     category: 'adaptive_ai',
-    summary: 'Per-class [0,1] combat behavior weights tuned pre-battle via swarm simulation trials.',
+    summary: 'One swarm evaluates shared per-class combat preferences before a battle.',
     detail:
-      'Each class tunes 3 priorities (targeting, kiting/engagement, and Super hold thresholds). Candidate weights replace incumbents only when matched-seed validation proves wins >= incumbent and fitness > incumbent + 0.01.',
+      'Candidates face fixed reference profiles from both sides on matching seeds. A profile can apply to one battle after matchup validation. Broader trials are required to archive it for future Epochs.',
     links: [{ label: 'Tactical Recalibration', target: { tab: 'mechanics', chapterId: 'tactical_recalibration' } }],
   },
   {
     id: 'auto_tune_player',
-    term: 'Humanity Auto-Tune Countermeasures',
-    aliases: ['Auto-Tune', 'Humanity PSO'],
+    term: 'Shared Tactical Application',
+    aliases: ['Auto-Tune', 'Shared tactics'],
     category: 'adaptive_ai',
-    summary: 'Optional Prep toggle allowing Humanity champions to run pre-battle PSO tuning on Normal/Hard.',
+    summary: 'Either army can use the shared class profile.',
     detail:
-      'Adjusts your heroes’ targeting, kiting, and Super hold timings against the incoming Machine squad without promising automatic victory.',
+      'Each unit applies its class preferences to its own battlefield conditions. Armies with shared tactics disabled use fixed targeting, movement, and casting rules.',
     links: [{ label: 'Humanity Countermeasures', target: { tab: 'mechanics', chapterId: 'humanity_countermeasures' } }],
   },
 ];
@@ -879,14 +879,14 @@ export const MECHANICS_CHAPTERS: readonly MechanicsChapterMeta[] = [
     id: 'tactical_recalibration',
     number: 9,
     title: 'Tactical Recalibration',
-    subtitle: 'Enemy PSO swarm behavior & matched-seed rule',
+    subtitle: 'Shared PSO and paired candidate trials',
     accent: 'violet',
   },
   {
     id: 'humanity_countermeasures',
     number: 10,
-    title: 'Humanity Countermeasures',
-    subtitle: 'Optional Auto-Tune blue-team PSO weights',
+    title: 'Shared Tactical Application',
+    subtitle: 'How either army uses the class profile',
     accent: 'blue',
   },
   {

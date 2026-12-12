@@ -24,6 +24,14 @@ Use `--rules-11` for rules-11 reference traces and `--rules-12` for the permanen
 
 Use `--legacy-controller` to check a pre-controller rules-13 trace. The live benchmark uses the advanced controller on both sides.
 
+Use `--dual-pso` to compare the historical optimizer on current rules. The default combat benchmark exercises the shared swarm. Run the paired workload separately from the full suite to reduce host-load variation.
+
+```sh
+npm run benchmark:shared-pso
+```
+
+The report compares the original dual search with matching wall-clock and battle-evaluation budgets, plus fixed-cap shared searches with historical memory disabled and enabled. It tests generalization on separate scenarios. Heap deltas show process measurements affected by garbage collection.
+
 ```sh
 node --import tsx tools/benchmarks/tacticalControllers.ts
 ```

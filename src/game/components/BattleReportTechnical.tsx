@@ -109,7 +109,16 @@ export function BattleReportTechnical({ explanation, gaStats, psoStats }: {
           <div className="uppercase tracking-wider text-[#B388FF] font-bold">
             Particle Swarm Optimization (PSO)
           </div>
-          {psoStats && psoStats.battlesSimulated > 0 ? (
+          {psoStats?.shared ? (
+            <dl className="grid grid-cols-[1fr_auto] gap-x-2">
+              <dt>Shared swarm battles</dt><dd>{psoStats.shared.battles}</dd>
+              <dt>Completed updated swarms</dt><dd>{psoStats.shared.advancedSwarmIterations}</dd>
+              <dt>Evaluated particle updates</dt><dd>{psoStats.shared.evaluatedUpdates}</dd>
+              <dt>Termination</dt><dd>{psoStats.shared.termination}</dd>
+              <dt>Battle profile</dt><dd>{psoStats.shared.profileSource}</dd>
+              <dt>Persistent validation</dt><dd>{psoStats.shared.persistentValidation?.status ?? 'Unevaluated'}</dd>
+            </dl>
+          ) : psoStats && psoStats.battlesSimulated > 0 ? (
             <>
               <div className="flex justify-between">
                 <span className="text-[var(--fi-text-secondary)]">Swarm Battles</span>
@@ -157,7 +166,7 @@ export function BattleReportTechnical({ explanation, gaStats, psoStats }: {
             </>
           ) : (
             <div className="text-[var(--fi-text-muted)]">
-              PSO did not run for this match (Easy/fallback baseline weights active).
+              This match has no recorded swarm search.
             </div>
           )}
 

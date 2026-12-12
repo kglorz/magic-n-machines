@@ -7,7 +7,7 @@
 | Board size, deployment zones, area geometry | [hex.ts](../../src/game/engine/hex.ts) |
 | Combat behavior, targeting and predictions | [simulator.ts](../../src/game/engine/simulator.ts) and [combat/](../../src/game/engine/combat/) |
 | GA search and population | [ga.ts](../../src/game/engine/ga.ts), [formation operators](../../src/game/engine/optimization/formationOperators.ts), and [opponent archive](../../src/game/engine/optimization/opponentArchive.ts) |
-| PSO search and tactical parameters | [pso.ts](../../src/game/engine/pso.ts) and [tacticalProfile.ts](../../src/game/engine/optimization/tacticalProfile.ts) |
+| PSO search and tactical parameters | [sharedPso.ts](../../src/game/engine/optimization/sharedPso.ts), [tacticalProfile.ts](../../src/game/engine/optimization/tacticalProfile.ts), and [shared memory](SHARED_TACTICAL_INTELLIGENCE.md) |
 | H.I.M. observations and dialogue | [explainer.ts](../../src/game/engine/explainer.ts) and [narrative/](../../src/game/engine/narrative/) |
 | Economy, campaigns and saves | [economy.ts](../../src/game/engine/economy.ts), [progression.ts](../../src/game/campaign/progression.ts), and [persistence.ts](../../src/game/engine/persistence.ts) |
 | Army preparation | [GameApp.tsx](../../src/game/GameApp.tsx), [TarotPrepFooter.tsx](../../src/game/components/TarotPrepFooter.tsx), [SpriteBench.tsx](../../src/game/components/SpriteBench.tsx), and deployment validation in [economy.ts](../../src/game/engine/economy.ts) |

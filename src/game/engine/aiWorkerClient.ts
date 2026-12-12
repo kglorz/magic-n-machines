@@ -2,7 +2,7 @@ import type { AIWorkerRequest, AIWorkerResponse } from '../workers/ai.worker';
 import type { GARunOptions } from './ga';
 import type { EpochEvaluationOptions } from './optimization/epochValidation';
 import type { IntelligenceUpdate } from './optimization/intelligenceTypes';
-import type { DualPSOOptions } from './pso';
+import type { SharedPSOOptions } from './optimization/sharedPso';
 import type { GAProgress, GAResultPayload, PSOProgress, PSOResultPayload } from './types';
 
 function callWorker<Result>(
@@ -59,12 +59,12 @@ export function runGAInWorker(
 }
 
 export function runPSOInWorker(
-  options: Omit<DualPSOOptions, 'onProgress'>, onProgress: (p: PSOProgress) => void, signal?: AbortSignal,
+  options: Omit<SharedPSOOptions, 'onProgress' | 'shouldCancel'>, onProgress: (p: PSOProgress) => void, signal?: AbortSignal,
 ): Promise<PSOResultPayload> {
   if (typeof Worker === 'undefined') {
-    return import('./pso').then(({ runDualPSO }) => {
+    return import('./optimization/sharedPso').then(({ runSharedPSO }) => {
       signal?.throwIfAborted();
-      return runDualPSO({ ...options, onProgress });
+      return runSharedPSO({ ...options, onProgress, shouldCancel: () => signal?.aborted ?? false });
     });
   }
   return callWorker({ type: 'RUN_PSO', requestId: 'pso', payload: options }, (msg) => {

@@ -3,6 +3,7 @@ import { supportsCombatPolicy } from './combat/controllerPolicy';
 import { FINAL_CAMPAIGN_YEAR } from './economy';
 import { axialToOffset, BATTLEFIELD_CONFIG, deploymentDepth, deploymentHex, getTeamHexes, hexDistance, hexKey, isHexInTeamZone } from './hex';
 import { createEmptyNarrativeHistory, normalizeNarrativeHistory } from './narrative/NarrativeHistory';
+import { newSharedTacticalMemory, recoverSharedTacticalMemory } from './optimization/sharedTacticalMemory';
 import {
   BalanceStats,
   BattleUnitState,
@@ -55,6 +56,7 @@ export function createInitialCampaignState(
 ): CampaignState {
   return {
     ...(slotId ? { slotId } : {}),
+    sharedTactics: newSharedTacticalMemory(),
     playerFaction,
     battlefieldVersion: BATTLEFIELD_CONFIG.version,
     rulesVersion: COMBAT_RULES_VERSION,
@@ -333,6 +335,10 @@ export function migrateCampaignState(parsed: CampaignState): CampaignState | nul
 
   return {
     ...deployments,
+    sharedTactics: recoverSharedTacticalMemory(parsed.sharedTactics, legacy ? [] : [
+      parsed.lastBestAiWeights ?? parsed.intelligence?.policy.tacticalWeights ?? parsed.aiWeights,
+      parsed.lastBestPlayerWeights ?? parsed.playerWeights,
+    ]),
     playerFaction: parsed.playerFaction === 'machine' ? 'machine' : 'magic',
     battlefieldVersion: BATTLEFIELD_CONFIG.version,
     rulesVersion: COMBAT_RULES_VERSION,

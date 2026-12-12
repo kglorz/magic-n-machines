@@ -31,6 +31,7 @@ export function useEpochIntelligence(
     const state = latest.current;
     const epochLogs = state.epoch === sourceEpoch ? state.currentEpochLogs : state.trainingHistory.filter((log) => log.epoch === sourceEpoch);
     const incumbent = campaignPolicy(state, difficulty);
+    const controllers = epochLogs.at(-1)?.combatPolicy?.controllers;
     const controller = new AbortController();
     const publish = (update: IntelligenceUpdate) => {
       if (controller.signal.aborted) return;
@@ -40,6 +41,9 @@ export function useEpochIntelligence(
     };
     void validateEpochInWorker({
       sourceEpoch, epochLogs, history: state.trainingHistory, incumbent, memory: state.intelligence, difficulty, now: Date.now(),
+      tacticalApplication: controllers ? { enabled: true, applyTo: {
+        player: controllers.player === 'advanced', ai: controllers.ai === 'advanced',
+      } } : undefined,
     }, controller.signal).then(publish, () => publish({
       sourceEpoch, sourceBattleIds: epochLogs.map(battleIdentity), policy: incumbent,
       candidateArchive: state.intelligence?.pendingStrategies ?? incumbent.archive, tacticalCandidates: state.intelligence?.pendingTactics ?? [],

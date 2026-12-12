@@ -6,6 +6,8 @@ import { getInvestedValor, getUpgradeCostToNextTier, validateFormation, YEAR_SCH
 import { runGeneticAlgorithm } from '../../src/game/engine/ga';
 import { BATTLEFIELD_CONFIG, deploymentDepth, deploymentHex, getTeamHexes } from '../../src/game/engine/hex';
 import { runDualPSO } from '../../src/game/engine/pso';
+import { runSharedPSO } from '../../src/game/engine/optimization/sharedPso';
+import { sharedBattleInputs } from '../../src/game/engine/optimization/sharedTacticalMemory';
 import { runBattleSimulation } from '../../src/game/engine/simulator';
 import { CAMPAIGN_CONTROLLERS, LEGACY_CONTROLLERS, type CombatControllers } from '../../src/game/engine/combat/controllerPolicy';
 import type { BattleResult, ClassPSOProfile, GAResultPayload, PlacedUnit, PSOResultPayload, Team, UnitClassId, YearLog } from '../../src/game/engine/types';
@@ -283,15 +285,22 @@ function optimizers(name: string, config: ReturnType<typeof profile>, trials: Tr
       const staticAi = formation('balanced', 'ai', capacity, valor, (layout + 1) % 4, true);
       const settings = { profile: name, matchup: `Machine/${enemy}`, year, capacity, valor, leftSide: 'ai' as const,
         machinePlayer: false, layout: String(layout), investment: 'campaign', opening: trial };
+      const shared = config.controllers === CAMPAIGN_CONTROLLERS;
+      const baselineControl = shared ? sharedBattleInputs(weights, { enabled: false, applyTo: { player: false, ai: false } }).controllers :
+        config.controllers;
       const ga = runGeneticAlgorithm({
-        controllers: config.controllers,
+        controllers: baselineControl,
         epoch: 1, year, spaceCap: capacity, valorCap: valor, opponentValorCap: valor, difficulty: 'normal',
         aiWeights: weights, currentEpochLogs: logs, trainingHistory: [], learningMode: 'progression', searchEpoch: 1,
         seed: seed + 1077, improvedExecution: config.ga, improvedOpponentModel: config.opponentModel,
         deterministicSearch: !cli.timed, compactSearch: !cli['full-search'],
       });
       if (validateFormation(ga.formation, 'ai', capacity, valor).length || getInvestedValor(p) > valor) throw Error('Illegal trial formation');
-      const tune = (human: readonly PlacedUnit[], machine: readonly PlacedUnit[], side: Team) => runDualPSO({
+      const application = (side: Team) => ({ enabled: true, applyTo: { player: side === 'player', ai: side === 'ai' } });
+      const tune = (human: readonly PlacedUnit[], machine: readonly PlacedUnit[], side: Team) => shared ? runSharedPSO({
+        application: application(side), playerFormation: human, aiFormation: machine, year, historicalLearning: false,
+        difficulty: 'normal', isOverclock: false, seed: seed + 313, deterministicSearch: !cli.timed, compactSearch: !cli['full-search'],
+      }) : runDualPSO({
         controllers: config.controllers,
         playerFormation: human, aiFormation: machine, previousAiWeights: weights, previousPlayerWeights: weights,
         year, searchEpoch: 1, tuneAi: side === 'ai', autoTunePlayer: side === 'player',
@@ -299,9 +308,10 @@ function optimizers(name: string, config: ReturnType<typeof profile>, trials: Tr
         improvedExecution: config.pso, deterministicSearch: !cli.timed, compactSearch: !cli['full-search'],
       });
       const pso = tune(p, ga.formation, 'ai');
-      const baseline = battle(p, staticAi, seed, year, config.controllers);
-      const gaBattle = battle(p, ga.formation, seed, year, config.controllers);
-      const tuned = battle(p, ga.formation, seed, year, config.controllers, weights, pso.aiWeights);
+      const tunedControl = shared ? sharedBattleInputs(pso.aiWeights, application('ai')).controllers : config.controllers;
+      const baseline = battle(p, staticAi, seed, year, baselineControl);
+      const gaBattle = battle(p, ga.formation, seed, year, baselineControl);
+      const tuned = battle(p, ga.formation, seed, year, tunedControl, weights, pso.aiWeights);
       trials.push(record(baseline, { ...settings, method: 'static vs static' }));
       trials.push(record(gaBattle, { ...settings, method: 'GA vs static' }, ga));
       trials.push(record(tuned, { ...settings, method: 'GA+PSO vs static' }, ga, pso));
@@ -309,7 +319,8 @@ function optimizers(name: string, config: ReturnType<typeof profile>, trials: Tr
         ...deploymentHex('player', deploymentDepth('ai', unit), unit.r) }));
       const leftSide = trial % 2 ? 'player' : 'ai';
       const duelPSO = tune(mirrored, ga.formation, leftSide);
-      const duel = battle(mirrored, ga.formation, seed, year, config.controllers, duelPSO.playerWeights, duelPSO.aiWeights);
+      const duelControl = shared ? sharedBattleInputs(duelPSO.sharedProfile ?? weights, application(leftSide)).controllers : config.controllers;
+      const duel = battle(mirrored, ga.formation, seed, year, duelControl, duelPSO.playerWeights, duelPSO.aiWeights);
       trials.push(record(duel, { ...settings, leftSide, matchup: 'GA+PSO/GA', method: 'GA+PSO vs GA' }, ga, duelPSO));
       logs.push({
         epoch: 1, year, seed, playerFormation: p, aiFormation: ga.formation, playerWeights: weights,

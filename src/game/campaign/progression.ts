@@ -22,6 +22,16 @@ export function createYearLog(currentState: CampaignState, res: BattleResult): Y
   return {
     battleId: `epoch-${currentState.epoch}-year-${currentState.year}`,
     combatPolicy: res.combatPolicy,
+    tacticalSearch: currentState.lastPsoStats?.shared,
+    ...(currentState.lastPsoStats?.sharedMemory && (
+      currentState.lastPsoStats.sharedMemory.revision !== currentState.sharedTactics?.revision ||
+      currentState.lastPsoStats.sharedMemory.reviewedEpoch !== currentState.sharedTactics?.reviewedEpoch ||
+      currentState.lastPsoStats.sharedMemory.migrationCandidates.length !== currentState.sharedTactics?.migrationCandidates.length ||
+      currentState.lastPsoStats.shared?.contextualProfileAccepted
+    ) ? {
+      sharedTacticsBefore: currentState.sharedTactics,
+      sharedTacticsAfter: currentState.lastPsoStats.sharedMemory,
+    } : {}),
     playerFaction: currentState.playerFaction ?? 'magic',
     recordedAt: Date.now(),
     budget: { armyCapacity: getSpaceCapForYear(currentState.year), playerValor: currentState.playerValorEarned, aiChips: currentState.aiValorEarned },
@@ -115,6 +125,7 @@ export function applyBattleOutcome(
   return {
     ...prev,
     phase: 'RESULT',
+    sharedTactics: yearLog.sharedTacticsAfter ?? prev.sharedTactics,
     playerWins: prev.playerWins + Number(playerWon),
     aiWins: prev.aiWins + Number(!playerWon),
     playerValorEarned: prev.playerValorEarned + getBattleValorReward(yearLog.year, playerWon),
@@ -184,6 +195,7 @@ export function retryYear(prev: CampaignState): CampaignState {
   return {
     ...prev,
     phase: 'PLAN',
+    sharedTactics: prev.currentEpochLogs.find((log) => log.year === prev.year)?.sharedTacticsBefore ?? prev.sharedTactics,
     playerWins: priorPlayerWins,
     aiWins: priorAiWins,
     playerValorEarned: priorPlayerValor,
@@ -263,6 +275,7 @@ export function finishIntelligenceReview(prev: CampaignState, update: Intelligen
 export function retryEpoch(prev: CampaignState): CampaignState {
   return {
     ...resetEpochBoard(prev, 3571),
+    sharedTactics: prev.currentEpochLogs.find((log) => log.sharedTacticsBefore)?.sharedTacticsBefore ?? prev.sharedTactics,
     balanceStats: prev.currentEpochLogs.reduce((stats, log) => countBattle(stats, log, -1), prev.balanceStats),
     narrativeHistory: rollbackNarrative(prev, []),
     lastGaStats: null,

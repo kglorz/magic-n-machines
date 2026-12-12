@@ -2,7 +2,6 @@ import { COMBAT_RULES_VERSION, getDefaultPSOProfile } from '../classes';
 import { TACTICAL_POLICY_VERSION, TACTICAL_PROFILE_SCHEMA } from '../combat/controllerPolicy';
 import type { GARunOptions } from '../ga';
 import { BATTLEFIELD_CONFIG } from '../hex';
-import type { DualPSOOptions } from '../pso';
 import type { CampaignState, Difficulty, YearLog } from '../types';
 import { BENCHMARK_VERSION, FITNESS_VERSION, INTELLIGENCE_VERSION, type CampaignIntelligence, type IntelligencePolicy,
   type IntelligenceUpdate, type LearningMode } from './intelligenceTypes';
@@ -31,10 +30,9 @@ export function isCurrentPolicy(policy: IntelligencePolicy): boolean {
 
 export function campaignPolicy(campaign: CampaignState, difficulty: Difficulty): IntelligencePolicy {
   const saved = campaign.intelligence?.policy;
-  if (saved && isCurrentPolicy(saved)) return saved;
-  const policy = initialPolicy(difficulty);
-  if (!saved && campaign.rulesVersion === COMBAT_RULES_VERSION) policy.tacticalWeights = campaign.lastBestAiWeights;
-  return policy;
+  const policy = saved && isCurrentPolicy(saved) ? saved : initialPolicy(difficulty);
+  return campaign.sharedTactics ? { ...policy, tacticalWeights: campaign.sharedTactics.incumbent,
+    tacticalProfileId: campaign.sharedTactics.revision ? `shared-${campaign.sharedTactics.revision}` : policy.tacticalProfileId } : policy;
 }
 
 export function policyHistory(policy: IntelligencePolicy, history: readonly YearLog[]): YearLog[] {
@@ -52,10 +50,6 @@ export function applyGAPolicy(policy: IntelligencePolicy, history: readonly Year
     behavior: policy.behavior,
     eliteStrategies: policy.archive,
   };
-}
-
-export function applyPSOPolicy(policy: IntelligencePolicy): Pick<DualPSOOptions, 'previousAiWeights' | 'searchEpoch'> {
-  return { previousAiWeights: policy.tacticalWeights, searchEpoch: policy.mode === 'progression' ? policy.searchEpoch : undefined };
 }
 
 export function commitIntelligence(campaign: CampaignState, update: IntelligenceUpdate): CampaignIntelligence {

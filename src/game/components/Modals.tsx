@@ -158,6 +158,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               { key: 'colorBlindMode', label: 'Color-blind-friendly palette (Okabe-Ito)' },
               { key: 'showDamageNumbers', label: 'Show floating damage & crit numbers' },
               { key: 'soundEnabled', label: 'Synthesized UI audio cues' },
+              { key: 'autoTunePlayer', label: 'Apply shared tactics to my army' },
             ] as const
           ).map((item) => (
             <PixelCheckboxRow

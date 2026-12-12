@@ -225,7 +225,7 @@ export const OptimizationPanel: React.FC<OptimizationPanelProps> = ({
             <div className="flex justify-between text-xs">
               <span className="text-[var(--text-secondary)]">Active Swarm</span>
               <span className="font-mono font-semibold text-[var(--fi-machine-cyan)]">
-                {psoProgress.stage === 'AI' ? 'AI Swarm' : 'Player Swarm'} · {psoProgress.iteration}/
+                {psoProgress.stage === 'SHARED' ? 'Shared Swarm' : psoProgress.stage === 'AI' ? 'AI Swarm' : 'Player Swarm'} · {psoProgress.iteration}/
                 {psoProgress.totalIterations}
               </span>
             </div>

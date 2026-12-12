@@ -1,5 +1,5 @@
 import { GARunOptions, runGeneticAlgorithm } from '../engine/ga';
-import { DualPSOOptions, runDualPSO } from '../engine/pso';
+import { runSharedPSO, type SharedPSOOptions } from '../engine/optimization/sharedPso';
 import { evaluateEpochIntelligence, type EpochEvaluationOptions } from '../engine/optimization/epochValidation';
 import type { IntelligenceUpdate } from '../engine/optimization/intelligenceTypes';
 import { GAProgress, GAResultPayload, PSOProgress, PSOResultPayload } from '../engine/types';
@@ -13,7 +13,7 @@ export type AIWorkerRequest =
   | {
       type: 'RUN_PSO';
       requestId: string;
-      payload: Omit<DualPSOOptions, 'onProgress'>;
+      payload: Omit<SharedPSOOptions, 'onProgress' | 'shouldCancel'>;
     }
   | { type: 'VALIDATE_EPOCH'; requestId: string; payload: EpochEvaluationOptions };
 
@@ -47,7 +47,7 @@ self.onmessage = (event: MessageEvent<AIWorkerRequest>) => {
       };
       self.postMessage(done);
     } else if (msg.type === 'RUN_PSO') {
-      const result = runDualPSO({
+      const result = runSharedPSO({
         ...msg.payload,
         onProgress: (progress) => {
           const out: AIWorkerResponse = {
