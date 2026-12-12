@@ -92,7 +92,18 @@ test('paired validation survives a pending review, slot reload and later Epoch s
     aiWeights: next.sharedProfile, playerWeights: next.sharedProfile, psoStats: next,
     incumbentRevision: state.sharedTactics?.revision, incumbentProfile: state.sharedTactics?.incumbent }, () => 0);
   assert.match(report.himReport!.sharedPso.optimized, /started from validated shared profile 1/);
-  assert.match(report.psoInsights!.pendingNote!, /no new validated|failed/);
+  assert.equal(next.shared.matchValidation?.status, 'accepted');
+  assert.equal(next.shared.persistentValidation, undefined);
+  assert.match(report.psoInsights!.pendingNote!, /No new general profile was retained/);
+
+  const partial = buildBattleExplanation({ ...opening, epoch: 2, currentEpochLogs: [], trainingHistory: state.trainingHistory,
+    aiWeights: next.sharedProfile, playerWeights: next.sharedProfile, gaStats: {
+      ...reused, intelligence: { source: 'search', historicalOpponents: 0, predictedOpponents: 0 },
+    }, psoStats: { ...next, shared: { ...next.shared, advancedSwarmIterations: 0, profileSource: 'searched',
+      matchValidation: undefined, persistentValidation: undefined } } }, () => 0);
+  assert.equal(partial.psoInsights!.validated, false);
+  assert.match(partial.himReport!.sharedPso.optimized, /opening trials/);
+  assert.match(partial.himReport!.ga.observed, /synthetic opponents/);
 
   // A second real victory with a different lineup exercises a second review.
   for (let year = 1; year <= 3; year++) {

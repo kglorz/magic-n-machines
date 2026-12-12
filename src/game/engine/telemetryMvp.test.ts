@@ -339,7 +339,8 @@ test('4. GA/PSO explanations accurately distinguish Year 1 no-history from Year 
     seed: 56,
     psoStats: {
       ...search,
-      shared: { ...search.shared, profileSource: 'searched', battles: 36 },
+      shared: { ...search.shared, profileSource: 'searched', battles: 36,
+        matchValidation: { status: 'accepted', battles: 8, milliseconds: 25 } },
       sharedProfile: selected,
       cutoffReason: 'completed',
       battlesSimulated: 36,

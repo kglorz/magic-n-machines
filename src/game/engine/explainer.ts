@@ -204,11 +204,15 @@ export function buildBattleExplanation(params: ExplanationInputs,
 
   const psoRan = psoStats ? psoStats.battlesSimulated > 0 : false;
   const shared = psoStats?.shared;
-  const sharedAccepted = shared?.profileSource === 'searched' || shared?.profileSource === 'migrated';
-  const sharedReport = shared?.profileSource === 'migrated'
+  const migrated = shared?.profileSource === 'migrated' && shared.migrationValidation?.status === 'accepted';
+  const sharedAccepted = shared?.termination !== 'cancelled' &&
+    (migrated || (shared?.profileSource === 'searched' && shared.matchValidation?.status === 'accepted'));
+  const sharedReport = sharedAccepted && migrated
     ? 'The archive recovered a prior class profile through trials from both sides.'
     : sharedAccepted ? 'Matched trials from both sides selected shared tactical preferences for this engagement.'
       : shared?.termination === 'disabled' ? 'Both armies use their assigned fixed controllers.'
+        : shared && !shared.advancedSwarmIterations && shared.initialEvaluations
+          ? 'Only the opening trials finished. The shared incumbent remains in use.'
         : shared ? 'The shared search retained the incumbent profile.' : 'Units used their assigned combat controllers.';
   const weightChanges = sharedAccepted && psoStats
     ? computePsoWeightChanges(psoStats.shared.activeClasses, incumbentProfile, psoStats.sharedProfile)
@@ -248,6 +252,7 @@ export function buildBattleExplanation(params: ExplanationInputs,
     : shared?.persistentValidation?.status === 'retained' ? 'The challenger failed cross-matchup validation. The shared incumbent stays in use.'
     : shared?.persistentValidation?.status === 'deadline' ? 'Cross-matchup testing stopped before a decision.'
     : shared?.matchValidation?.status === 'retained' ? 'The tactical challenger failed the battle comparison.'
+    : sharedAccepted ? 'The battle profile passed its match trials. No new general profile was retained.'
     : 'This battle produced no new validated tactical profile.';
   const tacticalReasons = [sharedReport, pendingNote];
   if (params.incumbentRevision && shared?.initialEvaluations) {
@@ -298,6 +303,11 @@ export function buildBattleExplanation(params: ExplanationInputs,
   const himPersonalityStage = narrativeOut.personality.stage;
   const himQuoteId = narrativeOut.quoteId;
 
+  const trials = gaStats?.intelligence;
+  const observed = trials && (trials.historicalOpponents || trials.predictedOpponents)
+    ? `Tested ${trials.historicalOpponents} observed deployments and ${trials.predictedOpponents} projections.`
+    : gaStats?.battlesSimulated ? 'Formation trials used synthetic opponents.'
+      : 'No completed opponent trials on record.';
   const gaBlock: HimIntelBlock = {
     narrative: narrativeOut.strategic.statement,
     compactNarrative: narrativeOut.strategic.compactStatement,
@@ -310,12 +320,7 @@ export function buildBattleExplanation(params: ExplanationInputs,
     responseStatus: narrativeOut.strategic.responseStatus,
     relatedClass: narrativeOut.strategic.primaryClass,
     confidence: narrativeOut.strategic.confidence,
-    observed:
-      totalLogs === 0
-        ? 'No prior battles on record. Formation search used synthetic opponents.'
-        : bestHistClass && totalLogs >= 3 && bestPct >= 65
-          ? `Recorded your ${getClassNameForSide(bestHistClass, 'player', pf)} deployments across ${totalLogs} prior clashes.`
-          : `Reviewed ${totalLogs} prior engagements for formation patterns.`,
+    observed,
     optimized: gaStats?.diagnostics?.historicalStarts
       ? `Tested ${gaStats.diagnostics.historicalStarts} archive starts and deployed ${aiSummary}.`
       : `Deployed ${aiSummary}.`,
@@ -413,12 +418,10 @@ export function buildBattleExplanation(params: ExplanationInputs,
     }
     if (learning.observedClass && (learning.historicalOpponents || learning.predictedOpponents)) {
       const name = getClassNameForSide(learning.observedClass, 'player', pf);
-      compositionReasons.push(`${playerForceLabel} repeatedly fielded ${name}. H.I.M. tested ${learning.historicalOpponents} observed and ${learning.predictedOpponents} projected deployments.`);
-      if (learning.observedClass === 'barbarian') {
-        compositionReasons.push('Next objective is to disrupt clustered engagements with area control and defensive spacing.');
-      } else if (learning.observedClass === 'assassin') {
-        compositionReasons.push('Next objective is to protect the backline and limit follow-up executions.');
-      }
+      compositionReasons.push(`${playerForceLabel} favored ${name} in the observations. H.I.M. tested ${learning.historicalOpponents} observed and ${learning.predictedOpponents} projected deployments.`);
+    }
+    if (gaStats.diagnostics?.tacticsChanged) {
+      compositionReasons.push('Deployment trials used the prior shared profile. Tactical changes came after deployment.');
     }
     compositionReasons.push(selectionStage === 'finalist' ? `H.I.M. ${source} after finalist trials.`
       : selectionStage === 'fallback' ? 'H.I.M. used a legal starting formation.'
