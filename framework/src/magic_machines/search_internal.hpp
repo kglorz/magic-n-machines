@@ -80,8 +80,26 @@ Army deploy_pattern(const StrategyPattern& pattern, Side side, int space, int va
     SeededRng& rng, int variant, bool observed_lanes = false);
 
 // Headless comparisons only. No experiment switches in the campaign or browser ABI.
-enum class TacticalTrial { standard, uniform, no_widening, no_mirror };
-PsoResult run_tactical_trial(const PsoOptions& options, TacticalTrial variant);
+enum class DeploymentTrial { standard, lottery, distinct };
+struct GenerationTrace {
+    double mean_screen{};
+    int children{}, crossed{}, mutated{}, crossed_better{}, mutated_better{};
+};
+struct DeploymentAudit {
+    std::vector<GenerationTrace> generations;
+    std::vector<int> screen;
+};
+GaResult run_deployment_trial(const GaOptions&, DeploymentTrial, DeploymentAudit*);
+enum class TacticalTrial { standard, uniform, no_widening, no_mirror, local, no_recovery };
+struct TacticalAudit {
+    struct Stage {
+        std::size_t battles{};
+        double ms{};
+        void record(std::size_t cost, Clock::time_point start) { battles += cost; ms += elapsed(start); }
+    };
+    Stage initial, updates, widening, recovery, mirror;
+};
+PsoResult run_tactical_trial(const PsoOptions& options, TacticalTrial variant, TacticalAudit* audit = nullptr);
 
 enum class OpponentSource { recent, difficult, diverse, synthetic, predicted, unspecified };
 struct Opponent {

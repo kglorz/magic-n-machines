@@ -205,7 +205,7 @@ SearchBattle mirrored(SearchBattle scene) {
 
 class PairedEvaluator {
 public:
-    PairedEvaluator(const SearchLimits& settings, PsoResult& result) : limits_{settings}, result_{result} {}
+    PairedEvaluator(const SearchLimits& settings, PsoResult& result, TacticalAudit* audit) : limits_{settings}, result_{result}, audit_(audit) {}
 
     std::optional<TacticalScore> evaluate(const TacticalProfile& candidate, std::span<const Trial> trials,
         Clock::time_point deadline, std::size_t budget) {
@@ -257,6 +257,8 @@ public:
         if (!extra.empty() && current && candidate && current->wins == candidate->wins &&
             candidate->fitness > current->fitness && cost <= limits_.max_battles - result_.battles &&
             expiry(Clock::now(), ms * static_cast<double>(cost)) < deadline) {
+            const auto mirror_start = Clock::now();
+            const auto prior = result_.battles;
             extended = true;
             if (result_.match_seeds.back() != extra.front().seed) result_.match_seeds.push_back(extra.front().seed);
             // Reuse the cached first panel. Only a complete paired extension can promote.
@@ -264,6 +266,7 @@ public:
             combined.insert(combined.end(), extra.begin(), extra.end());
             current = evaluate(incumbent, combined, deadline, limits_.max_battles);
             candidate = current ? evaluate(challenger, combined, deadline, limits_.max_battles) : std::nullopt;
+            if (audit_) audit_->mirror.record(result_.battles - prior, mirror_start);
         }
         const auto milliseconds = elapsed(started);
         result_.validation_ms += milliseconds;
@@ -279,6 +282,7 @@ private:
     using Key = std::tuple<ProfileKey, std::string, std::uint32_t, Side, ProfileKey>;
     const SearchLimits& limits_;
     PsoResult& result_;
+    TacticalAudit* audit_;
     std::map<Key, domain::BattleScore> cache_;
     std::set<ProfileKey> profiles_;
 };
@@ -407,8 +411,8 @@ PsoResult run_shared_pso(const PsoOptions& options) {
     return search::run_tactical_trial(options, search::TacticalTrial::standard);
 }
 
-PsoResult search::run_tactical_trial(const PsoOptions& options, TacticalTrial variant) {
-    const bool uniform = variant == TacticalTrial::uniform;
+PsoResult search::run_tactical_trial(const PsoOptions& options, TacticalTrial variant, TacticalAudit* audit) {
+    const bool uniform = variant == TacticalTrial::uniform || variant == TacticalTrial::local;
     const auto start = Clock::now();
     PsoResult result;
     result.application = options.application;
@@ -460,7 +464,7 @@ PsoResult search::run_tactical_trial(const PsoOptions& options, TacticalTrial va
     const TacticalProfile fixed;
     const std::array validation_scenarios{current, history.empty() ? synthetic(0) : history[0]};
     const std::array persistent_scenarios{current, history.size() < 2 ? synthetic(1) : history[1], synthetic(2), synthetic(3)};
-    PairedEvaluator evaluator(options.limits, result);
+    PairedEvaluator evaluator(options.limits, result, audit);
     const auto promote = [&](const TacticalProfile& profile, const TacticalValidation& validation, bool reviewed) {
         memory.incumbent = profile;
         ++memory.revision;
@@ -532,7 +536,10 @@ PsoResult search::run_tactical_trial(const PsoOptions& options, TacticalTrial va
     // but each proposal is independent of the velocity and best positions.
     SeededRng proposals(options.seed);
     const auto draw = [&](auto& particle) {
-        for (auto& coordinate : particle.position) coordinate = proposals.next();
+        if (variant == TacticalTrial::local) {
+            particle.position = profile_vector(incumbent, result.active_classes);
+            for (auto& coordinate : particle.position) coordinate = fraction(coordinate + (proposals.next() - 0.5) * 0.4);
+        } else for (auto& coordinate : particle.position) coordinate = proposals.next();
     };
     if (uniform) for (auto& particle : std::span(swarm).subspan(1)) draw(particle);
     const auto before_training = result.battles;
@@ -568,7 +575,12 @@ PsoResult search::run_tactical_trial(const PsoOptions& options, TacticalTrial va
             auto& particle = swarm[i];
             const auto before = result.battles;
             const auto candidate = decode_position(incumbent, result.active_classes, current, particle.position);
+            const auto began = audit ? Clock::now() : Clock::time_point{};
             const auto scorecard = evaluator.evaluate(candidate, training, training_deadline, training_budget);
+            if (audit) {
+                auto& stage = !iteration ? audit->initial : particle.best_score.priority < 0 ? audit->recovery : audit->updates;
+                stage.record(result.battles - before, began);
+            }
             if (!scorecard) break;
             if (iteration == 0 && i == 1 && warm && profile_key(candidate) != incumbent_key &&
                 particle.position == profile_vector(warm->profile, result.active_classes)) {
@@ -612,7 +624,7 @@ PsoResult search::run_tactical_trial(const PsoOptions& options, TacticalTrial va
         result.diversity = diversity / count_of(swarm);
         if (iteration > 0) progress(false);
         const bool stalled = !uniform && result.stagnant_iterations >= 2;
-        const bool recover = stalled && !result.recoveries && iteration + 1 < iterations && fits(swarm.size() * training.size());
+        const bool recover = variant != TacticalTrial::no_recovery && stalled && !result.recoveries && iteration + 1 < iterations && fits(swarm.size() * training.size());
         if (stalled && !recover && iteration + 1 < iterations) {
             result.stop = SearchStop::stagnation;
             break;
@@ -621,6 +633,8 @@ PsoResult search::run_tactical_trial(const PsoOptions& options, TacticalTrial va
             auto wider = make_trials(validation_scenarios, options.seed + 4099, std::span(&incumbent, 1));
             const auto cost = swarm.size() * wider.size() * 2;
             if (fits(cost)) {
+                const auto before = result.battles;
+                const auto began = audit ? Clock::now() : Clock::time_point{};
                 std::vector<ScoredProfile> rescored;
                 for (const auto& particle : swarm) {
                     const auto candidate = decode_position(incumbent, result.active_classes, current, particle.personal_best);
@@ -628,6 +642,7 @@ PsoResult search::run_tactical_trial(const PsoOptions& options, TacticalTrial va
                     if (!scorecard) continue;
                     rescored.push_back({candidate, *scorecard});
                 }
+                if (audit) audit->widening.record(result.battles - before, began);
                 if (rescored.size() != swarm.size()) break;
                 training = std::move(wider);
                 result.training_seeds = seeds(options.seed + 4099, 2);

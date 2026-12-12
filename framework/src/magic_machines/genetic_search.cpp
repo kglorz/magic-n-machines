@@ -30,7 +30,8 @@ struct Individual {
     optimization::Score score{};
     std::string hash;
     CandidateSource source = CandidateSource::search;
-    bool random{};
+    bool random{}, crossed{}, mutated{};
+    optimization::Score parent_screen{};
 };
 
 Individual individual(Army army, CandidateSource source = CandidateSource::search) {
@@ -392,7 +393,10 @@ std::vector<std::size_t> spread_indices(int count, int opponents) {
 } // namespace
 
 GaResult run_genetic_algorithm(const GaOptions& input) {
-    using namespace search;
+    return search::run_deployment_trial(input, search::DeploymentTrial::standard, nullptr);
+}
+
+GaResult search::run_deployment_trial(const GaOptions& input, DeploymentTrial trial, DeploymentAudit* audit) {
     const auto start = Clock::now();
     auto options = input;
     options.space = std::clamp(options.space, 0, 21);
@@ -422,6 +426,8 @@ GaResult run_genetic_algorithm(const GaOptions& input) {
     auto population = learned ? seed_adaptive(options, make, rng, params.count) :
         modern ? seed_learned(options, make, rng, params.count) : seed_baseline(options, make, rng, params.count);
     if (improved && !learned && options.space > 0) interleave_exploration(population, make, options.seed, params.count);
+    const bool lottery = trial == DeploymentTrial::lottery;
+    if (lottery) for (auto& entry : population) entry = individual(make.random(rng));
     params.count = count_of(population);
     result.configured_population = params.count;
     FormationEvaluator evaluator(options, opponents, result, deadline);
@@ -430,10 +436,18 @@ GaResult run_genetic_algorithm(const GaOptions& input) {
     auto ranked = indices;
     std::ranges::stable_sort(ranked, {}, [&](auto index) { return -opponents[index].weight; });
     const auto prefix = [](const auto& pool, int count) { return std::span(pool).first(static_cast<std::size_t>(std::min(count, count_of(pool)))); };
+    if (trial == DeploymentTrial::distinct && ranked.size() > 2) {
+        const auto first = composition(opponents[ranked.front()].formation);
+        const auto next = std::find_if(ranked.begin() + 1, ranked.end(), [&](auto n) {
+            return composition(opponents[n].formation) != first;
+        });
+        if (next != ranked.end()) std::rotate(ranked.begin() + 1, next, next + 1);
+    }
     const auto spread_screen = spread_indices(2, count_of(opponents));
     const auto spread_refine = spread_indices(4, count_of(opponents));
     const auto screen = improved ? prefix(ranked, 2) : std::span(spread_screen);
     const auto refine = improved ? prefix(ranked, 4) : std::span(spread_refine);
+    if (audit) for (auto n : screen) audit->screen.push_back(static_cast<int>(n));
     const int base_refinement = options.difficulty == Difficulty::hard ? 12 : options.difficulty == Difficulty::normal ? 8 : 4;
     int refinement_limit = base_refinement;
     int finalist_limit = 2 + static_cast<int>(index(options.difficulty));
@@ -502,8 +516,27 @@ GaResult run_genetic_algorithm(const GaOptions& input) {
             if (generation == 1) result.evaluated_initial_population = count_of(population);
         }
         std::ranges::stable_sort(population, better);
+        if (audit) {
+            auto& trace = audit->generations.emplace_back();
+            for (const auto& c : population) {
+                trace.mean_screen += c.score.fitness / count_of(population);
+                trace.children += c.crossed || c.mutated;
+                trace.crossed += c.crossed;
+                trace.mutated += c.mutated;
+                trace.crossed_better += c.crossed && optimization::better(c.score, c.parent_screen);
+                trace.mutated_better += c.mutated && optimization::better(c.score, c.parent_screen);
+            }
+        }
         const auto top = prefix(population, refinement_limit);
         std::vector<Individual> refinement(top.begin(), top.end());
+        if (trial == DeploymentTrial::distinct && refinement.size() >= 3) {
+            // Reserve a slot when the leaders all share a roster.
+            const auto first = composition(refinement.front().units);
+            if (std::ranges::all_of(refinement, [&](const auto& c) { return composition(c.units) == first; })) {
+                const auto alt = std::ranges::find_if(population, [&](const auto& c) { return composition(c.units) != first; });
+                if (alt != population.end()) refinement.back() = *alt;
+            }
+        }
         if (generation == 1 && options.observe_screen) {
             for (const auto& c : population) {
                 options.observe_screen(c.units, std::ranges::find(refinement, c.hash, &Individual::hash) != refinement.end());
@@ -553,6 +586,12 @@ GaResult run_genetic_algorithm(const GaOptions& input) {
             std::numeric_limits<std::size_t>::max(), result.stop)) break;
         const auto elite = prefix(finalists, 2);
         std::vector<Individual> next(elite.begin(), elite.end());
+        for (auto& c : next) c.crossed = c.mutated = false;
+        if (lottery) {
+            while (count_of(next) < params.count) next.push_back(individual(make.random(rng)));
+            population = std::move(next);
+            continue;
+        }
         std::set<std::string> seen;
         std::map<Composition, int> copies;
         for (const auto& candidate : next) {
@@ -570,10 +609,18 @@ GaResult run_genetic_algorithm(const GaOptions& input) {
             if (adaptive && duplicate_attempts >= params.count * 8) break;
             const auto& a = refinement[optimization::select_tournament(parent_scores, 3, rng)];
             const auto& b = refinement[optimization::select_tournament(parent_scores, 3, rng)];
-            auto units = rng.next() < 0.75 ? make.crossover(a.units, b.units, rng) : a.units;
-            if (rng.next() < (collapsed ? 0.95 : 0.70)) units = make.mutate(units, rng);
-            if (adaptive && (duplicate_attempts >= params.count * 2 || (collapsed && next.size() == 2))) units = make.random(rng);
+            const bool crossed = rng.next() < 0.75;
+            auto units = crossed ? make.crossover(a.units, b.units, rng) : a.units;
+            const bool mutated = rng.next() < (collapsed ? 0.95 : 0.70);
+            if (mutated) units = make.mutate(units, rng);
+            const bool fresh = adaptive && (duplicate_attempts >= params.count * 2 || (collapsed && next.size() == 2));
+            if (fresh) units = make.random(rng);
             auto candidate = individual(std::move(units));
+            if (audit && !fresh) {
+                candidate.crossed = crossed;
+                candidate.mutated = mutated;
+                candidate.parent_screen = std::ranges::find(population, a.hash, &Individual::hash)->score;
+            }
             if (adaptive) {
                 auto& peers = copies[composition(candidate.units)];
                 if (seen.contains(candidate.hash) || (peers >= std::max(2, params.count / 4) && duplicate_attempts < params.count * 2)) {
