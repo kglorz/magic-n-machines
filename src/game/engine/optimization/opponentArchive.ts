@@ -89,7 +89,7 @@ export function buildOpponentArchive(options: OpponentArchiveOptions, rng: Seede
 }
 
 export function sampleIntelligenceOpponents(
-  options: OpponentArchiveOptions & { opponentValorCap?: number; behavior?: PlayerBehaviorProfile; mode: LearningMode; improvedOpponentModel?: boolean },
+  options: OpponentArchiveOptions & { observedHistory?: readonly YearLog[]; opponentValorCap?: number; behavior?: PlayerBehaviorProfile; mode: LearningMode; improvedOpponentModel?: boolean },
   rng: SeededRNG,
   limit: number,
 ): OpponentSample[] {
@@ -199,6 +199,10 @@ export function sampleIntelligenceOpponents(
   for (const row of sampled) counts.set(row.source, (counts.get(row.source) ?? 0) + 1);
   if (improved && counts.has('recent') && !counts.has('predicted')) weights.recent += weights.predicted;
   if (improved && counts.has('predicted') && !counts.has('recent')) weights.predicted += weights.recent;
+  if (improved && options.observedHistory && counts.has('synthetic')) {
+    const observed = [...counts.keys()].reduce((sum, source) => source === 'synthetic' ? sum : sum + weights[source!], 0);
+    weights.synthetic = Math.max(weights.synthetic, observed);
+  }
   const total = [...counts.keys()].reduce((sum, source) => sum + weights[source!], 0);
   for (const row of sampled) row.weight = weights[row.source!] / (total * counts.get(row.source)!);
   return sampled;

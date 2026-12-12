@@ -209,6 +209,13 @@ std::vector<Opponent> sample_progression(const GaOptions& options, SeededRng& rn
     for (const auto& row : sampled) if (counts[index(row.source)]++ == 0) order.push_back(row.source);
     if (improved && counts[index(recent)] && !counts[index(predicted)]) weights[index(recent)] += weights[index(predicted)];
     if (improved && counts[index(predicted)] && !counts[index(recent)]) weights[index(predicted)] += weights[index(recent)];
+    // Observations supplied outside the validated policy must not crowd out
+    // independent opponents. Preserve their relative weights within each group.
+    if (improved && options.observed_history && counts[index(synthetic)]) {
+        double observed = 0;
+        for (const auto source : order) if (source != synthetic) observed += weights[index(source)];
+        weights[index(synthetic)] = std::max(weights[index(synthetic)], observed);
+    }
     double total = 0;
     for (const auto source : order) total += weights[index(source)];
     for (auto& row : sampled) row.weight = weights[index(row.source)] / (total * counts[index(row.source)]);

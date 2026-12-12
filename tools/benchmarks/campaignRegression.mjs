@@ -65,12 +65,23 @@ for (let id = +start; id < +start + +count; id++) {
   assert.deepEqual(repeat[0], full.nativeFitness.ai);
   const score = values => values.filter(r => r.won).length;
   const shared = pso.shared;
+  const changed = !timed && id >= 30 ? native.runPSO({
+    playerFormation: next.playerFormation, aiFormation: ga.formation, isOverclock: field.isOverclock,
+    application: shared.application, memory: state.sharedTactics, history: state.trainingHistory, epoch: state.epoch, year,
+    seed: seed + year * 313, difficulty: 'normal', persistentBudgetMs: 850, deterministicSearch: true, maxBattles: 128,
+  }, undefined) : undefined;
+  const switched = changed && Array.from({ length: 4 }, (_, i) => native.simulate(orderedOptions({
+    ...battle, playerFormation: next.playerFormation, seed: seed + i, recordLogs: false, recordSnapshots: false,
+    playerWeights: changed.sharedProfile, aiWeights: changed.sharedProfile,
+  })).nativeFitness.ai);
   console.log(JSON.stringify({ arm, id, seed, scenario: field.id, switchScene: next.id, army: ga.formation,
     ga: ga.battlesSimulated, gaMs: ga.elapsedMs, generations: ga.generationsRun, diagnostics: ga.diagnostics,
     history: ga.intelligence?.historicalOpponents, predicted: ga.winRate, prediction: ga.fitness,
     gaProfile: tacticalProfileIdentity(state.sharedTactics.incumbent), profile: tacticalProfileIdentity(pso.sharedProfile),
     pso: shared.battles, psoMs: pso.elapsedMs, particles: shared.initialEvaluations,
     advanced: shared.advancedSwarmIterations, validationMs: shared.validationMs, attempts: shared.promotionAttempts,
+    adaptedSwitch: switched && score(switched), switchPso: changed?.battlesSimulated,
+    switchProfile: changed && tacticalProfileIdentity(changed.sharedProfile),
     termination: shared.termination, winner: full.winner, actual: full.nativeFitness.ai,
     frames: full.frames.length, events: full.events.length, wins: score(repeat),
     fitness: repeat.reduce((s,x) => s + x.fitness / 4, 0), switch: score(check(next.playerFormation)) }));

@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { sampleIntelligenceOpponents } from '../engine/optimization/opponentArchive';
+import { SeededRNG } from '../engine/rng';
+import { runGeneticAlgorithm } from '../engine/ga';
 import { getDefaultPSOProfile } from '../engine/classes';
 import { runBattleSimulation } from '../engine/framework/combat';
 import { framework } from '../engine/framework/runtime';
@@ -33,7 +36,15 @@ test('only corroborated prior openings reach an empty GA panel and a change stop
         assert.equal(options.eliteStrategies?.length, 0);
         assert.equal(options.observedHistory?.length ?? 0, expected);
         if (expected) {
-          const result = framework().runGA({ ...options, deterministicSearch: true, maxBattles: 96 }, undefined);
+          const trial = { ...options, deterministicSearch: true, maxBattles: 96 };
+          const result = framework().runGA(trial, undefined);
+          const panel = sampleIntelligenceOpponents({ ...trial, mode: 'progression', trainingHistory: history },
+            new SeededRNG(trial.seed), 6);
+          const independent = panel.reduce((s, row) => s + (row.source === 'synthetic' ? row.weight : 0), 0);
+          assert.ok(independent >= 0.5 - 1e-12 && independent < 1);
+          const reference = runGeneticAlgorithm(trial);
+          assert.deepEqual(result.formation, reference.formation);
+          assert.equal(result.winRate, reference.winRate);
           assert.equal(result.intelligence?.observationCount, 2);
           assert.ok(result.intelligence!.historicalOpponents > 0);
           assert.equal(result.diagnostics?.historicalStarts, 0);
