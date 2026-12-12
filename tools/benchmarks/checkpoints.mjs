@@ -35,7 +35,7 @@ try {
       'if (battlesSimulated >= (deadline === trainDeadline ? 84 : 120)) return null;');
     deploy = (await load('ga.ts')).runGeneticAlgorithm;
     tune = legacy ? (await load('pso.ts')).runDualPSO : (await load('optimization/sharedPso.ts')).runSharedPSO;
-  } else if (version !== 'live') throw Error('Expected a605589, 965fe62 or live');
+  } else if (version !== 'live' && version !== 'corrected') throw Error('Expected a605589, 965fe62, live or corrected');
   for (let i = +start; i < +start + +count; i++) {
     const year = 1 + (i + Math.floor(i / 10)) % 5;
     const scene = benchmarkScenario('holdout', year, ARCHETYPES[i % 10], 40 + Math.floor(i / 10));

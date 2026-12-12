@@ -547,6 +547,74 @@ void sequence(std::ostream& out, Fixture f, int cap, std::string_view arm) {
     }
 }
 
+
+// Learn from two past identical deployments. The next encounter either repeats
+// the old board exactly or switches to an unseen roster. No current-board input.
+void recurring(std::ostream& out, Fixture f, int cap) {
+    auto& prior = f.history.back();
+    prior.epoch = 3;
+    f.history[1] = prior;
+    f.history[1].epoch = 2;
+    f.history[1].seed += 5917;
+    const auto past = simulate(prior.battlefield, f.history[1].seed, {}, {});
+    f.history[1].winner = past.winner;
+    f.history[1].player_hp_fraction = past.remaining_hp_fraction[0];
+    f.history[1].opponent_hp_fraction = past.remaining_hp_fraction[1];
+    f.field.battle.player = prior.battlefield.player;
+    auto g = f.options(cap);
+    g.history.erase(g.history.begin());
+    g.behavior = model_player(g.history);
+    auto blind = g;
+    blind.history.clear();
+    blind.behavior.reset();
+    const auto emit = [&](std::string_view label, const Search& s) {
+        Row row(out, f.id, label);
+        row.str("repeat", code(prior.battlefield.player));
+        s.write(row);
+        final_panel(f, s.result.formation).write(row);
+        row.add("switch", transfer(f, s.result.formation));
+    };
+    Search fresh(blind);
+    emit("reset", fresh);
+    emit("repeat", Search(g));
+
+    // Validate a previous GA winner from an independent search stream.
+    blind.seed += 48317;
+    Search old(blind);
+    auto record = prior;
+    record.battlefield.opponent = old.result.formation;
+    const auto result = simulate(record.battlefield, record.seed, {}, {});
+    record.winner = result.winner;
+    record.player_hp_fraction = result.remaining_hp_fraction[0];
+    record.opponent_hp_fraction = result.remaining_hp_fraction[1];
+    EpochSearchOptions review{};
+    review.epoch_records = {record};
+    review.source_epoch = 3;
+    review.now = 3;
+    review.limits.deterministic = true;
+    // Archive assessment costs 20 or 40 battles. Do not promote a full policy.
+    review.limits.max_battles = 40;
+    review.budget_ms = std::numeric_limits<double>::infinity();
+    const auto update = evaluate_epoch_strategy(review);
+    Row row(out, f.id, "elite");
+    row.add("evaluated", update.review.archive_evaluated);
+    row.add("validated", update.review.archive_validated);
+    row.add("review", update.battles);
+    row.add("previousGa", old.result.battles);
+    row.str("prior", code(old.result.formation));
+    if (update.review.archive_validated) {
+        const auto& entry = update.candidate_archive.front();
+        final_panel(f, entry.formation).write(row);
+        row.add("switch", transfer(f, entry.formation));
+        row.add("same", final_panel(f, fresh.result.formation).wins);
+        g.elites = update.candidate_archive;
+        Search reuse(g);
+        row.add("starts", reuse.result.historical_starts);
+        row.add("withElite", final_panel(f, reuse.result.formation).wins);
+        row.add("ga", reuse.result.battles);
+    }
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -573,6 +641,7 @@ int main(int argc, char** argv) {
                 if (suite == "strategy") strategy(out, f, cap);
                 else if (suite == "tactics" || suite == "confirm") tactics(out, f, cap, suite == "confirm");
                 else if (suite == "counter") counters(out, f, cap);
+                else if (suite == "recurring") recurring(out, f, cap);
                 else if (suite == "learning") {
                     for (auto arm : {"reset", "retain", "observations"}) sequence(out, f, cap, arm);
                 } else throw std::runtime_error("unknown suite");

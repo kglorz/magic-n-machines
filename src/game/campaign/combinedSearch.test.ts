@@ -7,11 +7,48 @@ import { benchmarkScenario } from '../engine/optimization/benchmarkScenarios';
 import { tacticalProfileIdentity } from '../engine/optimization/sharedTacticalMemory';
 import { createInitialCampaignState } from '../engine/persistence';
 import { runCampaignSearch } from './combinedSearch';
+import { createYearLog } from './progression';
 
 function opening(kind: 'infiltration' | 'area') {
   const field = benchmarkScenario('training', 1, kind);
   return { ...createInitialCampaignState(true), epoch: 5, playerFormation: field.playerFormation, battleSeed: field.seed };
 }
+
+test('only corroborated prior openings reach an empty GA panel and a change stops reuse', async () => {
+  const state = opening('area');
+  const prior = benchmarkScenario('archive', 1, 'ranged');
+  const record = (epoch: number) => {
+    const seed = prior.seed + epoch;
+    return createYearLog({ ...state, ...prior, epoch, battleSeed: seed }, runBattleSimulation({ ...prior, seed }));
+  };
+  const a = record(3);
+  const b = record(4);
+  b.playerFormation.reverse();
+  const check = async (history: typeof state.trainingHistory, expected: number) => {
+    const stop = new Error('captured deployment input');
+    await assert.rejects(runCampaignSearch({ ...state, trainingHistory: history }, {
+      difficulty: 'normal', applyToPlayer: true, signal: new AbortController().signal,
+      async deploy(options) {
+        assert.equal('playerFormation' in options, false);
+        assert.equal(options.eliteStrategies?.length, 0);
+        assert.equal(options.observedHistory?.length ?? 0, expected);
+        if (expected) {
+          const result = framework().runGA({ ...options, deterministicSearch: true, maxBattles: 96 }, undefined);
+          assert.equal(result.intelligence?.observationCount, 2);
+          assert.ok(result.intelligence!.historicalOpponents > 0);
+          assert.equal(result.diagnostics?.historicalStarts, 0);
+        }
+        throw stop;
+      },
+      tune: async () => assert.fail('deployment was stopped'),
+    }), error => error === stop);
+  };
+  await check([a, b], 2);
+  await check([a, { ...b, playerFormation: state.playerFormation }], 0);
+  await check([a, { ...b, formationBattlefieldVersion: 0 }], 0);
+  await check([a, a], 0);
+  await check([a, record(5)], 0);
+});
 
 for (const applyToPlayer of [true, false]) {
   test(`combined campaign uses one GA and one shared search with player tactics ${applyToPlayer}`, async () => {
