@@ -73,10 +73,14 @@ test('centralized casting config enforces exact table durations, phases, and Hum
   assert.equal(getClassAbilityCastConfig('archer', 'super').movementLockDurationMs, 450);
   assert.equal(getClassAbilityCastConfig('mage', 'passive').locksMovement, false);
   assert.equal(getClassAbilityCastConfig('mage', 'super').movementLockDurationMs, 600);
-  assert.equal(COMBAT_RULES_VERSION, 11);
+  assert.equal(COMBAT_RULES_VERSION, 13);
 });
 
 test('stationary supers lock movement & basic attacks cleanly across all stationary classes, tiers, and both factions', () => {
+  const weights = getDefaultPSOProfile();
+  weights.barbarian.p_cleave = 0;
+  weights.archer.p_volley = 0;
+  weights.mage.p_freeze = 0;
   const cases: Array<{ classId: UnitClassId; expectedTicks: number; tier: Tier }> = [
     { classId: 'knight', expectedTicks: 8, tier: 1 },
     { classId: 'knight', expectedTicks: 8, tier: 2 },
@@ -93,25 +97,35 @@ test('stationary supers lock movement & basic attacks cleanly across all station
   ];
 
   for (const { classId, expectedTicks, tier } of cases) {
-    // Place mirror frontline/backline with Overclock so supers trigger reliably across all tiers
+    // Each caster starts charged with its own stationary enemy in range.
     const player = [
       unit('p_caster', classId, tier, 2, 3),
-      unit('p_guard', 'knight', 3, 2, 2),
-      unit('p_guard2', 'knight', 3, 2, 4),
+      unit('p_target', 'knight', 3, 6, 3),
+      unit('p_target2', 'knight', 3, 7, 2),
+      unit('p_target3', 'knight', 3, 7, 4),
     ];
     const ai = [
       unit('a_caster', classId, tier, 7, 3),
-      unit('a_guard', 'knight', 3, 7, 2),
-      unit('a_guard2', 'knight', 3, 7, 4),
+      unit('a_target', 'knight', 3, 3, 3),
+      unit('a_target2', 'knight', 3, 2, 2),
+      unit('a_target3', 'knight', 3, 2, 4),
     ];
     const res = runBattleSimulation({
       playerFormation: player,
       aiFormation: ai,
       seed: 42 + tier,
-      isOverclock: true,
+      playerWeights: weights,
+      aiWeights: weights,
+      isOverclock: false,
       recordSnapshots: true,
       recordLogs: true,
       recordTelemetry: true,
+      trainingDemo: { maxTicks: 45, unitOverrides: {
+        ...Object.fromEntries([...player, ...ai].filter(({ id }) => id.includes('_target'))
+          .map(({ id }) => [id, { def: 0, allowMove: false, allowBasicAttack: false, allowSuper: false }])),
+        p_caster: { energy: CLASS_DEFS[classId].energyCost, initialActionCooldownTicks: 1 },
+        a_caster: { energy: CLASS_DEFS[classId].energyCost, initialActionCooldownTicks: 1 },
+      } },
     });
 
     const snaps = res.snapshots!;
@@ -383,20 +397,28 @@ test('Assassin & .exe receive zero cast movement locks across Tiers 1-3 and pres
 
 test('Dominion does not extend cast locks, cast lock is not counted as CC/MVP, and death & Sudden Death clear activeCast', () => {
   // 2 Dominion allies (Knight + Mage = rank 2 Dominion -> +15% CC duration)
+  const weights = getDefaultPSOProfile();
+  weights.mage.p_freeze = 0;
   const domRes = runBattleSimulation({
     playerFormation: [
       unit('p_mage', 'mage', 2, 1, 3),
-      unit('p_knight', 'knight', 2, 2, 3),
+      unit('p_knight', 'knight', 2, 0, 5),
     ],
     aiFormation: [
-      unit('a_knight', 'knight', 3, 7, 3),
-      unit('a_arch1', 'archer', 2, 9, 1),
-      unit('a_arch2', 'archer', 2, 9, 5),
+      unit('a_knight', 'knight', 3, 4, 3),
+      unit('a_arch1', 'archer', 2, 4, 0),
     ],
     seed: 14,
+    playerWeights: weights,
     isOverclock: true,
     recordSnapshots: true,
     recordTelemetry: true,
+    trainingDemo: { maxTicks: 60, unitOverrides: {
+      p_mage: { energy: 6, hp: 10, allowMove: false, initialActionCooldownTicks: 1 },
+      p_knight: { allowMove: false, allowBasicAttack: false },
+      a_knight: { allowMove: false, allowBasicAttack: false },
+      a_arch1: { allowMove: false, atk: 100, initialActionCooldownTicks: 4 },
+    } },
   });
 
   // Mage super lock stays 12 ticks (600ms), NOT extended by Dominion +15%

@@ -54,7 +54,7 @@ cmake --build build/framework/native --parallel
 ctest --test-dir build/framework/native --output-on-failure
 node --import tsx tools/benchmarks/frameworkParity.ts build/framework/native/mnm_parity_probe.exe
 ./build/framework/native/mnm_benchmarks.exe --benchmark_out=build/framework/native/measurements.json --benchmark_out_format=json
-npm run benchmark:combat -- --compare framework/tests/fixtures/rules-11-combat-reference.json
+npm run benchmark:combat -- --rules-11 --compare framework/tests/fixtures/rules-11-combat-reference.json
 ```
 
 The `native-debug` and `native-release` presets use Ninja and run from `framework/`. The `native-sanitizers` preset enables address and undefined-behavior checks with a supported native GCC or Clang setup. On Windows, use a supported toolchain with the sanitizer runtimes installed. Omit the two Google targets when only the dependency-free probe is needed. For installed GoogleTest and Google Benchmark packages, use `MNM_FETCH_DEPS=OFF` and provide their locations in `CMAKE_PREFIX_PATH`.

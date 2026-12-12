@@ -3,7 +3,7 @@ import test from 'node:test';
 import { vectorToDirection8 } from '../../engine/directions';
 import { getFireballSpreadHexes } from '../../engine/boardEffects';
 import { getPlaybackEndIndex, getPlaybackSnapshot } from '../components/battlePlayback';
-import { CLASS_BALANCE, CLASS_DEFS, getArcherRamp, getArcherSuper, UNIT_CLASS_IDS } from './classes';
+import { CLASS_BALANCE, CLASS_DEFS, getArcherRamp, getArcherSuper, getDefaultPSOProfile, UNIT_CLASS_IDS } from './classes';
 import { axialToOffset, getArcherBarrageRays, hexDistance, isValidHex, offsetToAxial, pixelToAxial, axialToUnitXY } from './hex';
 import { getUnitLiveSkillStatus } from './skillIndicators';
 import { previewArcherBarrage, previewOpeningArcherBarrage, runBattleSimulation } from './simulator';
@@ -122,38 +122,24 @@ for (const [tier, seed] of [[1, 1], [2, 13], [3, 7]] as const) {
 
 for (const tier of [1, 2, 3] as const) {
   test(`T${tier} Archer deterministically casts and hits Piercing/Rail Barrage at 5 and 6 hexes`, () => {
-    const playerFormation = [
-      unit('p_arch', 'archer', tier, 0, 3),
-      unit('p_k1', 'knight', 3, 2, 3),
-      unit('p_k2', 'knight', 3, 2, 2),
-      unit('p_k3', 'knight', 3, 2, 4),
-    ];
-    const aiFormation = [
-      unit('a_k1', 'knight', 1, 7, 3),
-      unit('a_m1', 'mage', 3, 8, 3),
-      unit('a_m2', 'mage', 3, 9, 3),
-    ];
-    const result = runBattleSimulation({
-      playerFormation, aiFormation, seed: 1, isOverclock: true, recordSnapshots: true, recordLogs: true,
-    });
-    const casts = result.logs.filter((entry) => entry.sourceId === 'p_arch' && entry.archerBarrage);
-    assert.ok(casts.length > 0);
-    const hitDistances = new Set<number>();
-    const aimDistances = new Set<number>();
-    for (const cast of casts) {
+    const weights = getDefaultPSOProfile();
+    weights.archer.p_volley = 0;
+    for (const distance of [5, 6]) {
+      const result = runBattleSimulation({
+        playerFormation: [unit('p_arch', 'archer', tier, 2, 3)],
+        aiFormation: [unit('target', 'mage', 1, 2 + distance, 3)],
+        playerWeights: weights, seed: 1, isOverclock: false, recordSnapshots: true, recordLogs: true,
+        trainingDemo: { maxTicks: 12, unitOverrides: {
+          p_arch: { energy: 6, allowMove: false, initialActionCooldownTicks: 1 },
+          target: { hp: 50, allowMove: false, allowBasicAttack: false, allowSuper: false },
+        } },
+      });
+      const cast = result.logs.find((entry) => entry.sourceId === 'p_arch' && entry.archerBarrage);
+      assert.ok(cast, `T${tier} should cast Barrage at ${distance} hexes`);
       const { origin, aim, hitsByTarget } = cast.archerBarrage!;
-      aimDistances.add(hexDistance(origin, aim));
-      for (const hit of hitsByTarget) {
-        const d = hexDistance(origin, hit);
-        assert.ok(d <= 6);
-        hitDistances.add(d);
-      }
+      assert.equal(hexDistance(origin, aim), distance);
+      assert.ok(hitsByTarget.some((hit) => hit.targetId === 'target' && hexDistance(origin, hit) === distance));
     }
-    assert.ok(hitDistances.has(6), `Expected T${tier} Barrage to hit a 6-hex distant enemy, got [${[...hitDistances]}]`);
-    assert.ok(
-      hitDistances.has(5) || aimDistances.has(5) || hitDistances.has(4),
-      `Expected T${tier} Barrage to engage at range 4–6, got hits=[${[...hitDistances]}] aims=[${[...aimDistances]}]`
-    );
   });
 }
 
@@ -183,9 +169,14 @@ test('barrage preview uses the bounded hex geometry and rejects an out-of-range 
 });
 
 test('crowd control leaves Archer stacks in place', () => {
-  const playerFormation = [unit('p', 'archer', 3, 2, 3), unit('p1', 'knight', 3, 2, 2), unit('p2', 'knight', 3, 2, 4)];
-  const aiFormation = [unit('a0', 'mage', 3, 7, 3), unit('a1', 'mage', 3, 7, 2), unit('a2', 'knight', 3, 7, 4)];
-  const result = runBattleSimulation({ playerFormation, aiFormation, seed: 7, isOverclock: true, recordSnapshots: true });
+  const result = runBattleSimulation({
+    playerFormation: [unit('p', 'archer', 3, 2, 3)], aiFormation: [unit('mage', 'mage', 3, 5, 3)],
+    seed: 7, isOverclock: false, recordSnapshots: true,
+    trainingDemo: { maxTicks: 120, unitOverrides: {
+      p: { allowMove: false, allowSuper: false, initialActionCooldownTicks: 1, basicAttackIntervalTicks: 5 },
+      mage: { allowMove: false, allowBasicAttack: false, maxHp: 500, energy: 6, initialActionCooldownTicks: 35 },
+    } },
+  });
   const frames = result.snapshots!.map((snapshot) => snapshot.units.find((u) => u.id === 'p')!);
   const frozenTick = frames.findIndex((frame, i) => i > 0 && frame.freezeTicks > 0 && frames[i - 1].atkSpeedStacks > 0);
   assert.ok(frozenTick > 0);
@@ -274,7 +265,7 @@ test('Z4P fires two beams for one basic attack and its super reuses the Mage con
     const knightAfter = frame.units.find((u) => u.id === knight.id)!;
     assert.equal(frame.units.length, 2);
     assert.equal(mageAfter.attackCount, 1);
-    assert.equal(mageAfter.energy, 1);
+    assert.equal(mageAfter.energy, CLASS_BALANCE.mageStartingMana + 1);
     assert.equal(knightAfter.damageTaken, Math.max(1, (first.type === 'crit' ? Math.ceil(mageAfter.atk * 1.5) : mageAfter.atk) - knightAfter.def));
     assert.equal(frame.effects.filter((fx) => fx.type === 'projectile' && fx.team === team).length, 1);
     assert.equal(frame.effects.find((fx) => fx.type === 'projectile' && fx.team === team)?.projectileStyle,

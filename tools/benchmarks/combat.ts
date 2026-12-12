@@ -4,7 +4,7 @@ import { performance } from 'node:perf_hooks';
 
 import { runBattleSimulation } from '../../src/game/engine/simulator';
 import { deploymentHex } from '../../src/game/engine/hex';
-import { getDefaultPSOProfile, withGameplayChanges } from '../../src/game/engine/classes';
+import { getDefaultPSOProfile, RULES_11_CHANGES, RULES_12_CHANGES, withGameplayChanges } from '../../src/game/engine/classes';
 import { runGeneticAlgorithm } from '../../src/game/engine/ga';
 import { runDualPSO } from '../../src/game/engine/pso';
 import type { Team, UnitClassId } from '../../src/game/engine/types';
@@ -74,11 +74,15 @@ function runBenchmark(original: boolean) {
 
 const args = process.argv.slice(2);
 const original = args.includes('--original');
-const [flag, referencePath, ...extra] = args.filter((arg) => arg !== '--original');
-if (extra.length || (flag !== undefined && (flag !== '--compare' || !referencePath))) {
-  throw new Error('Usage: npm run benchmark:combat -- [--original] [--compare path/to/report.json]');
+const rules11 = args.includes('--rules-11');
+const rules12 = args.includes('--rules-12');
+const [flag, referencePath, ...extra] = args.filter((arg) => !['--original', '--rules-11', '--rules-12'].includes(arg));
+if (Number(original) + Number(rules11) + Number(rules12) > 1 || extra.length ||
+  (flag !== undefined && (flag !== '--compare' || !referencePath))) {
+  throw new Error('Usage: npm run benchmark:combat -- [--original | --rules-11 | --rules-12] [--compare path/to/report.json]');
 }
-const report = original ? withGameplayChanges([], () => runBenchmark(true)) : runBenchmark(false);
+const historical = original ? [] : rules11 ? RULES_11_CHANGES : rules12 ? RULES_12_CHANGES : null;
+const report = historical ? withGameplayChanges(historical, () => runBenchmark(original)) : runBenchmark(false);
 console.log(JSON.stringify(report, null, 2));
 if (referencePath) {
   const reference = JSON.parse(readFileSync(referencePath, 'utf8').replace(/^\uFEFF/, '')) as typeof report;

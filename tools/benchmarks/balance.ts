@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { activeCombatRulesVersion, GAMEPLAY_CHANGES, getDefaultPSOProfile, UNIT_CLASS_IDS, withGameplayChanges, type GameplayChange } from '../../src/game/engine/classes';
+import { activeCombatRulesVersion, GAMEPLAY_CHANGES, getDefaultPSOProfile, RULES_11_CHANGES, RULES_12_CHANGES, UNIT_CLASS_IDS, withGameplayChanges, type GameplayChange } from '../../src/game/engine/classes';
 import { getInvestedValor, getUpgradeCostToNextTier, validateFormation, YEAR_SCHEDULE } from '../../src/game/engine/economy';
 import { runGeneticAlgorithm } from '../../src/game/engine/ga';
 import { BATTLEFIELD_CONFIG, deploymentDepth, deploymentHex, getTeamHexes } from '../../src/game/engine/hex';
@@ -38,6 +38,8 @@ const profiles: Record<string, ReturnType<typeof profile>> = {
   'opponent-model': profile([], true),
   ga: profile([], false, true),
   pso: profile([], false, false, true),
+  'rules-11': profile(RULES_11_CHANGES, true, true, true),
+  'rules-12': profile(RULES_12_CHANGES, true, true, true),
   complete: profile(GAMEPLAY_CHANGES, true, true, true),
 };
 
@@ -61,7 +63,9 @@ const simulations = positiveCount(cli.simulations, 'simulations');
 const optimizationTrials = positiveCount(cli['optimization-trials'], 'optimization-trials');
 const selectedProfiles = [...new Set(cli.profiles.split(','))];
 if (selectedProfiles.some((name) => !Object.hasOwn(profiles, name))) throw Error(`Unknown profile in ${cli.profiles}`);
-if (!['combat', 'mirrors', 'optimizers', 'all'].includes(cli.suite)) throw Error('Use --suite combat, mirrors, optimizers, or all');
+if (!['combat', 'mirrors', 'optimizers', 'protection', 'all'].includes(cli.suite)) {
+  throw Error('Use --suite combat, mirrors, optimizers, protection, or all');
+}
 
 function formation(name: string, team: Team, capacity: number, budget: number, layout: number, tall: boolean): PlacedUnit[] {
   const units = rosters[name].slice(0, capacity).map((classId, index): PlacedUnit => ({
@@ -141,7 +145,62 @@ function sideMetrics(result: BattleResult, side: Team) {
     firstSuperMs: Number.isFinite(firstSuper) ? firstSuper : null, ccInflictedMs: teams[side].ccInflictedMs,
     ccReceivedMs: total('ccReceivedMs'), stealthMs: total('totalStealthMs'), frenzyMs: total('frenzyMs'),
     synergyMana: total('vanguardManaGained'), moves: total('voluntaryMoves'), idleMs: total('idleMs'),
+    knightAllyShieldGranted: total('shieldGrantedAllies'), knightAllyShieldAbsorbed: total('shieldAbsorbedForAllies'),
   };
+}
+
+function protectionTrials() {
+  const trials = [];
+  const capacity = 5;
+  const valor = getUpgradeCostToNextTier(1) + getUpgradeCostToNextTier(2);
+  for (const roster of ['screened', 'knight-mage']) {
+    for (const opponent of ['assassin', 'barbarian', 'balanced', 'screened', 'knight-mage']) {
+      for (let n = 0; n < simulations; n++) {
+        const pair = Math.floor(n / 2);
+        const side: Team = n % 2 ? 'ai' : 'player';
+        const other: Team = side === 'player' ? 'ai' : 'player';
+        const protectedArmy = formation(roster, side, capacity, 0, pair % layoutRows.length, false);
+        protectedArmy.find((unit) => unit.classId === 'knight')!.tier = 3;
+        const opponents = formation(opponent, other, capacity, valor, (pair + 1) % layoutRows.length, true);
+        for (const [army, team] of [[protectedArmy, side], [opponents, other]] as const) {
+          if (validateFormation(army, team, capacity, valor).length || getInvestedValor(army) !== valor) {
+            throw Error('Protection benchmark requires equal legal Valor investments');
+          }
+        }
+        const result = runBattleSimulation({
+          ...statsOnly, recordSnapshots: true, seed: trialSeed(pair, 41), isOverclock: false,
+          playerFormation: side === 'player' ? protectedArmy : opponents,
+          aiFormation: side === 'ai' ? protectedArmy : opponents,
+          playerFaction: pair % 2 ? 'machine' : 'magic',
+        });
+        const ranged = result.telemetry!.units.filter((unit) =>
+          unit.team === side && (unit.classId === 'mage' || unit.classId === 'archer'));
+        const mages = ranged.filter((unit) => unit.classId === 'mage').map((unit) => ({
+          firstSuperMs: unit.firstSuperMs ?? null, diedBeforeFirstSuper: unit.firstSuperMs == null && !unit.survived,
+        }));
+        const rangedIds = new Set(ranged.map((unit) => unit.id));
+        const shieldedRanged = new Set<string>();
+        let firstRangedDeathMs: number | null = null;
+        let firstRangedShieldMs: number | null = null;
+        for (const snap of result.snapshots!) {
+          for (const unit of snap.units) {
+            if (!rangedIds.has(unit.id)) continue;
+            if (!unit.alive) firstRangedDeathMs ??= snap.elapsedMs;
+            if (unit.alive && unit.shield > 0) {
+              shieldedRanged.add(unit.id);
+              firstRangedShieldMs ??= snap.elapsedMs;
+            }
+          }
+        }
+        trials.push({ roster, opponent, side, seed: result.seed, winner: result.winner, durationMs: result.durationMs,
+          suddenDeath: result.telemetry!.enteredSuddenDeath, mages, rangedCount: ranged.length,
+          shieldedRangedCount: shieldedRanged.size, firstRangedShieldMs, firstRangedDeathMs,
+          shieldGranted: sideMetrics(result, side).knightAllyShieldGranted,
+          shieldAbsorbed: sideMetrics(result, side).knightAllyShieldAbsorbed });
+      }
+    }
+  }
+  return trials;
 }
 
 function record(result: BattleResult, settings: Pick<Trial, 'profile' | 'matchup' | 'method' | 'year' | 'capacity' | 'valor'
@@ -303,6 +362,12 @@ const output = resolve(cli.output);
 mkdirSync(output, { recursive: true });
 for (const name of selectedProfiles) {
   const config = profiles[name];
+  if (cli.suite === 'protection') {
+    const trials = withGameplayChanges(config.changes, protectionTrials);
+    writeFileSync(resolve(output, `${name}-protection.json`), JSON.stringify({ profile: name, trials }));
+    console.log(JSON.stringify({ profile: name, protectionTrials: trials.length }));
+    continue;
+  }
   const trials: Trial[] = [];
   withGameplayChanges(config.changes, () => {
     if (cli.suite === 'all' || cli.suite === 'combat') combat(name, trials);

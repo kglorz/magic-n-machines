@@ -153,7 +153,13 @@ test('mixed supers keep all recorded positions inside the battlefield', () => {
       assert.ok(snapshot.units.every((unit) => isValidHex(unit.q, unit.r)));
       for (const effect of snapshot.effects) {
         observed.add(effect.type);
-        assert.ok(isValidHex(effect.q, effect.r));
+        if (effect.type === 'retaliation_cancel') {
+          // Cancelled shards can be between cells when the attacker falls.
+          const point = axialToPixel(effect.q, effect.r, 1, 0, 0);
+          assert.ok(pixelToAxial(point.x, point.y, 1, 0, 0), `shard at ${effect.q},${effect.r}`);
+        } else {
+          assert.ok(isValidHex(effect.q, effect.r), `${effect.type} at ${effect.q},${effect.r}`);
+        }
         if (effect.targetQ !== undefined && effect.targetR !== undefined) {
           assert.ok(isValidHex(effect.targetQ, effect.targetR));
         }

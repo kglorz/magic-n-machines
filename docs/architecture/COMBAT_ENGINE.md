@@ -29,6 +29,10 @@ From rules version 11, two eligible units activate Rank 2. Rank 3 needs three or
 | Archer Tier I ATK and attacks per ramp stack | 10 ATK, 3 attacks | 11 ATK, 2 attacks |
 | Mage Mana | 7 | 6 |
 
-The simulator uses the same tables for Humanity and Machines. Opening Vanish lasts 2 s at Tier I and 2.5 s at higher tiers. Frenzy still triggers once below half HP for seven seconds. Tier multipliers, upgrade refunds, battlefield geometry, cast windows, and the 30-second Sudden Death transition retain their established rules.
+The simulator uses the same tables for Humanity and Machines. In rules 12, opening Vanish lasts up to 2 s at Tier I and 2.5 s at higher tiers. It ends after the first resolved basic or Super hit, including a fully absorbed hit. Damage resolution can award fresh kill invisibility before the opening timer clears. Tier III resolves its reserved clone strikes as a batch and grants one kill refund and one Vanish activation.
+
+Mage starts with 2 of 6 Mana before Training Grounds overrides. In rules 13, Knights advance and attack by default. A Knight can temporarily redirect to a visible threat to an Archer or Mage when it can reach melee in two ordinary steps. One hit before taunt, it can take a single step that improves coverage while preserving a credible incoming attack. The Knight resumes frontline engagement when the threat ends or the response is no longer useful. Hostile taunts and ordinary movement and attack restrictions still apply. Hidden enemies can block an attempted step at execution without influencing the planned route.
+
+The Tier III Knight super applies its personal shield and can raise one eligible ally's shield to 20% of the caster's maximum HP within five hexes. The simulator ranks eligible allies by effective HP percentage, current HP, and unit ID. A target pulse plays at resolution. Reflection on a recipient's existing self-shield retains its own timer and absorption attribution. Rules 10, 11, and 12 remain available for historical comparisons. [Rules 12 measurements](BALANCE_RULES_12.md)
 
 Run the [deterministic benchmark](../development/TESTING_GUIDE.md#compare-seeded-combat) when touching tick order, target filters, damage, balance definitions, recording or RNG calls.

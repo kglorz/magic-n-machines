@@ -6,7 +6,7 @@ import { CLASS_BALANCE, CLASS_DEFS, COMBAT_RULES_VERSION, getDefaultPSOProfile }
 import { runGeneticAlgorithm } from './ga';
 import { BATTLEFIELD_CONFIG, hexDistance, hexKey, hexNeighbors, offsetToAxial } from './hex';
 import { runDualPSO } from './pso';
-import { runBattleSimulation } from './simulator';
+import { runBattleSimulation, type TrainingDemoUnitOverride } from './simulator';
 import type { BattleResult, PlacedUnit, Tier } from './types';
 
 function unit(id: string, classId: PlacedUnit['classId'], tier: Tier, col: number, row: number): PlacedUnit {
@@ -41,16 +41,30 @@ function unitAtTick(result: BattleResult, id: string, tick: number) {
   return state;
 }
 
+function stagedFight(player: PlacedUnit[], ai: PlacedUnit[], overrides: Record<string, TrainingDemoUnitOverride>,
+  seed = 3, maxTicks = 70, snapshots = true, logs = true) {
+  const weights = getDefaultPSOProfile();
+  weights.assassin.p_shadowSlash = 0;
+  weights.barbarian.p_cleave = 0;
+  return runBattleSimulation({
+    playerFormation: player, aiFormation: ai, seed, isOverclock: false, playerWeights: weights, aiWeights: weights,
+    recordSnapshots: snapshots, recordLogs: logs,
+    trainingDemo: { maxTicks, unitOverrides: Object.fromEntries([...player, ...ai].map(({ id }) => [id, {
+      allowMove: false, allowBasicAttack: false, allowSuper: false, ...overrides[id],
+    }])) },
+  });
+}
+
+const chargedAssassin = { energy: 5, allowSuper: true, initialActionCooldownTicks: 3 };
+
 for (const tier of [1, 2, 3] as const) {
   test(`T${tier} Assassin begins with the exact opening Vanish duration and zero Mana`, () => {
     const durationTicks = Math.round(
       (tier === 1 ? CLASS_BALANCE.assassinOpenStealthSecT1 : CLASS_BALANCE.assassinOpenStealthSecT2) * 20
     );
     const assassin = unit('p_assassin', 'assassin', tier, 2, 3);
-    const result = fight({
-      player: [assassin],
-      ai: [unit('ai_knight', 'knight', 3, 6, 3)],
-    });
+    const result = stagedFight([assassin], [unit('ai_knight', 'knight', 3, 3, 3)],
+      { [assassin.id]: { allowBasicAttack: true, initialActionCooldownTicks: durationTicks + 4 } });
 
     const start = unitAtTick(result, assassin.id, 0);
     assert.equal(start.energy, 0);
@@ -62,10 +76,13 @@ for (const tier of [1, 2, 3] as const) {
     assert.ok(result.logs.some((entry) => entry.tick === 0 && entry.sourceId === assassin.id));
     assert.equal(unitAtTick(result, assassin.id, durationTicks - 1).initialVanishTicks, 1);
     assert.equal(unitAtTick(result, assassin.id, durationTicks).initialVanishTicks, 0);
+    const effects = result.snapshots!.flatMap((snapshot) => snapshot.effects);
+    assert.equal(new Set(effects.filter((effect) => effect.type === 'stealth_end').map((effect) => effect.id)).size, 1);
+    assert.ok(result.logs.some((entry) => entry.tick > durationTicks && entry.targetId === 'ai_knight'));
   });
 }
 
-test('basic attacks do not cancel opening invisibility, and its T2 ambush bonus is consumed once', () => {
+test('the first basic hit reveals after damage and consumes its T2 Ambush bonus once', () => {
   const assassinId = 'p_assassin';
   const result = fight({
     player: [unit(assassinId, 'assassin', 2, 2, 3)],
@@ -77,9 +94,13 @@ test('basic attacks do not cancel opening invisibility, and its T2 ambush bonus 
   );
   assert.ok(firstAttack, 'Assassin should perform a basic attack');
   const state = firstAttack.units.find((entry) => entry.id === assassinId)!;
-  assert.ok(state.initialVanishTicks > 0, 'opening invisibility must survive a basic attack');
+  assert.equal(state.initialVanishTicks, 0);
   assert.equal(state.vanishBonusReady, false, 'the first successful basic attack consumes the T2 bonus');
-  assert.equal(state.vanishTicks, state.initialVanishTicks);
+  assert.equal(state.vanishTicks, 0);
+  const events = result.logs.filter((entry) => entry.tick === firstAttack.tick && entry.sourceId === assassinId);
+  assert.ok(events[0].type === 'attack' || events[0].type === 'crit');
+  assert.match(events[1].message, /initial invisibility ends after a hit/);
+  assert.ok(firstAttack.effects.some((effect) => effect.type === 'stealth_end' && effect.sourceId === assassinId));
   const secondAttack = result.snapshots?.find((snapshot) =>
     snapshot.units.some((entry) => entry.id === assassinId && entry.attackCount === 2)
   );
@@ -93,6 +114,62 @@ test('basic attacks do not cancel opening invisibility, and its T2 ambush bonus 
     const expected = Math.max(1, raw * multiplier - target.def);
     assert.ok(Math.abs((after.damageDealt - before.damageDealt) - expected) < 1e-9);
   }
+});
+
+test('a fully absorbed basic hit reveals and spends the opening Ambush', () => {
+  const result = stagedFight([unit('assassin', 'assassin', 2, 2, 3)], [unit('shield', 'knight', 3, 3, 3)], {
+    assassin: { allowBasicAttack: true, initialActionCooldownTicks: 3 },
+    shield: { energy: 5, allowSuper: true, initialActionCooldownTicks: 1 },
+  });
+  const before = unitAtTick(result, 'shield', 2);
+  const hit = unitAtTick(result, 'shield', 3);
+  assert.equal(hit.hp, before.hp);
+  assert.ok(hit.shield < before.shield);
+  const assassin = unitAtTick(result, 'assassin', 3);
+  assert.equal(assassin.initialVanishTicks, 0);
+  assert.equal(assassin.vanishBonusReady, false);
+});
+
+for (const tier of [1, 2] as const) {
+  test(`T${tier} single Shadow Slash reveals on resolution and a kill preserves fresh stealth`, () => {
+    for (const hp of [150, 1]) {
+      const result = stagedFight([unit('assassin', 'assassin', tier, 2, 3)],
+        [unit('victim', 'mage', 1, 5, 3), unit('reserve', 'archer', 1, 9, 6)],
+        { assassin: chargedAssassin, victim: { hp, maxHp: 150, def: 0 } });
+      const cast = result.logs.find((log) => log.type === 'super' && log.sourceId === 'assassin')!;
+      assert.ok(cast);
+      const assassin = unitAtTick(result, 'assassin', cast.tick);
+      assert.equal(assassin.initialVanishTicks, 0);
+      assert.equal(assassin.killVanishTicks, hp === 1 ? (tier === 1 ? 20 : 30) : 0);
+      assert.equal(assassin.vanishBonusReady, tier === 2);
+      assert.equal(result.snapshots![cast.tick].effects.some((effect) => effect.type === 'stealth_end'), hp !== 1);
+    }
+  });
+}
+
+test('revealing on a movement tick rescales cooldown unless a kill preserves the speed boost', () => {
+  for (const hp of [150, 1]) {
+    const result = stagedFight([unit('assassin', 'assassin', 2, 2, 3)],
+      [unit('victim', 'mage', 1, 4, 3), unit('reserve', 'knight', 1, 9, 6)],
+      { assassin: { allowMove: true, allowBasicAttack: true }, victim: { maxHp: 150, hp } });
+    const snapshot = result.snapshots!.find((snap) => snap.units.some((entry) => entry.id === 'assassin' && entry.attackCount === 1))!;
+    const assassin = unitAtTick(result, 'assassin', snapshot.tick);
+    const previous = unitAtTick(result, 'assassin', snapshot.tick - 1);
+    const originalCooldown = hexDistance(assassin, previous) === 1 ? 5 : previous.moveCooldownTicks - 1;
+    assert.ok(originalCooldown > 0);
+    assert.equal(assassin.moveCooldownTicks, originalCooldown * (hp === 1 ? 1 : 2));
+    assert.equal(assassin.initialVanishTicks, 0);
+  }
+});
+
+test('an attempted super without a landing retains the opening timer', () => {
+  const target = unit('corner', 'knight', 1, 0, 0);
+  const result = stagedFight([unit('assassin', 'assassin', 3, 2, 0),
+    ...hexNeighbors(target.q, target.r).map((hex, index) => ({ ...unit(`block${index}`, 'knight', 1, 0, 0), ...hex }))],
+    [target], { assassin: chargedAssassin }, 2, 10);
+  assert.equal(result.logs.some((entry) => entry.type === 'super'), false);
+  assert.equal(unitAtTick(result, 'assassin', 5).initialVanishTicks, 45);
+  assert.equal(unitAtTick(result, 'assassin', 5).energy, 5);
 });
 
 test('invisible Assassins are skipped as direct targets but remain vulnerable to Mage splash', () => {
@@ -118,21 +195,15 @@ test('invisible Assassins are skipped as direct targets but remain vulnerable to
 
 test('kill-triggered Vanish activates on kills and is independently cancelled by a later basic attack', () => {
   const assassinId = 'player_0';
-  const result = fight({
-    player: [
-      unit(assassinId, 'assassin', 3, 2, 3),
-      unit('player_1', 'assassin', 2, 0, 3),
-      unit('player_2', 'mage', 3, 2, 5),
-      unit('player_3', 'knight', 3, 1, 6),
-    ],
-    ai: [
-      unit('ai_0', 'assassin', 3, 6, 3),
-      unit('ai_1', 'barbarian', 3, 7, 6),
-      unit('ai_2', 'archer', 1, 7, 2),
-      unit('ai_3', 'assassin', 1, 6, 6),
-    ],
-    seed: 3,
-  });
+  const result = stagedFight([unit(assassinId, 'assassin', 3, 2, 3)],
+    [unit('a_fragile', 'archer', 1, 3, 3), unit('a_tank', 'knight', 1, 1, 3)],
+    { a_fragile: { hp: 1 }, player_0: { allowBasicAttack: true, basicAttackIntervalTicks: 5 } });
+  const kill = result.logs.find((log) => log.type === 'kill' && log.sourceId === assassinId)!;
+  const revealed = unitAtTick(result, assassinId, kill.tick);
+  assert.equal(revealed.initialVanishTicks, 0);
+  assert.equal(revealed.killVanishTicks, 30);
+  assert.equal(revealed.vanishBonusReady, true);
+  assert.ok(!result.snapshots![kill.tick].effects.some((effect) => effect.type === 'stealth_end'));
   const cancellation = result.logs.find((log) => log.sourceId === assassinId &&
     log.message.includes('loses kill-triggered invisibility after basic attack'));
   assert.ok(cancellation);
@@ -143,7 +214,7 @@ test('kill-triggered Vanish activates on kills and is independently cancelled by
   assert.equal(after.attackCount, before.attackCount + 1);
 });
 
-test('Shadow Slash cancels kill Vanish and preserves opening Vanish and Ambush', () => {
+test('Shadow Slash cancels existing kill Vanish and preserves the unused Ambush bonus', () => {
   const assassinId = 'p_1';
   const result = runBattleSimulation({
     playerFormation: [unit(assassinId, 'assassin', 3, 2, 3)],
@@ -168,7 +239,9 @@ test('Shadow Slash cancels kill Vanish and preserves opening Vanish and Ambush',
   const after = unitAtTick(result, assassinId, cast.tick);
   assert.ok(before.killVanishTicks > 1);
   assert.equal(before.energy, before.maxEnergy);
-  assert.equal(after.initialVanishTicks, before.initialVanishTicks - 1);
+  assert.equal(before.initialVanishTicks, 0);
+  assert.equal(after.initialVanishTicks, 0);
+  assert.equal(cast.shadowSlash.initialVanishActive, false);
   assert.ok(result.logs.some((log) => log.tick === cast.tick && log.sourceId === assassinId && log.message.includes('loses kill-triggered invisibility after Shadow Slash')));
   assert.equal(cast.shadowSlash.vanishTriggered, false);
   assert.equal(after.killVanishTicks, 0);
@@ -186,21 +259,9 @@ test('Shadow Slash cancels kill Vanish and preserves opening Vanish and Ambush',
 
 test('kill Vanish expires on its own timer and leaves ambush ready', () => {
   const assassinId = 'player_0';
-  const result = fight({
-    player: [
-      unit('player_0', 'assassin', 3, 2, 6),
-      unit('player_1', 'assassin', 2, 2, 4),
-      unit('player_2', 'archer', 3, 0, 5),
-      unit('player_3', 'knight', 3, 2, 0),
-    ],
-    ai: [
-      unit('ai_0', 'knight', 3, 6, 0),
-      unit('ai_1', 'barbarian', 3, 8, 0),
-      unit('ai_2', 'archer', 1, 6, 2),
-      unit('ai_3', 'archer', 1, 8, 6),
-    ],
-    seed: 6,
-  });
+  const result = stagedFight([unit(assassinId, 'assassin', 3, 2, 3)],
+    [unit('a_fragile', 'archer', 1, 3, 3), unit('a_tank', 'knight', 1, 1, 3)],
+    { a_fragile: { hp: 1 }, player_0: { allowBasicAttack: true, basicAttackIntervalTicks: 60 } });
   const expiry = result.logs.find((log) => log.sourceId === assassinId && log.message.includes('kill-triggered invisibility ends'));
   assert.ok(expiry);
   const activation = [...result.logs].reverse().find((log) =>
@@ -260,22 +321,9 @@ function fightAgainstAssassins(seed: number, snapshots = true, logs = true, over
 }
 
 test('Shadow Slash skips an invisible enemy within blink range', () => {
-  const result = fight({
-    player: [
-      unit('player_0', 'assassin', 3, 2, 1),
-      unit('player_1', 'assassin', 2, 0, 0),
-      unit('player_2', 'mage', 3, 1, 6),
-      unit('player_3', 'knight', 3, 2, 5),
-    ],
-    ai: [
-      unit('ai_0', 'assassin', 3, 5, 1),
-      unit('ai_1', 'barbarian', 3, 6, 1),
-      unit('ai_2', 'archer', 1, 7, 2),
-      unit('ai_3', 'archer', 1, 6, 2),
-    ],
-    seed: 20,
-    overclock: true,
-  });
+  const result = stagedFight([unit('player_0', 'assassin', 3, 2, 3)],
+    [unit('ai_0', 'assassin', 3, 5, 3), unit('ai_1', 'barbarian', 3, 6, 3)],
+    { player_0: chargedAssassin });
   const invisibleId = 'ai_0';
   const cast = result.logs.find((log) =>
     log.sourceId === 'player_0' &&
@@ -312,7 +360,13 @@ test('a blocked landing leaves full Mana available and the Assassin can still at
 });
 
 test('three simultaneous Shadow Slash strikes reserve distinct landings, relocate by HP removed, and refund once', () => {
-  const result = fightAgainstAssassins(7, true, true, true);
+  const run = (snapshots: boolean, logs: boolean) => stagedFight(
+    [unit('player_0', 'assassin', 3, 2, 3), unit('p_archer', 'archer', 1, 0, 6)],
+    [unit('a1', 'archer', 1, 5, 3), unit('a2', 'mage', 1, 5, 4), unit('a3', 'barbarian', 1, 4, 2),
+      unit('reserve', 'knight', 1, 9, 6)],
+    { player_0: chargedAssassin, a1: { hp: 5 }, a2: { hp: 20 }, a3: { hp: 25 } },
+    7, 15, snapshots, logs);
+  const result = run(true, true);
   const log = result.logs.find((entry) =>
     entry.sourceId === 'player_0' &&
     entry.shadowSlash &&
@@ -324,6 +378,9 @@ test('three simultaneous Shadow Slash strikes reserve distinct landings, relocat
   const before = unitAtTick(result, cast.assassinId, log.tick - 1);
   const after = unitAtTick(result, cast.assassinId, log.tick);
   assert.equal(cast.clones.length, 3);
+  assert.equal(cast.initialVanishActive, true);
+  assert.equal(after.initialVanishTicks, 0);
+  assert.ok(!result.snapshots![log.tick].effects.some((effect) => effect.type === 'stealth_end'));
   assert.equal(cast.criticalChance, 0.25);
   assert.equal(new Set(cast.clones.map(({ landingHex }) => hexKey(landingHex.q, landingHex.r))).size, 3);
   for (const clone of cast.clones) {
@@ -349,27 +406,27 @@ test('three simultaneous Shadow Slash strikes reserve distinct landings, relocat
   assert.equal(after.killVanishTicks, 30);
   assert.equal(after.vanishBonusReady, true);
   const events = result.logs.filter((entry) => entry.sourceId === after.id && entry.tick === log.tick);
+  const firstKill = events.findIndex((entry) => entry.type === 'kill');
+  assert.match(events[firstKill + 1].message, /initial invisibility ends after a hit/);
+  assert.ok(events.slice(firstKill + 2).some((entry) => entry.type === 'kill'));
   assert.equal(events.filter((entry) => entry.type === 'kill').length, cast.clones.filter((clone) => clone.killed).length);
   assert.ok(events.at(-1)?.message.includes('activates kill-triggered Shadow Veil'));
   assert.equal(events.filter((entry) => entry.message.includes('activates kill-triggered Shadow Veil')).length, 1);
   assert.deepEqual(result.snapshots![log.tick].effects.find((effect) => effect.shadowSlash?.assassinId === after.id)?.shadowSlash, cast);
-  assert.ok(result.snapshots!.every((snapshot) => snapshot.units.length === 8));
-  const headless = fightAgainstAssassins(7, false, false, true);
+  assert.ok(result.snapshots!.every((snapshot) => snapshot.units.length === 6));
+  const headless = run(false, false);
   assert.deepEqual(headless, { ...result, logs: [], snapshots: undefined });
 });
 
 test('a fully absorbed critical strike loses to a clone that removed HP', () => {
-  const result = fight({
-    player: [
-      unit('player_0', 'assassin', 3, 2, 0), unit('player_1', 'assassin', 2, 0, 2),
-      unit('player_2', 'archer', 3, 2, 6), unit('player_3', 'knight', 3, 2, 4),
-    ],
-    ai: [
-      unit('ai_0', 'knight', 3, 6, 6), unit('ai_1', 'barbarian', 3, 7, 2),
-      unit('ai_2', 'archer', 1, 6, 1), unit('ai_3', 'archer', 1, 8, 4),
-    ],
-    seed: 35,
-  });
+  const trial = (seed: number) => stagedFight([unit('player_0', 'assassin', 3, 2, 3)],
+    [unit('ai_0', 'knight', 3, 7, 3), unit('ai_1', 'barbarian', 3, 0, 3)],
+    { player_0: chargedAssassin, ai_0: { energy: 5, allowSuper: true, initialActionCooldownTicks: 1 } }, seed, 10);
+  // Screen a small fixed seed set for the critical branch. The nearer target
+  // is outside the opposing Knight's bubble range.
+  const result = Array.from({ length: 16 }, (_, i) => trial(i + 1)).find((battle) =>
+    battle.logs.some((entry) => entry.shadowSlash?.clones[0]?.critical))!;
+  assert.ok(result);
   const log = result.logs.find((entry) =>
     entry.sourceId === 'player_0' &&
     entry.shadowSlash &&
@@ -388,6 +445,25 @@ test('a fully absorbed critical strike loses to a clone that removed HP', () => 
   assert.ok(winner.actualHPDamage > 0);
   assert.equal(cast.winningCloneIndex, 1);
   assert.deepEqual(cast.finalPosition, winner.landingHex);
+});
+
+test('a lethal revealing clone keeps the Assassin hidden from later clone hit reactions', () => {
+  const result = stagedFight([unit('assassin', 'assassin', 3, 2, 3)],
+    [unit('victim', 'mage', 1, 5, 3), unit('knight', 'knight', 3, 4, 3)], {
+      assassin: chargedAssassin, victim: { hp: 1 }, knight: { incomingAttackCount: 4 },
+    }, 2, 6);
+  const log = result.logs.find((entry) => entry.shadowSlash)!;
+  assert.deepEqual(log.shadowSlash!.clones.map(({ targetId }) => targetId), ['victim', 'knight']);
+  assert.equal(log.shadowSlash!.clones[0].killed, true);
+  assert.equal(atHit('knight').incomingAttackCount, 5);
+  assert.equal(atHit('assassin').initialVanishTicks, 0);
+  assert.equal(atHit('assassin').killVanishTicks, 30);
+  assert.equal(atHit('assassin').tauntTicks, 0);
+  assert.equal(result.logs.filter((entry) => entry.message.includes('activates kill-triggered')).length, 1);
+
+  function atHit(id: string) {
+    return unitAtTick(result, id, log.tick);
+  }
 });
 
 test('Shadow Slash takes the three furthest eligible enemies and orders equal distances by ID', () => {
@@ -438,17 +514,8 @@ test('Shadow Slash takes the three furthest eligible enemies and orders equal di
 });
 
 test('a visible enemy six hexes from the cast origin is outside Shadow Slash range', () => {
-  const result = fight({
-    player: [
-      unit('player_0', 'assassin', 3, 2, 5), unit('player_1', 'mage', 3, 0, 5), unit('player_2', 'mage', 3, 1, 3),
-      unit('player_3', 'knight', 3, 1, 2), unit('player_4', 'mage', 3, 0, 0), unit('player_5', 'knight', 3, 1, 1),
-    ],
-    ai: [
-      unit('ai_0', 'assassin', 3, 6, 2), unit('ai_1', 'knight', 3, 6, 3), unit('ai_2', 'assassin', 3, 8, 1),
-      unit('ai_3', 'mage', 3, 7, 4), unit('ai_4', 'knight', 3, 6, 6), unit('ai_5', 'knight', 3, 8, 0),
-    ],
-    seed: 12, overclock: true,
-  });
+  const result = stagedFight([unit('player_0', 'assassin', 3, 2, 3)],
+    [unit('inside', 'knight', 3, 7, 3), unit('outside', 'mage', 3, 8, 3)], { player_0: chargedAssassin });
   const log = result.logs.find((entry) =>
     entry.sourceId === 'player_0' &&
     entry.shadowSlash &&
@@ -469,17 +536,10 @@ test('a visible enemy six hexes from the cast origin is outside Shadow Slash ran
 });
 
 test('a blocked enemy is skipped when another enemy has a free landing', () => {
-  const result = fight({
-    player: [
-      unit('player_0', 'assassin', 3, 1, 1), unit('player_1', 'assassin', 1, 0, 5), unit('player_2', 'barbarian', 2, 0, 0),
-      unit('player_3', 'knight', 1, 2, 2), unit('player_4', 'knight', 1, 0, 4), unit('player_5', 'knight', 1, 2, 5),
-    ],
-    ai: [
-      unit('ai_0', 'archer', 1, 6, 1), unit('ai_1', 'assassin', 1, 8, 2), unit('ai_2', 'knight', 1, 8, 1),
-      unit('ai_3', 'archer', 2, 7, 4), unit('ai_4', 'knight', 3, 7, 2), unit('ai_5', 'mage', 2, 7, 0),
-    ],
-    seed: 5, overclock: true,
-  });
+  const blocked = unit('blocked', 'knight', 1, 0, 0);
+  const result = stagedFight([unit('player_0', 'assassin', 3, 2, 0),
+    ...hexNeighbors(blocked.q, blocked.r).map((hex, index) => ({ ...unit(`p_${index}`, 'barbarian', 1, 0, 0), ...hex }))],
+  [blocked, unit('open', 'mage', 1, 5, 0)], { player_0: chargedAssassin });
   let blockedId: string | null = null;
   const log = result.logs.find((entry) => {
     if (entry.sourceId !== 'player_0' || !entry.shadowSlash) return false;
@@ -507,17 +567,10 @@ test('a blocked enemy is skipped when another enemy has a free landing', () => {
 });
 
 test('all shielded Shadow Slash strikes relocate to the first clone without granting Mana or Vanish', () => {
-  const result = fight({
-    player: [
-      unit('player_0', 'assassin', 3, 2, 1), unit('player_1', 'barbarian', 3, 1, 2),
-      unit('player_2', 'assassin', 3, 1, 5), unit('player_3', 'archer', 3, 2, 4),
-    ],
-    ai: [
-      unit('ai_0', 'knight', 3, 7, 4), unit('ai_1', 'knight', 3, 6, 2),
-      unit('ai_2', 'knight', 3, 7, 5), unit('ai_3', 'barbarian', 3, 8, 5),
-    ],
-    seed: 2, overclock: true,
-  });
+  const shield = { energy: 5, allowSuper: true, initialActionCooldownTicks: 1 };
+  const result = stagedFight([unit('player_0', 'assassin', 3, 2, 3)],
+    [unit('ai_0', 'knight', 3, 6, 3), unit('ai_1', 'knight', 3, 5, 3)],
+    { player_0: chargedAssassin, ai_0: shield, ai_1: shield });
   const log = result.logs.find((entry) =>
     entry.sourceId === 'player_0' &&
     entry.shadowSlash &&
@@ -526,13 +579,14 @@ test('all shielded Shadow Slash strikes relocate to the first clone without gran
   );
   assert.ok(log?.shadowSlash);
   const cast = log.shadowSlash;
-  assert.equal(Math.round(cast.criticalChance * 100), 30);
+  assert.equal(Math.round(cast.criticalChance * 100), 20);
   assert.ok(cast.clones.every((clone) => clone.actualHPDamage === 0));
   assert.equal(cast.winningCloneIndex, 0);
   assert.deepEqual(cast.finalPosition, cast.clones[0].landingHex);
   assert.equal(cast.manaRefund, 0);
   assert.equal(cast.vanishTriggered, false);
   const after = unitAtTick(result, cast.assassinId, log.tick);
+  assert.equal(after.initialVanishTicks, 0);
   assert.equal(after.energy, 0);
   assert.equal(after.killVanishTicks, 0);
 });
@@ -594,21 +648,9 @@ test('the terminal clone animation advances without advancing combat state or ch
 
 test('invisible Assassins can take area damage and collision stuns', () => {
   const assassinId = 'player_0';
-  const result = fight({
-    player: [
-      unit('player_0', 'assassin', 3, 2, 6),
-      unit('player_1', 'assassin', 2, 0, 3),
-      unit('player_2', 'archer', 3, 1, 1),
-      unit('player_3', 'knight', 3, 1, 2),
-    ],
-    ai: [
-      unit('ai_0', 'knight', 3, 6, 5),
-      unit('ai_1', 'barbarian', 3, 6, 4),
-      unit('ai_2', 'archer', 1, 6, 1),
-      unit('ai_3', 'archer', 1, 8, 2),
-    ],
-    seed: 31,
-  });
+  const result = stagedFight([unit(assassinId, 'assassin', 3, 0, 0), unit('p_k', 'knight', 1, 2, 0)],
+    [unit('ai_1', 'barbarian', 3, 1, 0)],
+    { ai_1: { energy: 6, allowSuper: true, initialActionCooldownTicks: 1 } });
   const stun = result.logs.find((log) =>
     log.targetId === assassinId &&
     log.message.includes('collided') &&
@@ -625,18 +667,9 @@ test('invisible Assassins can take area damage and collision stuns', () => {
 test('Provocation skips an invisible Assassin within taunt range', () => {
   const assassinId = 'player_0';
   const knightId = 'ai_0';
-  const result = fight({
-    player: [
-      unit('p_1', 'archer', 3, 0, 2),
-      unit('p_2', 'archer', 3, 0, 3),
-      unit('p_3', 'archer', 3, 0, 4),
-      unit('p_4', 'archer', 3, 1, 2),
-      unit('p_5', 'archer', 3, 1, 4),
-      unit('player_0', 'assassin', 3, 2, 3),
-    ],
-    ai: [unit('ai_0', 'knight', 3, 4, 3)],
-    seed: 1,
-  });
+  const result = stagedFight([unit('p_1', 'archer', 3, 2, 2), unit(assassinId, 'assassin', 3, 2, 3)],
+    [unit(knightId, 'knight', 3, 4, 3)],
+    { p_1: { allowBasicAttack: true }, ai_0: { incomingAttackCount: 4 } });
   const taunt = result.logs.find((log) => log.sourceId === knightId && log.message.includes('provokes'));
   assert.ok(taunt);
   const assassin = unitAtTick(result, assassinId, taunt.tick);

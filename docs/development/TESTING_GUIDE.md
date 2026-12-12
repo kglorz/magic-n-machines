@@ -20,16 +20,28 @@ Keep the benchmark inputs and runtime consistent when comparing revisions. The r
 
 The rules-10 profile is available through `npm run benchmark:combat -- --original`. Use it with `--compare` to check the original battle hashes against a report captured before the overhaul.
 
+Use `--rules-11` for rules-11 reference traces and `--rules-12` for the permanent Knight guard profile. To verify live determinism after a gameplay change, capture a fresh live report and compare a second live run against it.
+
+The Knight frontline fixtures share seeds, formations, stats, and ability rules between the two movement profiles. Their snapshot-based ready-idle estimate excludes visible cooldown, crowd-control, and cast restrictions. A Knight holding useful taunt coverage can still count as idle in this estimate.
+
+```sh
+node --import tsx tools/benchmarks/knightFrontline.ts --rules-12
+node --import tsx tools/benchmarks/knightFrontline.ts
+```
+
 ## Run the balance benchmark
 
 ```sh
 npm run benchmark:balance -- --suite combat --profiles original,complete
 npm run benchmark:balance -- --suite combat --profiles synergy,barbarian,assassin,knight,archer,mage,gameplay,tactics
 npm run benchmark:balance -- --suite optimizers --profiles original,opponent-model,ga,pso,complete --optimization-trials 12
+npm run benchmark:balance -- --suite protection --profiles rules-12,complete --simulations 100
 ```
 
 The default is 100 battles per combat pairing and 136 three-Year openings per optimizer profile, giving each opposing lineup 102 optimizer trials per method. Each pair of combat trials shares a seed, budget, and investment plan, and swaps battlefield sides. Fixtures rotate through all five Years, two legal budget schedules, four deployment patterns, and wide and concentrated upgrades. `--suite mirrors` pairs identical builds with faction control swapped. The optimizer suite holds each side to the same budget, compares static, GA, and GA + PSO on paired seeds, and carries observed Years into subsequent trials. Use `--simulations` and `--optimization-trials` to control the sample counts. Smaller counts are useful for smoke tests.
 
 The optimizer suite uses fixed search sizes for reproducibility. Add `--timed` to measure wall-clock cutoffs or `--full-search` to use campaign-sized searches. Outputs include raw trials and summaries in JSON plus CSV trial data, class matrices, and composition matrices. Use `--output` to select a directory. Trial CSVs retain the game's raw winner and mark exact ties separately. Matrix win rates give each side half a win for a tie. First Super time is blank when a side never casts, and idle time counts normal combat ticks without a voluntary step, basic attack, or Super.
+
+`complete` follows live rules. `rules-11` selects the balance and optimizer profile before Knight guard, starting Mage Mana, and the Tier III ally bubble. `rules-12` retains those balance changes and uses the original Knight guard. The protection suite forces one Tier III Knight in a five-unit screened or Knight–Mage army and invests exactly five Valor on each side. It exports first Mage cast, Mage death before cast, actual ally shielding granted and absorbed, and the first observed ranged shield and ranged death per trial. [Rules 12 measurements](../architecture/BALANCE_RULES_12.md)
 
 In a browser, exercise the game from a fresh or isolated profile, then separately verify a representative saved campaign. Check title and settings, deployment, GA and PSO worker responses, the battle and replay, the Battle Report and Chronicle, Codex and an ability demonstration. Check both bundled paths and legacy assets when changing build or resolver behavior.

@@ -1,4 +1,4 @@
-import { clonePSOProfile, COMBAT_RULES_VERSION, getDefaultPSOProfile } from './classes';
+import { activeCombatRulesVersion, clonePSOProfile, COMBAT_RULES_VERSION, getDefaultPSOProfile } from './classes';
 import { getDifficultyParams, getEpochSearchParams, hashFormation } from './optimization/shared';
 import { BENCHMARK_VERSION, FITNESS_VERSION, type TacticalRevision } from './optimization/intelligenceTypes';
 import { validateCampaignTactics, type PromotionCriteria } from './optimization/intelligenceEvaluation';
@@ -177,7 +177,7 @@ function runSingleSidePSO(params: {
   let initialFitness: number | null = null;
   const evalVector = (vec: number[], seeds: number[], deadline: number): Evaluation | null => {
     const profile = vectorToProfile(vec, deployedClasses, incumbent);
-    const key = `${matchupKey}/${keyFor(profile)}/${params.isOverclock}/${BATTLEFIELD_CONFIG.version}/${COMBAT_RULES_VERSION}/${FITNESS_VERSION}/${seeds.join(',')}`;
+    const key = `${matchupKey}/${keyFor(profile)}/${params.isOverclock}/${BATTLEFIELD_CONFIG.version}/${activeCombatRulesVersion()}/${FITNESS_VERSION}/${seeds.join(',')}`;
     const cached = cache.get(key);
     if (cached) {
       cacheHits += 1;

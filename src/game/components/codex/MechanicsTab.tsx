@@ -361,7 +361,7 @@ export const MechanicsTab: React.FC<MechanicsTabProps> = ({
                     <div className="text-[11px]">
                       {tier === 1 && 'Base abilities active at baseline power.'}
                       {tier === 2 && 'Unlocks enhanced Passive tier scaling across all classes.'}
-                      {tier === 3 && 'Unlocks peak Super enhancements (ally shields, knockback stun, 3-clone blink, 5-ray volley, Shatter + Field).'}
+                      {tier === 3 && 'Unlocks peak Super enhancements (targeted ally bubble, knockback stun, 3-clone blink, 5-ray volley, Shatter + Field).'}
                     </div>
                   </div>
                 );

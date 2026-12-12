@@ -179,7 +179,7 @@ export function getKnightPulseFootprint(
   boardHexes = getAllHexes(),
 ) {
   const tauntRadius = (effect.casterTier ?? 1) >= 2 ? CLASS_BALANCE.knightProvocationRadiusT2 : CLASS_BALANCE.knightProvocationRadiusT1;
-  const radius = effect.radiusHexes ?? (effect.type === 'taunt_ring' ? tauntRadius : CLASS_BALANCE.knightAllyShieldRadiusT3);
+  const radius = effect.radiusHexes ?? (effect.type === 'taunt_ring' ? tauntRadius : 1);
   const origin = mapper.hexToPixel(0, 0);
   const qAxis = mapper.hexToPixel(1, 0);
   const rAxis = mapper.hexToPixel(0, 1);

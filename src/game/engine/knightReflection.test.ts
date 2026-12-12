@@ -23,7 +23,7 @@ function unit(
 }
 
 test('Knight / E-403 reflection rules, eligibility, and faction presentation match current combat rules', () => {
-  assert.equal(COMBAT_RULES_VERSION, 11);
+  assert.equal(COMBAT_RULES_VERSION, 13);
   assert.equal(getKnightReflectionCoeff(1), CLASS_BALANCE.knightReflectPctT1);
   assert.equal(getKnightReflectionCoeff(2), CLASS_BALANCE.knightReflectPctT2);
   assert.equal(getKnightReflectionCoeff(3), CLASS_BALANCE.knightReflectPctT3);
@@ -128,7 +128,7 @@ test('Knight and E-403 self-shields reflect direct ranged attacks via delayed tr
   }
 });
 
-test('Melee strikes and Tier III adjacent ally shields never launch retaliation projectiles', () => {
+test('Melee strikes and Tier III ally bubbles never launch retaliation projectiles', () => {
   // 1. Melee strikes absorbed by Knight self-shield do not trigger reflection
   const meleeRes = runBattleSimulation({
     playerFormation: [unit('k_self', 'knight', 3, 2, 3)],

@@ -437,7 +437,7 @@ export const AbilityDemoScenarioFactory = {
       const isT3 = tier === 3;
       const casterHex = offsetToAxial(3, 4);
       const frontHex = stepHex(casterHex, DIR_SE, 1);
-      const allyHex = stepHex(casterHex, DIR_NW, 1);
+      const allyHex = offsetToAxial(3 + CLASS_BALANCE.knightAllyShieldRadiusT3, 4);
       const flankHex = stepHex(allyHex, DIR_W, 1);
       const entities: PlacedEntityBuilder[] = isT3
         ? [
@@ -464,11 +464,13 @@ export const AbilityDemoScenarioFactory = {
               allyHex,
               {
                 maxHp: 180,
-                hp: 180,
+                hp: 90,
                 def: 2,
               },
               team === 'player' ? 'Allied Archer' : 'Allied ==>'
             ),
+            makeAllyUnitAxial('demo_ally_unshielded', team, stepHex(casterHex, DIR_NW, 1),
+              { maxHp: 180, hp: 180, def: 2 }, 'Healthy Ally'),
             makeDemoUnitAxial(demoId, team, classId, tier, casterHex, {
               energy: stats.energyCost,
               allowMove: false,
@@ -530,11 +532,12 @@ export const AbilityDemoScenarioFactory = {
         abilityName,
         title: `${unitName} · ${abilityName}`,
         summary: isT3
-          ? `30% self-shield + 20% shield on adjacent allies (${CLASS_BALANCE.knightShieldDurationSec}s), absorbing incoming strikes.`
+          ? `30% self-shield and one nonreflective bubble within ${CLASS_BALANCE.knightAllyShieldRadiusT3} hexes. The bubble raises the ally's shield to 20% of the caster's maximum HP.`
           : `20% max-HP self-shield (${CLASS_BALANCE.knightShieldDurationSec}s), absorbing incoming dummy damage.`,
-        setupNote: `Starts at full ${team === 'player' ? 'Mana' : 'Energy'} (${stats.energyCost}) to demonstrate ${abilityName} immediately.`,
+        setupNote: isT3 ? 'The caster starts charged so the wounded ally receives a bubble five hexes away.'
+          : `Starts at full ${team === 'player' ? 'Mana' : 'Energy'} (${stats.energyCost}) to demonstrate ${abilityName} immediately.`,
         bounds: isT3
-          ? { minCol: 1, maxCol: 5, minRow: 2, maxRow: 6 }
+          ? { minCol: 1, maxCol: 9, minRow: 2, maxRow: 6 }
           : { minCol: 2, maxCol: 5, minRow: 2, maxRow: 5 },
         demonstratedUnitId: demoId,
         ...built,
@@ -845,7 +848,7 @@ export const AbilityDemoScenarioFactory = {
           abilityId,
           abilityName,
           title: `${unitName} · ${abilityName}`,
-          summary: `Opens hidden for ${stealth.openingSec}s. Takedowns grant ${stealth.killSec}s of concealment${ambushPct > 0 ? ` and prime a ${ambushPct}% Ambush bonus` : ''}.`,
+          summary: `Opens hidden for up to ${stealth.openingSec}s, ending after the first hit. Takedowns grant ${stealth.killSec}s of concealment${ambushPct > 0 ? ` and prime a ${ambushPct}% Ambush bonus` : ''}.`,
           bounds: { minCol: 1, maxCol: 5, minRow: 1, maxRow: 5 },
           demonstratedUnitId: demoId,
           ...built,
@@ -857,7 +860,7 @@ export const AbilityDemoScenarioFactory = {
           completionCheck: (res) => {
             const u = res.telemetry?.units.find((x) => x.id === demoId);
             return {
-              completed: (u?.kills ?? 0) >= 1 && (u?.passiveActivations ?? 0) >= 2 && (u?.basicAttacks ?? 0) >= 2,
+              completed: (u?.kills ?? 0) >= 1 && (u?.killStealthActivations ?? 0) >= 1 && (u?.basicAttacks ?? 0) >= 2,
               ticksToShow: Math.min(res.ticks, 60),
               summaryMetric: `${stealth.openingSec}s opening · ${stealth.killSec}s on kill`,
             };

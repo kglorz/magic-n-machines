@@ -165,7 +165,7 @@ export const UNIT_CODEX_META: Record<UnitClassId, UnitCodexMeta> = {
     machinesLore:
       'Heavy-chassis E-403 pacification frames built by H.I.M. with beacon-taunt emitters and modular shielding to pin hostile lines.',
     castingSummary:
-      'Both Iron Resolve / Aggro Protocol and Aegis Bastion / Code: Block anchor the caster in place briefly on cast; self-generated barriers reflect eligible ranged absorption after shard travel, while Vanguard grants Mana/Energy strictly on actual HP lost (excluding shield absorption).',
+      'Advances into melee and briefly intercepts visible threats to allied Archers or Mages. Iron Resolve / Aggro Protocol and Aegis Bastion / Code: Block briefly lock movement. Tier III also grants one nonreflective ally bubble within five hexes.',
     visualMapping: {
       humanity: ABILITY_ASSET_REGISTRY.humanity.knight,
       machines: ABILITY_ASSET_REGISTRY.machines.knight,
@@ -193,7 +193,7 @@ export const UNIT_CODEX_META: Record<UnitClassId, UnitCodexMeta> = {
     machinesLore:
       'Refractive stealth constructs designated .exe that blink across hexes to eliminate weakened targets and cloak again on takedown.',
     castingSummary:
-      'Exempt from stationary cast-locks (casts freely while moving). Opening invisibility never breaks on attacks or Supers; only kill-triggered stealth breaks on the next strike.',
+      'Casts freely while moving. The first resolved basic or Super hit ends opening invisibility. A takedown can immediately grant separate stealth that lasts until its timer expires or the next offensive action begins.',
     visualMapping: {
       humanity: ABILITY_ASSET_REGISTRY.humanity.assassin,
       machines: ABILITY_ASSET_REGISTRY.machines.assassin,
@@ -221,7 +221,7 @@ export const UNIT_CODEX_META: Record<UnitClassId, UnitCodexMeta> = {
     machinesLore:
       'Twin-drone Z4P capacitor cores that arc bolts across distant hexes and lock dense formations inside lingering Static Fields.',
     castingSummary:
-      'Passive cascade splashes cleanly without locking movement; Glacial Nova / Thunder Pillar winds up for 600ms total before freezing/paralyzing a 7-hex cluster (extended by Dominion up to 2.5s).',
+      'Starts each battle with 2 of 6 Mana / Energy. Passive splash leaves movement free. Glacial Nova / Thunder Pillar briefly locks movement and controls a seven-hex cluster.',
     visualMapping: {
       humanity: ABILITY_ASSET_REGISTRY.humanity.mage,
       machines: ABILITY_ASSET_REGISTRY.machines.mage,
@@ -528,7 +528,7 @@ export const GLOSSARY_ENTRIES: readonly GlossaryEntry[] = [
     category: 'status_effects',
     summary: 'Temporary absorption buffer consumed before HP for up to 5 seconds.',
     detail:
-      'Absorbs incoming damage before HP is lost (excluding Sudden Death drain). Self-generated Knight (Aegis Bastion) and E-403 (Code: Block) shields additionally trigger Reprisal / Reactive Defense on eligible direct ranged hits; adjacent Tier III allied shields absorb normally and never reflect.',
+      'Absorbs incoming damage before HP is lost, except during Sudden Death. Knight and E-403 self-shields return eligible ranged damage. Their Tier III bubble raises one eligible ally’s shield to 20% of the caster’s maximum HP without adding reflection.',
     uiIcon: 'status_shield',
     relatedTerms: ['shield_absorption', 'damage_reflection', 'raw_damage', 'synergy_vanguard'],
   },
@@ -561,7 +561,7 @@ export const GLOSSARY_ENTRIES: readonly GlossaryEntry[] = [
     category: 'abilities',
     summary: 'Knight Aegis Bastion retaliation launching blue crystalline shards back at ranged attackers.',
     detail:
-      'Reflects 30% (Novice/Elite) or 50% (Master) of actual damage absorbed from eligible direct ranged strikes by the Knight’s own barrier. Tier III adjacent ally shields protect allies without triggering Reprisal. Reflection takes effect only after shard impact.',
+      'Reflects 30% (Novice/Elite) or 50% (Master) of damage absorbed by the Knight’s own barrier from direct ranged strikes. The targeted ally bubble adds no reflection. Returning shards deal damage on arrival.',
     uiIcon: 'status_shield',
     relatedTerms: ['damage_reflection', 'retaliation_projectiles', 'reactive_defense'],
     links: [{ label: 'View Knight', target: { tab: 'units', team: 'player', classId: 'knight' } }],
@@ -616,7 +616,7 @@ export const GLOSSARY_ENTRIES: readonly GlossaryEntry[] = [
     category: 'status_effects',
     summary: 'Prevents direct enemy targeting while leaving AoE and crowd control active.',
     detail:
-      `Opening stealth lasts ${getAssassinStealthConfig(1).openingSec}s at Tier I and ${getAssassinStealthConfig(2).openingSec}s from Tier II onward, and persists through offensive actions. Takedowns grant ${getAssassinStealthConfig(1).killSec}s or ${getAssassinStealthConfig(2).killSec}s respectively, cancelled by the next basic attack or Super. From Tier II, opening stealth and takedowns prime a bonus for the next basic attack.`,
+      `Opening stealth lasts up to ${getAssassinStealthConfig(1).openingSec}s at Tier I and ${getAssassinStealthConfig(2).openingSec}s from Tier II onward. It ends after the first basic or Super hit resolves. Takedowns grant ${getAssassinStealthConfig(1).killSec}s or ${getAssassinStealthConfig(2).killSec}s respectively, cancelled by the next offensive action. From Tier II, opening stealth and takedowns prime one bonus basic attack.`,
     uiIcon: 'status_vanish',
     links: [{ label: 'View Assassin / .exe', target: { tab: 'units', team: 'player', classId: 'assassin' } }],
   },
@@ -908,7 +908,7 @@ export const PSO_CODEX_PARAMS: Record<
   ReadonlyArray<{ key: keyof PSOWeights; label: string; effect: string }>
 > = {
   knight: [
-    { key: 'w_allyProtection', label: 'Ally Guard', effect: 'Prioritizes engaging enemies threatening backline Archers/Mages.' },
+    { key: 'w_allyProtection', label: 'Ally Protection', effect: 'Weights ally protection in ordinary target scoring. Knights can interrupt their advance to intercept a reachable backline attacker.' },
     { key: 'w_engagement', label: 'Frontline', effect: 'Pulls forward toward nearest hostile vanguard contact.' },
     { key: 'p_shield', label: 'Shield Hold', effect: 'Minimum damaged-HP / incoming-threat utility threshold before casting Aegis Bastion / Code: Block.' },
   ],

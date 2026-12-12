@@ -82,6 +82,7 @@ export interface SimContext {
   frostFields: { team: Team; hexes: AxialCoord[]; ticks: number }[];
   telemetryMap: Map<string, BattleUnitTelemetry>;
   shieldSourceByUnitId: Map<string, string>;
+  allyShieldCredits: Map<string, { sourceId: string; amount: number }[]>;
   stunSourceByUnitId: Map<string, string>;
   freezeSourceByUnitId: Map<string, string>;
   shatterSourceByUnitId: Map<string, string>;

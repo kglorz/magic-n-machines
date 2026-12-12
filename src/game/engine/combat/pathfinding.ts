@@ -48,7 +48,9 @@ const bfsStartNeighbors = new Uint16Array(6);
 function runBfsFromUnit(
   units: readonly BattleUnitState[],
   unit: BattleUnitState,
-  preferredTarget?: AxialCoord
+  preferredTarget?: AxialCoord,
+  leash?: { center: AxialCoord; radius: number },
+  maxSteps = Infinity,
 ): number {
   bfsOccupied.fill(0);
   for (const u of units) {
@@ -66,7 +68,7 @@ function runBfsFromUnit(
   const startNeighbors = CELL_NEIGHBORS[startIdx];
   for (let i = 0; i < startNeighbors.length; i++) {
     const nIdx = startNeighbors[i];
-    if (!bfsOccupied[nIdx]) {
+    if (!bfsOccupied[nIdx] && (!leash || axialDistByIdx(nIdx, leash.center.q, leash.center.r) <= leash.radius)) {
       bfsStartNeighbors[snLen++] = nIdx;
     }
   }
@@ -102,11 +104,13 @@ function runBfsFromUnit(
   while (head < qLen) {
     const currIdx = bfsQueue[head++];
     const nextStepCount = bfsSteps[currIdx] + 1;
+    if (nextStepCount > maxSteps) break;
     const fs = bfsFirstStep[currIdx];
     const neighbors = CELL_NEIGHBORS[currIdx];
     for (let i = 0; i < neighbors.length; i++) {
       const nIdx = neighbors[i];
-      if (bfsOccupied[nIdx] || bfsVisited[nIdx]) continue;
+      if (bfsOccupied[nIdx] || bfsVisited[nIdx] ||
+        (leash && axialDistByIdx(nIdx, leash.center.q, leash.center.r) > leash.radius)) continue;
       bfsVisited[nIdx] = 1;
       bfsSteps[nIdx] = nextStepCount;
       bfsFirstStep[nIdx] = fs;
@@ -163,9 +167,10 @@ export function findAdvanceHex(
   units: readonly BattleUnitState[],
   unit: BattleUnitState,
   target: BattleUnitState,
-  dist: number
+  dist: number,
+  leash?: { center: AxialCoord; radius: number }
 ): Readonly<AxialCoord> | null {
-  const qLen = runBfsFromUnit(units, unit, target);
+  const qLen = runBfsFromUnit(units, unit, target, leash);
   let bestFirstIdx = -1;
   let bestGoalSteps = Infinity;
   let bestFirstDist = Infinity;
@@ -193,7 +198,7 @@ export function findAdvanceHex(
   }
 
   // Fallback if target is completely walled off: advance toward the closest reachable hex
-  if (bestFirstIdx === -1) {
+  if (bestFirstIdx === -1 && !leash) {
     let minReachDist = dist;
     let minSteps = Infinity;
     for (let i = 0; i < qLen; i++) {
@@ -217,4 +222,46 @@ export function findAdvanceHex(
   }
 
   return bestFirstIdx === -1 ? null : CELL_COORDS[bestFirstIdx];
+}
+
+export function findGuardPath(
+  units: readonly BattleUnitState[], knight: BattleUnitState, allies: readonly BattleUnitState[],
+): { ally: BattleUnitState; step: Readonly<AxialCoord> | null } | null {
+  let searched = false;
+  for (const ally of allies) {
+    if (hexDistance(knight, ally) === 1) return { ally, step: null };
+    if (!searched) {
+      runBfsFromUnit(units, knight);
+      searched = true;
+    }
+    let goal = -1;
+    for (const cell of CELL_NEIGHBORS[hexIndex(ally.q, ally.r)]) {
+      if (bfsVisited[cell] && (goal < 0 || bfsSteps[cell] < bfsSteps[goal])) goal = cell;
+    }
+    if (goal >= 0) return { ally, step: CELL_COORDS[bfsFirstStep[goal]] };
+  }
+  return null;
+}
+
+/** Shortest legal one- or two-step routes to melee range on the supplied board. */
+export function findLocalMeleeRoutes(
+  units: readonly BattleUnitState[], unit: BattleUnitState, targets: readonly BattleUnitState[], maxSteps: number,
+) {
+  const start = hexIndex(unit.q, unit.r);
+  const routes = new Map<string, { steps: number; step: Readonly<AxialCoord> | null }>();
+  if (!targets.length) return routes;
+  runBfsFromUnit(units, unit, undefined, undefined, maxSteps);
+  for (const target of targets) {
+    let goal = -1;
+    for (const cell of CELL_NEIGHBORS[hexIndex(target.q, target.r)]) {
+      if (!bfsVisited[cell]) continue;
+      if (goal < 0 || bfsSteps[cell] < bfsSteps[goal] ||
+        (bfsSteps[cell] === bfsSteps[goal] && cell !== start && goal !== start &&
+          axialDistByIdx(bfsFirstStep[cell], target.q, target.r) < axialDistByIdx(bfsFirstStep[goal], target.q, target.r))) {
+        goal = cell;
+      }
+    }
+    if (goal >= 0) routes.set(target.id, { steps: bfsSteps[goal], step: goal === start ? null : CELL_COORDS[bfsFirstStep[goal]] });
+  }
+  return routes;
 }

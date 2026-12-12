@@ -54,7 +54,7 @@ function toBattleUnit(
     range: stats.range,
     critRate: stats.critRate,
     maxEnergy: stats.energyCost,
-    energy: 0,
+    energy: placed.classId === 'mage' ? CLASS_BALANCE.mageStartingMana : 0,
     shield: 0,
     shieldTicks: 0,
     reflectiveShield: 0,

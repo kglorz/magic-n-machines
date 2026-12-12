@@ -33,7 +33,9 @@ export interface ClassDefinition {
 
 export type SynergyTag = 'vanguard' | 'dominion' | 'skirmisher' | 'precision' | 'artillery';
 const ORIGINAL_RULES_VERSION = 10;
-export const COMBAT_RULES_VERSION = 11;
+export const PREVIOUS_COMBAT_RULES_VERSION = 11;
+const ESCORT_RULES_VERSION = 12;
+export const COMBAT_RULES_VERSION = 13;
 
 export {
   ABILITY_CAST_CONFIGS,
@@ -77,6 +79,8 @@ const ORIGINAL_CLASS_BALANCE = {
   knightShieldPctT3: 0.3,
   knightAllyShieldPctT3: 0.2,
   knightAllyShieldRadiusT3: 1,
+  knightGuardLeash: 2,
+  knightInterceptionSteps: 2,
   knightShieldDurationSec: 5,
   knightReflectPctT1: 0.3,
   knightReflectPctT2: 0.3,
@@ -130,6 +134,7 @@ const ORIGINAL_CLASS_BALANCE = {
   mageSplashHexesT1: 2,
   mageSplashHexesT2: 4,
   mageSuperRawT1: 30,
+  mageStartingMana: 0,
   mageSuperRawT3: 36,
   mageSuperFreezeSecT1: 1.5,
   mageSuperFreezeSecT3: 2,
@@ -152,8 +157,10 @@ const ORIGINAL_CLASS_BALANCE = {
 
 type BalanceParameters = { [K in keyof typeof ORIGINAL_CLASS_BALANCE]: number };
 type ClassStatAdjustments = Partial<Pick<ClassDefinition, 'atk' | 'critRate' | 'energyCost'>>;
-export type GameplayChange = UnitClassId | 'synergy' | 'tactics';
-export const GAMEPLAY_CHANGES: readonly GameplayChange[] = [...UNIT_CLASS_IDS, 'synergy', 'tactics'];
+export type GameplayChange = UnitClassId | 'synergy' | 'tactics' | 'protection' | 'frontline';
+export const RULES_11_CHANGES: readonly GameplayChange[] = [...UNIT_CLASS_IDS, 'synergy', 'tactics'];
+export const RULES_12_CHANGES: readonly GameplayChange[] = [...RULES_11_CHANGES, 'protection'];
+export const GAMEPLAY_CHANGES: readonly GameplayChange[] = [...RULES_12_CHANGES, 'frontline'];
 
 const ABILITY_ADJUSTMENTS: Partial<Record<UnitClassId, Partial<BalanceParameters>>> = {
   knight: { knightProvocationEveryAttacks: 5, knightProvocationRadiusT2: 3 },
@@ -183,6 +190,9 @@ function balanceParameters(changes: ReadonlySet<GameplayChange>): Readonly<Balan
   for (const classId of UNIT_CLASS_IDS) {
     if (changes.has(classId)) Object.assign(parameters, ABILITY_ADJUSTMENTS[classId]);
   }
+  if (changes.has('protection')) {
+    Object.assign(parameters, { knightAllyShieldRadiusT3: 5, mageStartingMana: 2 });
+  }
   return Object.freeze(parameters);
 }
 
@@ -195,7 +205,9 @@ export function hasGameplayChange(change: GameplayChange): boolean {
 }
 
 export function activeCombatRulesVersion(): number {
-  return activeChanges.size ? COMBAT_RULES_VERSION : ORIGINAL_RULES_VERSION;
+  if (activeChanges.has('frontline')) return COMBAT_RULES_VERSION;
+  if (activeChanges.has('protection')) return ESCORT_RULES_VERSION;
+  return activeChanges.size ? PREVIOUS_COMBAT_RULES_VERSION : ORIGINAL_RULES_VERSION;
 }
 
 const b = CLASS_BALANCE;
@@ -304,8 +316,8 @@ const originalClassStats: Record<UnitClassId, ClassDefinition> = {
       ai: `Gain a shield equal to ${pct(b.knightShieldPctT1)}% of maximum HP for ${b.knightShieldDurationSec} seconds. Reactive Defense: Reflects ${pct(b.knightReflectPctT1)}% of damage absorbed from direct ranged attacks back to the attacker as traveling red energy fragments. Reflected damage occurs when the fragments reach their target. Energy requirement: ${5}.`,
     },
     superTier3: {
-      player: `Gain a shield equal to ${pct(b.knightShieldPctT3)}% of maximum HP for ${b.knightShieldDurationSec} seconds. Adjacent allies receive shields equal to ${pct(b.knightAllyShieldPctT3)}% of their respective maximum HP. Reprisal: The Knight's self-shield reflects ${pct(b.knightReflectPctT3)}% of damage absorbed from direct ranged attacks back to the attacker as traveling blue shield fragments. Shields granted to allies do not reflect damage. Mana requirement: ${5}.`,
-      ai: `Gain a shield equal to ${pct(b.knightShieldPctT3)}% of maximum HP for ${b.knightShieldDurationSec} seconds. Adjacent allies receive shields equal to ${pct(b.knightAllyShieldPctT3)}% of their respective maximum HP. Reactive Defense: E-403's self-shield reflects ${pct(b.knightReflectPctT3)}% of damage absorbed from direct ranged attacks back to the attacker as traveling red energy fragments. Shields granted to allies do not reflect damage. Energy requirement: ${5}.`,
+      player: `For ${b.knightShieldDurationSec}s, gain a reflective self-shield equal to ${pct(b.knightShieldPctT3)}% of maximum HP. Raise one ally's shield to ${pct(b.knightAllyShieldPctT3)}% of the Knight's maximum HP within ${b.knightAllyShieldRadiusT3} hexes. Eligible allies rank by (HP + shield) / maximum HP. This bubble absorbs damage without reflecting it. Reprisal returns ${pct(b.knightReflectPctT3)}% of ranged damage absorbed by the self-shield as blue shards. Requires 5 Mana.`,
+      ai: `For ${b.knightShieldDurationSec}s, gain a reflective self-shield equal to ${pct(b.knightShieldPctT3)}% of maximum HP. Raise one ally's shield to ${pct(b.knightAllyShieldPctT3)}% of E-403's maximum HP within ${b.knightAllyShieldRadiusT3} hexes. Eligible allies rank by (HP + shield) / maximum HP. This bubble absorbs damage without reflecting it. Reactive Defense returns ${pct(b.knightReflectPctT3)}% of ranged damage absorbed by the self-shield as red shards. Requires 5 Energy.`,
     },
   },
   barbarian: {
@@ -365,10 +377,10 @@ const originalClassStats: Record<UnitClassId, ClassDefinition> = {
     basicAttackDescription: { player: 'Strikes with a dagger.', ai: 'Strikes with mechanical claws.' },
     passiveName: { player: 'Shadow Veil', ai: 'Cloak Protocol' },
     passiveTier1: sameText(
-      `At the start of battle, becomes invisible for ${b.assassinOpenStealthSecT1} seconds. Eliminating an enemy grants ${b.assassinKillStealthSecT1} second of invisibility. While invisible, movement speed increases by ${pct(b.assassinStealthMovePctT1)}%. Basic attacks and Supers do not break opening invisibility, while kill-triggered invisibility breaks on the next offensive action.`
+      `Opens invisible for up to ${b.assassinOpenStealthSecT1} seconds, ending after the first basic or Super hit resolves. A takedown grants a separate ${b.assassinKillStealthSecT1}-second invisibility timer, cancelled on the next offensive action. While invisible, movement speed increases by ${pct(b.assassinStealthMovePctT1)}%.`
     ),
     passiveTier2: sameText(
-      `At the start of battle, becomes invisible for ${b.assassinOpenStealthSecT2} seconds. Eliminating an enemy grants ${b.assassinKillStealthSecT2} seconds of invisibility. While invisible, movement speed increases by ${pct(b.assassinStealthMovePctT2)}%. Retains the +${pct(b.assassinAmbushMultiplier - 1)}% ambush damage bonus for the next qualifying basic attack.`
+      `Opens invisible for up to ${b.assassinOpenStealthSecT2} seconds, ending after the first basic or Super hit. Takedowns grant ${b.assassinKillStealthSecT2} seconds of separate invisibility. While invisible, movement speed increases by ${pct(b.assassinStealthMovePctT2)}%. Opening stealth and takedowns prime +${pct(b.assassinAmbushMultiplier - 1)}% Ambush damage for the next basic attack.`
     ),
     superName: { player: 'Shadow Slash', ai: 'Phantom Execution' },
     superTier1: {

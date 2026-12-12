@@ -220,6 +220,10 @@ export interface BattleUnitState {
   reflectiveShield?: number;
   reflectiveShieldPct?: number;
   reflectiveShieldOwnerId?: string | null;
+  reflectiveShieldTicks?: number;
+  guardTargetId?: string | null;
+  protectionTargetId?: string | null;
+  protectionAllyId?: string | null;
   tauntTicks: number;
   tauntDurationTicks?: number;
   tauntSourceId: string | null;

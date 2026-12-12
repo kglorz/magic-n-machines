@@ -427,24 +427,30 @@ test('Knight T3 self-shield is not downgraded by ally shield and dead Knights cl
 });
 
 test('dead Mage/Z4P caster receives Ice Shatter damage telemetry without gaining Mana or kills', () => {
-  // Put T3 Mage behind two T3 Knights against a frontline T3 Barbarian (no shield, frozen by Glacial Nova) + 3 distant Archers that kill the Mage before Ice Shatter resolves.
+  // A distant Archer kills the Mage during its cast. The frozen Barbarian survives the shatter.
   const mage = unit('p_mage', 'mage', 3, 1, 3);
-  const screen1 = unit('p_k', 'knight', 3, 2, 3);
-  const screen2 = unit('p_k2', 'knight', 3, 2, 4);
+  const reserve = unit('p_k', 'knight', 3, 6, 6);
   const enemies = [
-    unit('a_barb', 'barbarian', 3, 7, 3),
-    unit('a_arch1', 'archer', 3, 9, 0),
-    unit('a_arch2', 'archer', 3, 9, 6),
-    unit('a_arch3', 'archer', 2, 9, 3),
+    unit('a_barb', 'barbarian', 3, 4, 3),
+    unit('a_arch1', 'archer', 3, 4, 0),
   ];
+  const weights = getDefaultPSOProfile();
+  weights.mage.p_freeze = 0;
   const res = runBattleSimulation({
-    playerFormation: [mage, screen1, screen2],
+    playerFormation: [mage, reserve],
     aiFormation: enemies,
+    playerWeights: weights,
     seed: 23,
-    isOverclock: true,
+    isOverclock: false,
     recordSnapshots: true,
     recordLogs: true,
     recordTelemetry: true,
+    trainingDemo: { maxTicks: 65, unitOverrides: {
+      p_mage: { energy: 6, hp: 10, allowMove: false, initialActionCooldownTicks: 1 },
+      p_k: { allowMove: false, allowBasicAttack: false },
+      a_barb: { allowMove: false, allowBasicAttack: false },
+      a_arch1: { allowMove: false, atk: 100, initialActionCooldownTicks: 4 },
+    } },
   });
   const cast = res.logs.find((l) => l.sourceId === 'p_mage' && l.type === 'super');
   const shatter = res.logs.find((l) => l.sourceId === 'p_mage' && l.message.includes('Ice Shatter'));

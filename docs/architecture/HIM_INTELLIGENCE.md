@@ -55,6 +55,8 @@ By Epoch V, the paired holdout difference between full progression and baseline 
 
 ## Rules 11 balance results
 
+The historical numbers below use rules 11. The current release adds after-hit Assassin reveal, Mage starting Mana, Knight guarding and a targeted Tier III bubble. [Rules 12 comparison](BALANCE_RULES_12.md)
+
 The combat comparison used 100 battles per pairing, 6,600 per profile, across five Years, paired battlefield sides, varied deployments and equal legal budgets. Rates below average the ten other lineups with equal weight and award half a point for exact ties. One thousand additional equivalent-faction trials yielded 50.0% per faction under each ruleset. Flipping faction control preserved the raw winner, duration and side metrics on all 250 paired trials per profile.
 
 | Lineup | Original | Overhaul | Change |

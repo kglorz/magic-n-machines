@@ -142,7 +142,8 @@ export function getUnitAbilitiesStructured(classId: UnitClassId, team: Team, tie
         summary: 'Forces nearby enemies to target the caster.',
         activation: 'Qualifying incoming hits advance a counter, including hits fully absorbed by a shield. Taunt checks on every multiple of the threshold.',
         stats: [stat('Incoming hits', balance.knightProvocationEveryAttacks), stat('Taunt radius', hexes(radius)), stat('Taunt duration', seconds(duration), 'control')],
-        effects: ['Taunted enemies prioritize the caster while the effect lasts.'],
+        effects: ['Advances into melee and can briefly intercept a visible backline attacker within two movement steps. One hit before taunt, the Knight can step to extend coverage while it is still under attack.',
+          'Taunted enemies prioritize the caster while the effect lasts. Only hits against the Knight advance its taunt counter.'],
         restrictions: ['Only living, visible enemies in the radius qualify. A new taunt takes over when its duration meets or exceeds the remaining taunt. The counter continues without a separate cooldown, even if no enemy was eligible.'],
         synergies: [dominion(duration, 'taunt'), vanguard],
         enhancement: hasTier2Passive ? `${tier2Name} improved the taunt duration.` : `${tier2Name} increases taunt duration to ${seconds(balance.knightProvocationDurationT2Sec)}.`,
@@ -152,9 +153,9 @@ export function getUnitAbilitiesStructured(classId: UnitClassId, team: Team, tie
       const presentation = getKnightReflectionPresentation(team);
       const reflects = reflection > 0;
       superAbility = {
-        compactSummary: `${master ? 'Shields itself and adjacent allies' : 'Raises a shield around itself'}${reflects ? ' and returns some absorbed ranged damage.' : '.'}`,
-        summary: `Creates a temporary self-shield${master ? ' and shields living allies in adjacent hexes' : ''}.${reflects ? ` ${presentation.mechanicName} retaliates against direct ranged hits that the self-shield absorbs.` : ''}`,
-        activation: `${fullResource} The caster uses the shield in response to a visible enemy threat.`,
+        compactSummary: `${master ? 'Shields itself and one ally' : 'Raises a shield around itself'}${reflects ? ' and returns some absorbed ranged damage.' : '.'}`,
+        summary: `Creates a temporary self-shield${master ? ` and gives one eligible ally a bubble within ${balance.knightAllyShieldRadiusT3} hexes` : ''}.${reflects ? ` ${presentation.mechanicName} retaliates against direct ranged hits that the self-shield absorbs.` : ''}`,
+        activation: `${fullResource} The caster can shield when protection is useful even without a visible target.`,
         stats: [
           cost,
           stat('Self-shield', `${percent(master ? balance.knightShieldPctT3 : balance.knightShieldPctT1)} HP`, 'resource'),
@@ -164,16 +165,17 @@ export function getUnitAbilitiesStructured(classId: UnitClassId, team: Team, tie
           ...(reflects ? [detail('Return speed', `${balance.retaliationProjectileSpeedHexPerSec} hexes/s`)] : []),
         ],
         effects: [
-          'Shield capacity uses each recipient’s own maximum HP and rounds to the nearest whole point.',
+          'Shield capacity uses the caster’s maximum HP and rounds to the nearest whole point.',
           ...(reflects ? [`Only the portion absorbed by the caster’s own reflective barrier feeds the return damage. ${presentation.projectileLabel} travel to the attacker and deal that damage on contact. The return bypasses DEF and can be absorbed by a shield.`] : []),
         ],
         restrictions: [
           'A new shield sets a minimum capacity. Existing higher shield capacity is retained.',
-          ...(master ? ['Granted ally shields absorb damage without generating retaliation.'] : []),
+          ...(master ? ['Among living allies with shield below the bubble amount, chooses the lowest (HP + shield) / maximum HP, then lowest current HP and stable unit ID.',
+            'The bubble raises the recipient’s shield to the listed amount. It adds no reflection and preserves any remaining self-generated reflection at its original expiry.'] : []),
           ...(reflects ? ['Direct ranged basics and direct Barrage hits qualify. Melee, splash, other indirect damage and retaliation are ineligible. Fragments already in flight can outlast the shield. An eliminated attacker or the end of battle cancels the return.'] : []),
         ],
         synergies: [vanguard],
-        enhancement: `${tier3Name} adds adjacent ally barriers and strengthens the self-shield${getKnightReflectionCoeff(3) > getKnightReflectionCoeff(2) ? ' and reflection' : ''}.`,
+        enhancement: `${tier3Name} adds a targeted ally bubble and strengthens the self-shield${getKnightReflectionCoeff(3) > getKnightReflectionCoeff(2) ? ' and reflection' : ''}.`,
       };
       break;
     }
@@ -222,7 +224,7 @@ export function getUnitAbilitiesStructured(classId: UnitClassId, team: Team, tie
       passive = {
         compactSummary: human ? 'Becomes invisible and moves faster at battle start and after eliminations.' : 'Cloaks and moves faster at battle start and after eliminations.',
         summary: `Opening and elimination-triggered ${concealment} hide the unit from direct targeting and boost movement speed.`,
-        activation: `The opening timer starts at battle start. An elimination starts or refreshes the separate takedown timer.`,
+        activation: 'The opening timer starts at battle start and ends after the first resolved basic or Super hit. An elimination starts the separate takedown timer.',
         stats: [
           stat(human ? 'Opening stealth' : 'Opening cloak', seconds(stealth.openingSec)),
           stat(human ? 'Kill stealth' : 'Kill cloak', seconds(stealth.killSec)),
@@ -233,7 +235,7 @@ export function getUnitAbilitiesStructured(classId: UnitClassId, team: Team, tie
           'The two timers can overlap. The unit remains hidden while either timer runs and receives one movement bonus.',
           ...(ambush ? ['The opening and each takedown prime one bonus for the next basic attack. The bonus multiplies raw damage after the critical roll and remains ready when the timer expires or a Super is used.'] : []),
         ],
-        restrictions: ['A basic attack or Super cancels takedown concealment immediately. The opening timer continues. Area effects can still hit concealed units. Sudden Death, death and battle end clear concealment.'],
+        restrictions: ['Starting an offensive action ends any previous takedown concealment. A fully absorbed hit still ends opening concealment. Area damage can hit concealed units. Sudden Death, death and battle end clear concealment.'],
         synergies: [`${skirmisher} This adds to the concealment movement bonus.`],
         enhancement: hasTier2Passive ? `${tier2Name} lengthened both timers, increased movement speed and unlocked Ambush.` : `${tier2Name} lengthens both timers, increases movement speed and unlocks Ambush.`,
       };
@@ -262,7 +264,7 @@ export function getUnitAbilitiesStructured(classId: UnitClassId, team: Team, tie
         restrictions: [
           'Targets must be living and visible. Distance is measured from the cast origin. Landings must be open, adjacent to the target and on the board. Rear hexes are preferred.',
           ...(master ? ['Targets are checked farthest first, with ties broken by unit ID. Clones reserve distinct landings before any strikes resolve, and the caster occupies its starting hex until the strikes finish.'] : []),
-          `This mobile cast cancels kill-triggered ${concealment}. Opening ${concealment} can continue.`,
+          `This mobile cast cancels existing kill-triggered ${concealment}. The first hit ends opening ${concealment}. Takedowns can immediately grant new ${concealment}.`,
         ],
         synergies: [precision],
         enhancement: master ? `${tier3Name} replaces the single blink with a longer-reaching clone attack that penetrates DEF and refunds resource on eliminations.` : `${tier3Name} replaces the single strike with multiple clones that reach farther and penetrate DEF.`,
@@ -324,7 +326,7 @@ export function getUnitAbilitiesStructured(classId: UnitClassId, team: Team, tie
           ? (human ? 'Freezes clustered enemies, then shatters ice and leaves a slowing field.' : 'Paralyzes clustered enemies, triggers an aftershock and leaves a slowing field.')
           : (human ? 'Damages and freezes enemies around the targeted hex.' : 'Damages and paralyzes enemies around the targeted hex.'),
         summary: `Blasts a cluster centered on the selected enemy, leaving survivors ${frozen}.${master ? ` ${secondary} deals delayed damage and ${field} slows enemies in the area.` : ''}`,
-        activation: `${fullResource} Centers the blast on a visible enemy within basic attack range.`,
+        activation: `Starts the battle with ${balance.mageStartingMana}/${unitStats.energyCost} ${resource}. ${fullResource} Centers the blast on a visible enemy within basic attack range.`,
         stats: [
           cost, stat('Initial raw damage', master ? balance.mageSuperRawT3 : balance.mageSuperRawT1, 'damage'),
           stat(control, seconds(duration), 'control'),

@@ -163,7 +163,7 @@ test('Knight / E-403 Passive (2-hex at T1) & Super (T3-only pulse) enforce real 
       'T1 Knight / E-403 Super must not emit an outer pulse ring'
     );
 
-    // Super T3: shields self + adjacent Allied Archer, absorbs damage, and emits aoe_ring pulse
+    // Super T3 grants the distant wounded ally a bubble and leaves the adjacent ally unshielded.
     const kSupT3 = runAbilityDemoScenario(
       AbilityDemoScenarioFactory.create({ team, classId: 'knight', tier: 3, abilityId: 'super' })
     );
@@ -176,7 +176,13 @@ test('Knight / E-403 Passive (2-hex at T1) & Super (T3-only pulse) enforce real 
     assert.ok((supT3Tel?.shieldAbsorbedForAllies ?? 0) > 0);
     const shieldPulse = kSupT3.playbackSnapshots.flatMap((snapshot) => snapshot.effects)
       .find((effect) => effect.type === 'aoe_ring' && effect.classId === 'knight');
-    assert.equal(shieldPulse?.radiusHexes, CLASS_BALANCE.knightAllyShieldRadiusT3);
+    assert.equal(shieldPulse?.radiusHexes, 0);
+    const shieldFrame = kSupT3.playbackSnapshots.find((snapshot) => snapshot.effects.includes(shieldPulse!))!;
+    const caster = shieldFrame.units.find((unit) => unit.id === kSupT3.scenario.demonstratedUnitId)!;
+    const recipient = shieldFrame.units.find((unit) => unit.id === 'demo_ally_shield')!;
+    assert.equal(hexDistance(caster, recipient), CLASS_BALANCE.knightAllyShieldRadiusT3);
+    assert.equal(recipient.shield, Math.round(caster.maxHp * CLASS_BALANCE.knightAllyShieldPctT3));
+    assert.equal(shieldFrame.units.find((unit) => unit.id === 'demo_ally_unshielded')?.shield, 0);
     // Explicitly confirm allied unit is a real allied unit, not mislabeled dummy
     assert.equal(kSupT3.scenario.entityMeta['demo_ally_shield']?.role, 'ally');
   }
