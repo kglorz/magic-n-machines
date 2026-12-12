@@ -292,8 +292,8 @@ test('synergy eligibility applies strictly to tagged contributor classes across 
     assert.equal(isClassEligibleForSynergy(nonVan, 'vanguard'), false);
     assert.equal(getEligibleVanguardHpThreshold(nonVan, { vanguard: 3 }), null);
   }
-  assert.equal(getEligibleVanguardHpThreshold('knight', { vanguard: 2 }), 10);
-  assert.equal(getEligibleVanguardHpThreshold('barbarian', { vanguard: 3 }), 8);
+  assert.equal(getEligibleVanguardHpThreshold('knight', { vanguard: 2 }), 20);
+  assert.equal(getEligibleVanguardHpThreshold('barbarian', { vanguard: 3 }), 16);
 
   assert.equal(getEligibleSkirmisherMoveBonus('barbarian', { skirmisher: 3 }), 0.2);
   assert.equal(getEligibleSkirmisherMoveBonus('assassin', { skirmisher: 2 }), 0.1);
@@ -346,38 +346,35 @@ test('Vanguard converts only actual HP lost (excluding shield & Sudden Death) an
   }
 });
 
-test('Dominion does not boost Barbarian/rzr 1.5s collision stun and stun log reports 1.5s', () => {
+test('Dominion does not extend the one-second Barbarian collision stun', () => {
   for (const team of ['player', 'ai'] as const) {
-    const barb = unit('barb', 'barbarian', 3, team === 'player' ? 2 : 7, 3);
-    // Add 3 Dominion allies so Dominion Lv2 (+25%) IS active on the team!
-    const dom1 = unit('m1', 'mage', 1, team === 'player' ? 0 : 9, 0);
-    const dom2 = unit('m2', 'mage', 1, team === 'player' ? 0 : 9, 6);
-    const dom3 = unit('k_dom', 'knight', 1, team === 'player' ? 1 : 8, 3);
-    // Dense opposing frontline guarantees a unit-into-unit knockback collision when Whirlwind Cleave fires
-    const enemies: PlacedUnit[] = [
-      unit('v1', 'knight', 3, team === 'player' ? 7 : 2, 2),
-      unit('v2', 'knight', 3, team === 'player' ? 7 : 2, 3),
-      unit('v3', 'knight', 3, team === 'player' ? 7 : 2, 4),
-      unit('v4', 'knight', 3, team === 'player' ? 8 : 1, 2),
-      unit('v5', 'knight', 3, team === 'player' ? 8 : 1, 3),
-      unit('v6', 'knight', 3, team === 'player' ? 8 : 1, 4),
-    ];
-
+    const barb = unit('barb', 'barbarian', 3, 3, 3);
+    const allies = [barb, unit('m1', 'mage', 1, 0, 0), unit('m2', 'mage', 1, 0, 6), unit('k_dom', 'knight', 1, 1, 3)];
+    const enemies = [unit('victim', 'knight', 3, 4, 3), unit('blocker', 'knight', 3, 5, 3)];
+    assert.equal(computeTeamSynergyRanks(allies).dominion, 3);
+    const stationary = { allowMove: false, allowBasicAttack: false, allowSuper: false };
     const res = runBattleSimulation({
-      playerFormation: team === 'player' ? [barb, dom1, dom2, dom3] : enemies,
-      aiFormation: team === 'ai' ? [barb, dom1, dom2, dom3] : enemies,
+      playerFormation: team === 'player' ? allies : enemies,
+      aiFormation: team === 'ai' ? allies : enemies,
       seed: 1,
-      isOverclock: true,
+      isOverclock: false,
       recordSnapshots: true,
       recordLogs: true,
+      trainingDemo: {
+        maxTicks: 24,
+        unitOverrides: {
+          ...Object.fromEntries([...allies, ...enemies].map(({ id }) => [id, stationary])),
+          barb: { ...stationary, energy: CLASS_DEFS.barbarian.energyCost, allowSuper: true },
+        },
+      },
     });
     const stunLog = res.logs.find((l) => l.sourceId === 'barb' && l.message.includes('collided'));
     assert.ok(stunLog, `Expected collision stun log for team=${team}`);
-    assert.ok(stunLog.message.includes('1.5s'), `Expected 1.5s in log: ${stunLog.message}`);
-    assert.ok(!stunLog.message.includes(' 1s'));
+    assert.ok(stunLog.message.includes(' 1s'), stunLog.message);
+    assert.ok(!stunLog.message.includes('1.25s'));
     const victimAfter = res.snapshots![stunLog.tick].units.find((u) => u.id === stunLog.targetId)!;
-    // Must be 30 ticks (1.5s), NOT 38 ticks (1.5 * 1.25 = 1.875s)!
-    assert.equal(victimAfter.stunTicks, 30);
+    // The cast applies exactly 20 simulation ticks of stun.
+    assert.equal(victimAfter.stunTicks, 20);
   }
 });
 

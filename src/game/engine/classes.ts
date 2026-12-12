@@ -32,7 +32,8 @@ export interface ClassDefinition {
 }
 
 export type SynergyTag = 'vanguard' | 'dominion' | 'skirmisher' | 'precision' | 'artillery';
-export const COMBAT_RULES_VERSION = 10;
+const ORIGINAL_RULES_VERSION = 10;
+export const COMBAT_RULES_VERSION = 11;
 
 export {
   ABILITY_CAST_CONFIGS,
@@ -63,7 +64,7 @@ export const TIER_BONUSES: Record<Tier, { valorTotal: number; multiplier: number
   3: { valorTotal: 5, multiplier: 1.32, label: { player: 'Master', ai: 'Gen 3' } },
 };
 
-export const CLASS_BALANCE = {
+const ORIGINAL_CLASS_BALANCE = {
   criticalDamageMultiplier: 1.5,
   basicAttackEnergyGain: 1,
   eliminationEnergyGain: 1,
@@ -149,6 +150,54 @@ export const CLASS_BALANCE = {
   superWaitFallbackSec: 3.0,
 } as const;
 
+type BalanceParameters = { [K in keyof typeof ORIGINAL_CLASS_BALANCE]: number };
+type ClassStatAdjustments = Partial<Pick<ClassDefinition, 'atk' | 'critRate' | 'energyCost'>>;
+export type GameplayChange = UnitClassId | 'synergy' | 'tactics';
+export const GAMEPLAY_CHANGES: readonly GameplayChange[] = [...UNIT_CLASS_IDS, 'synergy', 'tactics'];
+
+const ABILITY_ADJUSTMENTS: Partial<Record<UnitClassId, Partial<BalanceParameters>>> = {
+  knight: { knightProvocationEveryAttacks: 5, knightProvocationRadiusT2: 3 },
+  barbarian: {
+    barbarianFrenzyAtkPctT1: 0.15,
+    barbarianFrenzyAtkPctT2: 0.25,
+    barbarianFrenzySpeedPctT1: 0.5,
+    barbarianFrenzySpeedPctT2: 0.75,
+    barbarianFrenzyMovePctT2: 0.4,
+    barbarianHealPctMaxHp: 0.04,
+    barbarianSuperRawT3: 38,
+    barbarianStunSec: 1,
+  },
+  assassin: { assassinKillStealthSecT2: 1.5, assassinSuperMissingHpPct: 0.2 },
+  archer: { archerRampIntervalT1: 2 },
+};
+
+const STAT_ADJUSTMENTS: Partial<Record<UnitClassId, ClassStatAdjustments>> = {
+  barbarian: { energyCost: 6 },
+  assassin: { atk: 15, critRate: 0.2, energyCost: 5 },
+  archer: { atk: 11 },
+  mage: { energyCost: 6 },
+};
+
+function balanceParameters(changes: ReadonlySet<GameplayChange>): Readonly<BalanceParameters> {
+  const parameters: BalanceParameters = { ...ORIGINAL_CLASS_BALANCE };
+  for (const classId of UNIT_CLASS_IDS) {
+    if (changes.has(classId)) Object.assign(parameters, ABILITY_ADJUSTMENTS[classId]);
+  }
+  return Object.freeze(parameters);
+}
+
+const LIVE_CHANGES = new Set(GAMEPLAY_CHANGES);
+let activeChanges: ReadonlySet<GameplayChange> = LIVE_CHANGES;
+export let CLASS_BALANCE = balanceParameters(LIVE_CHANGES);
+
+export function hasGameplayChange(change: GameplayChange): boolean {
+  return activeChanges.has(change);
+}
+
+export function activeCombatRulesVersion(): number {
+  return activeChanges.size ? COMBAT_RULES_VERSION : ORIGINAL_RULES_VERSION;
+}
+
 const b = CLASS_BALANCE;
 const pct = (value: number) => Math.round(value * 100);
 const sameText = (text: string) => ({ player: text, ai: text });
@@ -190,8 +239,8 @@ export function getKnightReflectionPresentation(team: Team) {
 
 export function getArcherRamp(tier: Tier) {
   return tier === 1
-    ? { interval: b.archerRampIntervalT1, maxStacks: b.archerRampMaxStacksT1 }
-    : { interval: b.archerRampIntervalT2, maxStacks: b.archerRampMaxStacksT2 };
+    ? { interval: CLASS_BALANCE.archerRampIntervalT1, maxStacks: CLASS_BALANCE.archerRampMaxStacksT1 }
+    : { interval: CLASS_BALANCE.archerRampIntervalT2, maxStacks: CLASS_BALANCE.archerRampMaxStacksT2 };
 }
 
 export function getArcherSuper(tier: Tier) {
@@ -218,7 +267,7 @@ function frenzyDescription() {
   return `Once per battle below ${pct(b.barbarianFrenzyHpThreshold)}% HP, gains +${pct(b.barbarianFrenzyAtkPctT1)}% ATK, +${pct(b.barbarianFrenzySpeedPctT1)}% attack speed, and +${pct(b.barbarianFrenzyMovePctT1)}% movement speed for ${b.barbarianFrenzyDurationSec} seconds. Heals ${pct(b.barbarianHealPctMaxHp)}% max HP every ${b.barbarianHealEveryAttacks} basic attacks.`;
 }
 
-export const CLASS_DEFS: Record<UnitClassId, ClassDefinition> = {
+const originalClassStats: Record<UnitClassId, ClassDefinition> = {
   knight: {
     id: 'knight',
     playerName: 'Knight',
@@ -395,6 +444,34 @@ export const CLASS_DEFS: Record<UnitClassId, ClassDefinition> = {
   },
 };
 
+function classDefinitions(changes: ReadonlySet<GameplayChange>): Record<UnitClassId, ClassDefinition> {
+  const definitions = { ...originalClassStats };
+  for (const classId of UNIT_CLASS_IDS) {
+    const adjustment = STAT_ADJUSTMENTS[classId];
+    if (adjustment && changes.has(classId)) definitions[classId] = { ...definitions[classId], ...adjustment };
+  }
+  return definitions;
+}
+
+export let CLASS_DEFS = classDefinitions(LIVE_CHANGES);
+
+/** Run a synchronous research trial with the same engine used in the game. */
+export function withGameplayChanges<T>(changes: readonly GameplayChange[], run: () => T): T {
+  const previousChanges = activeChanges;
+  const previousBalance = CLASS_BALANCE;
+  const previousDefinitions = CLASS_DEFS;
+  activeChanges = new Set(changes);
+  CLASS_BALANCE = balanceParameters(activeChanges);
+  CLASS_DEFS = classDefinitions(activeChanges);
+  try {
+    return run();
+  } finally {
+    activeChanges = previousChanges;
+    CLASS_BALANCE = previousBalance;
+    CLASS_DEFS = previousDefinitions;
+  }
+}
+
 export function getTierDisplayName(tier: Tier, team: Team): string {
   return TIER_BONUSES[tier].label[team];
 }
@@ -428,15 +505,37 @@ export function countSynergyContributors(formation: readonly Pick<PlacedUnit, 'c
   return counts;
 }
 
-export function resolveSynergyRank(count: number): EligibleSynergyRank {
-  return count >= 3 ? 3 : count >= 2 ? 2 : 0;
+export function resolveSynergyRank(count: number, bothClasses: boolean): EligibleSynergyRank {
+  return count >= 3 && (bothClasses || !hasGameplayChange('synergy')) ? 3 : count >= 2 ? 2 : 0;
+}
+
+const classesWithTag = (tag: SynergyTag) => UNIT_CLASS_IDS.filter((classId) => originalClassStats[classId].tags.includes(tag));
+export const SYNERGY_ELIGIBLE_CLASSES: Record<SynergyTag, readonly UnitClassId[]> = {
+  vanguard: classesWithTag('vanguard'),
+  dominion: classesWithTag('dominion'),
+  skirmisher: classesWithTag('skirmisher'),
+  precision: classesWithTag('precision'),
+  artillery: classesWithTag('artillery'),
+};
+
+export function getSynergyProgress(formation: readonly Pick<PlacedUnit, 'classId'>[], tag: SynergyTag) {
+  const eligible = SYNERGY_ELIGIBLE_CLASSES[tag];
+  let count = 0;
+  let first = false;
+  let second = false;
+  for (const unit of formation) {
+    if (unit.classId === eligible[0]) { first = true; count++; }
+    else if (unit.classId === eligible[1]) { second = true; count++; }
+  }
+  const rank = resolveSynergyRank(count, first && second);
+  const missingClass = count >= 3 && rank === 2 ? eligible[first ? 1 : 0] : undefined;
+  return { count, rank, missingClass };
 }
 
 export function computeTeamSynergyRanks(formation: readonly Pick<PlacedUnit, 'classId'>[]): TeamSynergyRanks {
-  const counts = countSynergyContributors(formation);
   const ranks: TeamSynergyRanks = {};
-  for (const tag of Object.keys(counts) as SynergyTag[]) {
-    const rank = resolveSynergyRank(counts[tag] ?? 0);
+  for (const tag of Object.keys(SYNERGY_ELIGIBLE_CLASSES) as SynergyTag[]) {
+    const { rank } = getSynergyProgress(formation, tag);
     if (rank) ranks[tag] = rank;
   }
   return ranks;

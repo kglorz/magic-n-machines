@@ -1,10 +1,11 @@
-import { COMBAT_RULES_VERSION, UNIT_CLASS_IDS, getDefaultPSOProfile } from '../classes';
+import { activeCombatRulesVersion, UNIT_CLASS_IDS, getDefaultPSOProfile } from '../classes';
+import { getSpaceCapForYear } from '../economy';
 import { BATTLEFIELD_CONFIG } from '../hex';
 import { benchmarkScenario } from './benchmarkScenarios';
 import { ARCHETYPES, type LearningMode, type PlayerBehaviorProfile } from './intelligenceTypes';
 import { archetypeFor, deployPattern, extractPattern, legalDeployment, uniqueBattleRecords } from './strategy';
 import type { SeededRNG } from '../rng';
-import type { ClassPSOProfile, PlacedUnit, YearLog } from '../types';
+import type { ClassPSOProfile, PlacedUnit, UnitClassId, YearLog } from '../types';
 import { canonicalPlayerFormation, isLegalFormation, syntheticPlayerFormation, TEMPLATES } from './formationOperators';
 import { hashFormation } from './shared';
 
@@ -25,7 +26,21 @@ export interface OpponentArchiveOptions {
 }
 
 export function isCurrentOutcome(log: YearLog): boolean {
-  return log.battlefieldVersion === BATTLEFIELD_CONFIG.version && log.rulesVersion === COMBAT_RULES_VERSION;
+  return log.battlefieldVersion === BATTLEFIELD_CONFIG.version && log.rulesVersion === activeCombatRulesVersion();
+}
+
+export function opponentCategoryWeights(predictability = 0) {
+  const value = Math.max(0, Math.min(1, Number.isFinite(predictability) ? predictability : 0));
+  const lower = value <= 0.5;
+  const offset = lower ? value * 2 : (value - 0.5) * 2;
+  const blend = (low: number, mid: number, high: number) =>
+    lower ? low + (mid - low) * offset : mid + (high - mid) * offset;
+  return {
+    recent: blend(0.30, 0.55, 0.75),
+    difficult: blend(0.30, 0.20, 0.15),
+    diverse: blend(0.25, 0.15, 0.05),
+    synthetic: blend(0.15, 0.10, 0.05),
+  };
 }
 
 export function buildOpponentArchive(options: OpponentArchiveOptions, rng: SeededRNG, limit: number): OpponentSample[] {
@@ -69,12 +84,13 @@ export function buildOpponentArchive(options: OpponentArchiveOptions, rng: Seede
 }
 
 export function sampleIntelligenceOpponents(
-  options: OpponentArchiveOptions & { opponentValorCap?: number; behavior?: PlayerBehaviorProfile; mode: LearningMode },
+  options: OpponentArchiveOptions & { opponentValorCap?: number; behavior?: PlayerBehaviorProfile; mode: LearningMode; improvedOpponentModel?: boolean },
   rng: SeededRNG,
   limit: number,
 ): OpponentSample[] {
   const valor = options.opponentValorCap ?? options.valorCap;
-  const recent = uniqueBattleRecords(options.trainingHistory)
+  const improved = options.improvedOpponentModel !== false;
+  const recent = uniqueBattleRecords(improved ? [...options.trainingHistory, ...options.currentEpochLogs] : options.trainingHistory)
     .filter((log) => log.formationBattlefieldVersion === BATTLEFIELD_CONFIG.version)
     .reverse();
   const difficult = recent.filter((log) => isCurrentOutcome(log) && log.winner === 'player')
@@ -88,8 +104,9 @@ export function sampleIntelligenceOpponents(
   const seen = new Set<string>();
   const toSample = (log: YearLog, source: OpponentSample['source']): OpponentSample => ({
     formation: legalDeployment(log.playerFormation, 'player', options.spaceCap, valor)
+      && (!improved || log.playerFormation.length >= options.spaceCap || log.playerFormation.length < (log.budget?.armyCapacity ?? getSpaceCapForYear(log.year)))
       ? canonicalPlayerFormation(log.playerFormation)
-      : deployPattern(extractPattern(log.playerFormation, 'player'), 'player', options.spaceCap, valor, rng, log.year),
+      : deployPattern(extractPattern(log.playerFormation, 'player'), 'player', options.spaceCap, valor, rng, log.year, improved),
     weights: isCurrentOutcome(log) ? log.playerWeights : getDefaultPSOProfile(),
     weight: 0,
     isOverclock: options.year === 5,
@@ -109,13 +126,25 @@ export function sampleIntelligenceOpponents(
     },
   });
   const behavior = options.behavior;
-  const predict = options.mode === 'progression' && behavior && behavior.confidence >= 0.55 && behavior.compositionChangeRate <= 0.6;
+  const predict = options.mode === 'progression' && behavior && (improved
+    ? behavior.sampleCount >= 2 && (behavior.predictability ?? 0) >= 0.25
+    : behavior.confidence >= 0.55 && behavior.compositionChangeRate <= 0.6);
+  const categoryWeights = opponentCategoryWeights(behavior?.predictability);
+  const predictedWeight = improved ? (predict ? categoryWeights.recent * 0.25 : 0) : 0.15;
+  const weights = improved
+    ? { ...categoryWeights, recent: categoryWeights.recent - predictedWeight, predicted: predictedWeight }
+    : { recent: 0.35, difficult: 0.25, predicted: 0.15, diverse: 0.15, synthetic: behavior && behavior.compositionChangeRate > 0.6 ? 0.30 : 0.10 };
   let prediction = 0;
   let synthetic = 0;
   const trainingOffset = rng.int(0, ARCHETYPES.length);
-  const syntheticGroup = { weight: behavior && behavior.compositionChangeRate > 0.6 ? 0.30 : 0.10,
+  const syntheticGroup = { weight: weights.synthetic,
     next: (): OpponentSample | undefined => {
       if (synthetic >= ARCHETYPES.length * 2) return undefined;
+      if (improved && synthetic % 3 === 1) {
+        const cls = UNIT_CLASS_IDS[(trainingOffset + Math.floor(synthetic++ / 3)) % UNIT_CLASS_IDS.length];
+        const formation = syntheticPlayerFormation(Array<UnitClassId>(options.spaceCap).fill(cls), options.spaceCap, valor, rng, synthetic);
+        return { formation, weights: getDefaultPSOProfile(), weight: 0, isOverclock: options.year === 5, source: 'synthetic' };
+      }
       const fixture = benchmarkScenario('training', options.year, ARCHETYPES[(trainingOffset + synthetic) % ARCHETYPES.length], synthetic++);
       const formation = legalDeployment(fixture.playerFormation, 'player', options.spaceCap, valor)
         && fixture.playerFormation.length === options.spaceCap
@@ -123,13 +152,13 @@ export function sampleIntelligenceOpponents(
       return { formation, weights: getDefaultPSOProfile(), weight: 0, isOverclock: fixture.isOverclock, source: 'synthetic' };
     } };
   const groups = [
-    historyGroup([...recent], 'recent', 0.35),
-    historyGroup([...difficult], 'difficult', 0.25),
-    { weight: 0.15, next: (): OpponentSample | undefined => predict && prediction < 2 && behavior ? {
-      formation: deployPattern(behavior, 'player', options.spaceCap, valor, rng, prediction++),
+    historyGroup([...recent], 'recent', weights.recent),
+    historyGroup([...difficult], 'difficult', weights.difficult),
+    { weight: weights.predicted, next: (): OpponentSample | undefined => predict && prediction < 2 && behavior ? {
+      formation: deployPattern(behavior, 'player', options.spaceCap, valor, rng, prediction++, improved),
       weights: getDefaultPSOProfile(), weight: 0, isOverclock: options.year === 5, source: 'predicted',
     } : undefined },
-    historyGroup([...diversity.values()], 'diverse', 0.15),
+    historyGroup([...diversity.values()], 'diverse', weights.diverse),
     syntheticGroup,
   ].map((group) => ({ ...group, chosen: 0 }));
   const initial = syntheticGroup.next();
@@ -142,9 +171,10 @@ export function sampleIntelligenceOpponents(
     if (!sample) groups.shift();
     else if (accept(sample)) group.chosen++;
   }
-  const weights = { recent: 0.35, difficult: 0.25, predicted: 0.15, diverse: 0.15, synthetic: syntheticGroup.weight };
   const counts = new Map<OpponentSample['source'], number>();
   for (const row of sampled) counts.set(row.source, (counts.get(row.source) ?? 0) + 1);
+  if (improved && counts.has('recent') && !counts.has('predicted')) weights.recent += weights.predicted;
+  if (improved && counts.has('predicted') && !counts.has('recent')) weights.predicted += weights.recent;
   const total = [...counts.keys()].reduce((sum, source) => sum + weights[source!], 0);
   for (const row of sampled) row.weight = weights[row.source!] / (total * counts.get(row.source)!);
   return sampled;

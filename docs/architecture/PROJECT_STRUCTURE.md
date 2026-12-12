@@ -17,5 +17,6 @@
 | Approved assets and runtime loading | [src/assets/](../../src/assets/), [runtime registry](../../src/shared/assets/), and [public assets](../../public/) |
 | Asset generation and export | [Asset Forge](../../tools/asset-forge/) and the [generation guide](../development/ASSET_GENERATION.md) |
 | Tests and benchmarks | Colocated `*.test.ts` files, [Asset Forge tests](../../tools/asset-forge/assetForge.test.ts), and [combat benchmark](../../tools/benchmarks/combat.ts) |
+| C++ computational framework migration | [Migration audit and build guide](CPP_MIGRATION.md), [native framework](../../framework/), and [parity comparison](../../tools/benchmarks/frameworkParity.ts) |
 
 For new mechanics, start in the gameplay module that owns the rule and add a deterministic engine test. Wire UI, simulations, telemetry or persisted state only where the feature uses them. A new feature can live in its own directory when it has several related modules and a stable entry point.

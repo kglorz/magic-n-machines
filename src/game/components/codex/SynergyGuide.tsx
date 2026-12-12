@@ -1,7 +1,7 @@
 import { SYNERGY_TOOLTIP_META } from '../synergyPresentation';
 import React, { useState } from 'react';
 import type { CodexNavigationTarget } from '../../codex/codexData';
-import { CLASS_BALANCE, CLASS_DEFS, type SynergyTag } from '../../engine/classes';
+import { CLASS_BALANCE, CLASS_DEFS, SYNERGY_ELIGIBLE_CLASSES, type SynergyTag } from '../../engine/classes';
 import { DEFAULT_SYNERGY_ORDER } from '../../engine/synergyOrder';
 import type { UnitClassId } from '../../engine/types';
 import { ApprovedSynergyIcon } from '../ApprovedAssetIcons';
@@ -10,14 +10,6 @@ import { UnitPortrait } from '../UnitPortrait';
 interface SynergyGuideProps {
   onNavigate: (target: CodexNavigationTarget) => void;
 }
-
-const SYNERGY_CONTRIBUTORS: Record<SynergyTag, [UnitClassId, UnitClassId]> = {
-  vanguard: ['knight', 'barbarian'],
-  skirmisher: ['barbarian', 'assassin'],
-  precision: ['assassin', 'archer'],
-  artillery: ['archer', 'mage'],
-  dominion: ['mage', 'knight'],
-};
 
 const RING_NODES: ReadonlyArray<{
   classId: UnitClassId;
@@ -46,7 +38,7 @@ const RING_EDGES: ReadonlyArray<{
 export const SynergyGuide: React.FC<SynergyGuideProps> = ({ onNavigate }) => {
   const [activeSynergy, setActiveSynergy] = useState<SynergyTag>('vanguard');
   const activeMeta = SYNERGY_TOOLTIP_META[activeSynergy];
-  const pair = SYNERGY_CONTRIBUTORS[activeSynergy];
+  const pair = SYNERGY_ELIGIBLE_CLASSES[activeSynergy];
 
   return (
     <div className="space-y-4">
@@ -191,13 +183,13 @@ export const SynergyGuide: React.FC<SynergyGuideProps> = ({ onNavigate }) => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
               <div className="codex-bevel-box is-tier-human p-2.5">
                 <div className="text-[10px] font-mono uppercase text-[#F5C26B] mb-1">
-                  Level 1 (2+ Tag Count)
+                  Rank 2 (2+ eligible units)
                 </div>
                 <div className="text-[#EDE3CE]">{activeMeta.lv1Effect}</div>
               </div>
               <div className="codex-bevel-box is-tier-machines p-2.5">
                 <div className="text-[10px] font-mono uppercase text-[#38F2FF] mb-1">
-                  Level 2 (3+ Tag Count)
+                  Rank 3 (3+ units, both classes)
                 </div>
                 <div className="text-[#EDE3CE]">{activeMeta.lv2Effect}</div>
               </div>
@@ -244,7 +236,7 @@ export const SynergyGuide: React.FC<SynergyGuideProps> = ({ onNavigate }) => {
             Duplicates Count Normally
           </div>
           <p className="text-[var(--text-secondary)] leading-relaxed">
-            Deploying two Knights activates Vanguard Lv1 (2+) and Dominion Lv1 (2+); deploying three Knights activates both Lv2 (3+). Every placed unit adds +1 to both of its two tags.
+            Two or more Knights activate Rank 2 Vanguard and Dominion. Two Knights and one Barbarian activate Rank 3 Vanguard. Every unit contributes to both its tags, and Rank 3 requires both eligible classes.
           </p>
         </div>
         <div className="war-subpanel p-3 space-y-1">

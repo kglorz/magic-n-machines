@@ -1,5 +1,5 @@
 import type { SynergyTag } from '../classes';
-import type { ClassPSOProfile, Difficulty, PlacedUnit, UnitClassId } from '../types';
+import type { ClassPSOProfile, Difficulty, PlacedUnit, Tier, UnitClassId } from '../types';
 
 export const INTELLIGENCE_VERSION = 1;
 export const BENCHMARK_VERSION = 'him-benchmark-1';
@@ -37,6 +37,9 @@ export interface StrategicPattern {
   proportions: Record<UnitClassId, number>;
   tierInvestment: Record<UnitClassId, number>;
   depthByClass: Record<UnitClassId, number>;
+  laneByClass?: Record<UnitClassId, number>;
+  tierDistribution?: Record<Tier, number>;
+  synergyRanks?: Partial<Record<SynergyTag, 2 | 3>>;
   synergies: SynergyTag[];
   frontline: number;
   ranged: number;
@@ -54,6 +57,7 @@ export interface PlayerBehaviorProfile extends StrategicPattern {
   infiltrationLossRate?: number;
   sampleCount: number;
   confidence: number;
+  predictability?: number;
 }
 
 export interface EliteStrategy {

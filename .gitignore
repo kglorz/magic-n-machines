@@ -2,6 +2,7 @@ node_modules/
 build/
 dist/
 coverage/
+balance-results/
 .DS_Store
 *.log
 .env*

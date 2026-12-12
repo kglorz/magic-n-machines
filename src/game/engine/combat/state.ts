@@ -49,6 +49,7 @@ export interface SimulationOptions {
   recordSnapshots?: boolean;
   recordLogs?: boolean;
   recordTelemetry?: boolean;
+  recordResearch?: boolean;
   assassinExperiment?: 'opening-stealth' | 'teleport-reach' | 'opening-mobility';
   balanceOverrides?: BalanceOverrides;
   trainingDemo?: TrainingDemoConfig;
@@ -68,6 +69,7 @@ export interface SimContext {
   recordSnapshots: boolean;
   recordLogs: boolean;
   recordTelemetry: boolean;
+  recordResearch?: boolean;
   playerFaction: PlayerFaction;
   logs: CombatLogEntry[];
   effects: VisualEffect[];

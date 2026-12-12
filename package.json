@@ -10,6 +10,7 @@
     "lint": "tsc --noEmit",
     "test": "node scripts/run-tests.mjs",
     "benchmark:combat": "node --import tsx tools/benchmarks/combat.ts",
+    "benchmark:balance": "node --import tsx tools/benchmarks/balance.ts",
     "benchmark:intelligence": "node --import tsx tools/benchmarks/intelligence.ts",
     "asset-forge": "node --import tsx tools/asset-forge/cli.ts"
   },

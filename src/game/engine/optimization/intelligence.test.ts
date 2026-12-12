@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createYearLog } from '../../campaign/progression';
 import { createInitialCampaignState } from '../persistence';
+import { getDefaultPSOProfile } from '../classes';
+import { runGeneticAlgorithm } from '../ga';
 import { SeededRNG } from '../rng';
 import { runBattleSimulation } from '../simulator';
 import { benchmarkScenario, policyScenarios } from './benchmarkScenarios';
@@ -9,7 +11,7 @@ import { evaluateEpochIntelligence } from './epochValidation';
 import { decidePromotion, summarizeEvaluation, validateCampaignTactics, type BenchmarkObservation } from './intelligenceEvaluation';
 import { initialPolicy } from './intelligencePolicy';
 import { ARCHETYPES } from './intelligenceTypes';
-import { isCurrentOutcome, sampleIntelligenceOpponents } from './opponentArchive';
+import { isCurrentOutcome, opponentCategoryWeights, sampleIntelligenceOpponents } from './opponentArchive';
 import { getEpochSearchParams } from './shared';
 import { deployPattern, extractPattern, legalDeployment, modelPlayer, uniqueBattleRecords } from './strategy';
 
@@ -83,6 +85,47 @@ test('policy promotion needs a meaningful paired fitness gain without overall or
     ? { ...observation, won: false, fitness: 0 }
     : { ...observation, won: true, fitness: 0.8 });
   assert.equal(decidePromotion(summarizeEvaluation(before), summarizeEvaluation(regression)), 'retained');
+});
+
+test('repeat evidence raises predictability and the archive interpolates and normalizes category weights', () => {
+  const past = observed(1, 1, 'infiltration');
+  const repeated = observed(1, 2, 'infiltration');
+  const changed = observed(1, 2, 'area');
+  const stable = modelPlayer([past, repeated], isCurrentOutcome)!;
+  const varied = modelPlayer([past, changed], isCurrentOutcome)!;
+  assert.ok(stable.predictability! > varied.predictability!);
+  assert.equal(modelPlayer([past], isCurrentOutcome)?.predictability, 0);
+  assert.equal(opponentCategoryWeights(0).recent, 0.30);
+  assert.equal(opponentCategoryWeights(0.5).recent, 0.55);
+  assert.equal(opponentCategoryWeights(1).recent, 0.75);
+  const archive = sampleIntelligenceOpponents({
+    year: 3, spaceCap: 5, valorCap: 4, trainingHistory: [],
+    currentEpochLogs: [past, repeated], mode: 'progression', behavior: stable,
+  }, new SeededRNG(82), 6);
+  assert.ok(archive.some((sample) => sample.source === 'recent' && sample.formation.length === 5));
+  assert.ok(Math.abs(archive.reduce((sum, sample) => sum + sample.weight, 0) - 1) < 1e-12);
+  assert.ok(archive.every((sample) => legalDeployment(sample.formation, 'player', 5, 4)));
+});
+
+test('GA preserves a completely screened candidate when its deadline interrupts the first generation', () => {
+  const descriptor = Object.getOwnPropertyDescriptor(performance, 'now');
+  let clock = 0;
+  Object.defineProperty(performance, 'now', { configurable: true, value: () => ++clock });
+  try {
+    const result = runGeneticAlgorithm({
+      epoch: 1, year: 1, spaceCap: 3, valorCap: 0, difficulty: 'normal', seed: 15,
+      aiWeights: getDefaultPSOProfile(), trainingHistory: [], currentEpochLogs: [],
+      learningMode: 'progression', deadline: 14,
+    });
+    assert.equal(result.cutoffReason, 'deadline');
+    assert.equal(result.generationsRun, 0);
+    assert.ok(result.diagnostics!.evaluatedInitialPopulation > 0);
+    assert.equal(result.diagnostics?.selectionStage, 'screen');
+    assert.ok(legalDeployment(result.formation, 'ai', 3, 0));
+  } finally {
+    if (descriptor) Object.defineProperty(performance, 'now', descriptor);
+    else Reflect.deleteProperty(performance, 'now');
+  }
 });
 
 test('a validation deadline preserves the incumbent and does not create a tactical revision', () => {

@@ -183,10 +183,10 @@ test('mixed supers keep all recorded positions inside the battlefield', () => {
 test('promotion stats match the codex on the new board', () => {
   const expected = [
     { hpAtkDef: [[227, 11, 7], [250, 12, 8], [300, 15, 9]], combat: [0.8, 2, 1, 0.05, 5] },
-    { hpAtkDef: [[180, 14, 4], [198, 15, 4], [238, 18, 5]], combat: [1, 2, 1, 0.15, 5] },
-    { hpAtkDef: [[120, 16, 2], [132, 18, 2], [158, 21, 3]], combat: [1.5, 2, 1, 0.25, 4] },
-    { hpAtkDef: [[114, 10, 2], [125, 11, 2], [150, 13, 3]], combat: [1.3, 1, 4, 0.20, 6] },
-    { hpAtkDef: [[126, 14, 2], [139, 15, 2], [166, 18, 3]], combat: [0.9, 1, 3, 0.10, 7] },
+    { hpAtkDef: [[180, 14, 4], [198, 15, 4], [238, 18, 5]], combat: [1, 2, 1, 0.15, 6] },
+    { hpAtkDef: [[120, 15, 2], [132, 17, 2], [158, 20, 3]], combat: [1.5, 2, 1, 0.20, 5] },
+    { hpAtkDef: [[114, 11, 2], [125, 12, 2], [150, 15, 3]], combat: [1.3, 1, 4, 0.20, 6] },
+    { hpAtkDef: [[126, 14, 2], [139, 15, 2], [166, 18, 3]], combat: [0.9, 1, 3, 0.10, 6] },
   ];
   for (const [index, classId] of UNIT_CLASS_IDS.entries()) {
     for (const tier of [1, 2, 3] as const) {
@@ -205,10 +205,10 @@ test('Assassin experiments are isolated and baseline remains the default', () =>
   const reach = fight(player, ai, 'teleport-reach');
   const mobility = fight(player, ai, 'opening-mobility');
   const assassin = (result: typeof base, tick: number) => result.snapshots![tick].units.find((unit) => unit.id === 'p')!;
-  assert.equal(assassin(base, 0).initialVanishTicks, 40);
-  assert.equal(assassin(stealth, 0).initialVanishTicks, 60);
-  assert.equal(assassin(reach, 0).initialVanishTicks, 40);
-  assert.equal(assassin(mobility, 0).initialVanishTicks, 40);
+  assert.equal(assassin(base, 0).initialVanishTicks, 50);
+  assert.equal(assassin(stealth, 0).initialVanishTicks, 70);
+  assert.equal(assassin(reach, 0).initialVanishTicks, 50);
+  assert.equal(assassin(mobility, 0).initialVanishTicks, 50);
   assert.ok(assassin(mobility, 2).moveCooldownTicks < assassin(base, 2).moveCooldownTicks);
   assert.equal(assassin(mobility, 2).energy, 0);
   assert.deepEqual(fight(player, ai), base);

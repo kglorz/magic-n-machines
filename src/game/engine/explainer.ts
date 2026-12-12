@@ -197,12 +197,14 @@ export function buildBattleExplanation(params: {
   const deployedAiClasses = Array.from(aiCounts.keys());
   const deployedPlayerClasses = Array.from(classCounts.keys());
   const aiSummary = summarizeClasses(aiFormation, aiSide);
-  const playerSummary = summarizeClasses(playerFormation, playerSide);
 
   const psoRan = psoStats ? psoStats.battlesSimulated > 0 : false;
   const weightChanges = psoRan
     ? computePsoWeightChanges(deployedAiClasses, previousAiWeights, aiWeights, aiSide)
     : [];
+  const validationSamples = psoStats?.diagnostics?.ai?.validationSamples ?? psoStats?.validationSeeds ?? 0;
+  const psoApplied = params.aiValidated || (psoStats?.diagnostics?.ai?.fitnessImprovement ?? 0) > 0;
+  const selectionStage = gaStats?.diagnostics?.selectionStage ?? (gaStats?.candidateCount ? 'finalist' : 'fallback');
   const playerAutoTuned = Boolean(
     psoRan &&
       (playerPsoEnabled ||
@@ -300,7 +302,7 @@ export function buildBattleExplanation(params: {
     confidence: narrativeOut.strategic.confidence,
     observed:
       totalLogs === 0
-        ? `No prior battles on record; scanned your ${playerSummary || 'opening'} ranks.`
+        ? 'No prior battles on record. Formation search used synthetic opponents.'
         : bestHistClass && totalLogs >= 3 && bestPct >= 65
           ? `Recorded your ${getClassNameForSide(bestHistClass, 'player', pf)} deployments across ${totalLogs} prior clashes.`
           : `Reviewed ${totalLogs} prior engagements for formation patterns.`,
@@ -323,7 +325,7 @@ export function buildBattleExplanation(params: {
     confidence: narrativeOut.tactical.confidence,
     observed: narrativeOut.tactical.observationTitle,
     optimized: !psoRan
-      ? `${aiForceLabel} fought using standard 0.50 combat instincts.`
+      ? `${aiForceLabel} fought using its existing tactical profile.`
       : weightChanges.length > 0
         ? `Shifted ${weightChanges.length} ${aiForceLabel} ${weightChanges.length === 1 ? 'instinct' : 'instincts'} for this duel:`
         : `Kept saved ${aiForceLabel} combat instincts intact after pre-battle trials.`,
@@ -385,14 +387,15 @@ export function buildBattleExplanation(params: {
   if (history.length === 0) {
     const headline = `Epoch ${params.epoch}, Year ${params.year}: H.I.M. compiled ${aiSummary} for its opening squad.`;
     const compositionReasons = [
-      `No prior match logs existed yet, so the Genetic Algorithm evolved ${aiSummary} through ${gaStats ? `${gaStats.generationsRun} sparring generations` : 'synthetic sparring simulations'}.`,
+      selectionStage === 'fallback' ? `H.I.M. deployed a starting formation of ${aiSummary}.`
+        : `H.I.M. selected ${aiSummary} after scoring it against synthetic opponents.`,
       'This match has been logged and will inform counter-evolution from the next Year onward.',
     ];
     const tacticalReasons = psoRan
-      ? params.aiValidated
-        ? ['Pre-battle PSO matched-seed validation passed for this opening deployment.']
-        : ['Pre-battle PSO ran matched-seed trials; campaign incumbent weights stayed near balanced 0.50 defaults.']
-      : ['PSO tuning did not run for this match; units used baseline 0.50 tactical weights.'];
+      ? psoApplied
+        ? [`Pre-battle PSO selected match weights after a paired holdout of ${validationSamples} seeds.`]
+        : ['Pre-battle PSO kept the existing tactical profile.']
+      : ['Units used their existing tactical profiles for this battle.'];
 
     return {
       headline,
@@ -405,7 +408,7 @@ export function buildBattleExplanation(params: {
       himQuoteId,
       updatedNarrativeHistory: narrativeOut.updatedHistory,
       gaInsights: {
-        summary: `Opening baseline: evolved ${aiSummary} without prior player match history.`,
+        summary: `H.I.M. fielded ${aiSummary} without prior player match history.`,
         findings: compositionReasons,
       },
       psoInsights: {
@@ -426,16 +429,21 @@ export function buildBattleExplanation(params: {
 
   const learning = gaStats?.intelligence;
   if (learning && gaStats) {
-    const qualified = gaStats.candidateCount > 0;
     const source = learning.source === 'elite' ? 'reused a validated archive formation'
       : learning.source === 'pattern' ? 'adapted a validated deployment pattern'
         : 'selected a formation from the current search';
-    const historyNotes = learning.observedClass && learning.predictedOpponents
-      ? `${playerForceLabel} frequently fielded ${getClassNameForSide(learning.observedClass, 'player', pf)} across ${learning.observationCount} committed records. Predicted deployments based on those records entered the trials. `
-      : learning.historicalOpponents ? `${learning.historicalOpponents} historical deployments entered the trials. ` : '';
-    compositionReasons.push(qualified
-      ? `${historyNotes}H.I.M. ${source} after paired simulations.`
-      : 'The search reached its time limit before a finalist completed evaluation. H.I.M. deployed a legal starting formation.');
+    if (learning.observedClass && (learning.historicalOpponents || learning.predictedOpponents)) {
+      const name = getClassNameForSide(learning.observedClass, 'player', pf);
+      compositionReasons.push(`${playerForceLabel} repeatedly fielded ${name}. H.I.M. tested ${learning.historicalOpponents} observed and ${learning.predictedOpponents} projected deployments.`);
+      if (learning.observedClass === 'barbarian') {
+        compositionReasons.push('Next objective is to disrupt clustered engagements with area control and defensive spacing.');
+      } else if (learning.observedClass === 'assassin') {
+        compositionReasons.push('Next objective is to protect the backline and limit follow-up executions.');
+      }
+    }
+    compositionReasons.push(selectionStage === 'finalist' ? `H.I.M. ${source} after finalist trials.`
+      : selectionStage === 'fallback' ? 'H.I.M. used a legal starting formation.'
+        : `H.I.M. selected the strongest scored candidate from its ${selectionStage === 'screen' ? 'opening screen' : 'refinement trials'}.`);
   } else if (bestHistClass) {
     compositionReasons.push(
       `Across ${safeTotalLogs} recorded match${safeTotalLogs === 1 ? '' : 'es'}, you fielded ${getClassNameForSide(bestHistClass, 'player', pf)} in ${bestPct}% of logs.`
@@ -465,11 +473,9 @@ export function buildBattleExplanation(params: {
 
   const tacticalReasons: string[] = [];
   if (!psoRan) {
-    tacticalReasons.push('Pre-battle PSO tuning did not run; units used default 0.50 tactical weights.');
-  } else if (!params.aiValidated) {
-    tacticalReasons.push(
-      `Matched-seed validation (${psoStats?.validationSeeds ?? 0} seeds) kept the saved campaign incumbent unchanged.`
-    );
+    tacticalReasons.push('Units used their existing tactical profiles for this battle.');
+  } else if (!psoApplied) {
+    tacticalReasons.push('Pre-battle PSO kept the existing tactical profile.');
   } else {
     for (const cls of deployedAiClasses) {
       const w = aiWeights[cls];
@@ -492,7 +498,7 @@ export function buildBattleExplanation(params: {
       }
     }
     if (tacticalReasons.length === 0) {
-      tacticalReasons.push('Validated pre-battle weights stayed near balanced 0.50 role defaults.');
+      tacticalReasons.push(`PSO selected the battle profile after a paired holdout of ${validationSamples} seeds.`);
     }
   }
 
@@ -501,10 +507,10 @@ export function buildBattleExplanation(params: {
     : `Deployed ${aiSummary}.`;
 
   const psoSummary = !psoRan
-    ? `PSO tuning skipped; ${aiForceLabel} fought with baseline 0.50 tactical weights.`
-    : params.aiValidated
-      ? `Validated match weights across ${psoStats?.validationSeeds ?? 0} matched seeds (${weightChanges.length} adjusted parameter${weightChanges.length === 1 ? '' : 's'}).`
-      : `Evaluated ${psoStats?.battlesSimulated ?? 0} swarm trials (${psoStats?.validationSeeds ?? 0} validation seeds); challenger did not clear retention rule.`;
+    ? `${aiForceLabel} fought using its existing tactical profile.`
+    : psoApplied
+      ? `Selected match weights on ${validationSamples} matched seeds with ${weightChanges.length} parameter changes.`
+      : `Evaluated ${psoStats?.battlesSimulated ?? 0} swarm trials and kept the existing tactical profile.`;
 
   return {
     headline: `H.I.M. fielded ${aiSummary}`,

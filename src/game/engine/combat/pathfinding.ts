@@ -142,6 +142,18 @@ export function findReachableAlternatives(
   preferred: BattleUnitState,
   candidates: readonly BattleUnitState[]
 ): BattleUnitState[] | null {
+  // Most targets have a clear route. A monotone path proves reachability without flooding the board.
+  let cell = hexIndex(unit.q, unit.r);
+  let distance = axialDistByIdx(cell, preferred.q, preferred.r);
+  while (distance > unit.range) {
+    const next = CELL_NEIGHBORS[cell].find((index) =>
+      axialDistByIdx(index, preferred.q, preferred.r) < distance
+      && !units.some((other) => other.alive && CELL_Q[index] === other.q && CELL_R[index] === other.r));
+    if (next === undefined) break;
+    cell = next;
+    distance--;
+  }
+  if (distance <= unit.range) return null;
   const reachableCount = runBfsFromUnit(units, unit);
   if (isEnemyReachableFromBfs(unit, preferred, reachableCount)) return null;
   return candidates.filter((candidate) => isEnemyReachableFromBfs(unit, candidate, reachableCount));

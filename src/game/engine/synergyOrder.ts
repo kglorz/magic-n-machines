@@ -1,4 +1,4 @@
-import { countSynergyContributors, resolveSynergyRank, type SynergyTag } from './classes';
+import { countSynergyContributors, type EligibleSynergyRank, type SynergyTag, type TeamSynergyRanks } from './classes';
 import type { PlacedUnit } from './types';
 
 export const DEFAULT_SYNERGY_ORDER: readonly SynergyTag[] = [
@@ -34,8 +34,7 @@ export function computeSynergyCounts(formation: readonly PlacedUnit[]): SynergyC
   };
 }
 
-export function getSynergyLevel(count: number): SynergyLevel {
-  const rank = resolveSynergyRank(count);
+export function getSynergyLevel(rank: EligibleSynergyRank | undefined): SynergyLevel {
   if (rank === 3) return 2;
   if (rank === 2) return 1;
   return 0;
@@ -62,14 +61,14 @@ export function createInitialSynergyTrack(): SynergyFormationTrack {
 
 export function advanceSynergyTrack(
   prevTrack: SynergyFormationTrack,
-  counts: SynergyCounts
+  ranks: TeamSynergyRanks
 ): SynergyFormationTrack {
   let nextSeq = prevTrack.nextSeq;
   let changed = false;
   const nextEntries = { ...prevTrack.entries };
 
   for (const id of DEFAULT_SYNERGY_ORDER) {
-    const level = getSynergyLevel(counts[id]);
+    const level = getSynergyLevel(ranks[id]);
     const prev = prevTrack.entries[id];
     let nextEntry = prev;
 
@@ -104,12 +103,12 @@ export function advanceSynergyTrack(
 }
 
 export function getOrderedSynergies(
-  counts: SynergyCounts,
+  ranks: TeamSynergyRanks,
   track: SynergyFormationTrack
 ): SynergyTag[] {
   return [...DEFAULT_SYNERGY_ORDER].sort((a, b) => {
-    const lvlA = getSynergyLevel(counts[a]);
-    const lvlB = getSynergyLevel(counts[b]);
+    const lvlA = getSynergyLevel(ranks[a]);
+    const lvlB = getSynergyLevel(ranks[b]);
     if (lvlA !== lvlB) return lvlB - lvlA;
 
     if (lvlA === 2) {

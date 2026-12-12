@@ -1,6 +1,6 @@
-import { UNIT_CLASS_IDS, type SynergyTag } from '../classes';
+import { getSynergyProgress, UNIT_CLASS_IDS, type SynergyTag } from '../classes';
 import { deploymentDepth, hexDistance } from '../hex';
-import { computeSynergyCounts, getSynergyLevel } from '../synergyOrder';
+import { computeSynergyCounts, DEFAULT_SYNERGY_ORDER, getSynergyLevel } from '../synergyOrder';
 import type {
   BattleResult,
   BattleTelemetrySummary,
@@ -151,8 +151,8 @@ function analyzeTeamFormation(formation: readonly PlacedUnit[], team: Team) {
 
   const synergyCounts = computeSynergyCounts(formation);
   const activeSynergies: Array<{ tag: SynergyTag; count: number; level: 1 | 2 }> = [];
-  for (const tag of Object.keys(synergyCounts) as SynergyTag[]) {
-    const level = getSynergyLevel(synergyCounts[tag]);
+  for (const tag of DEFAULT_SYNERGY_ORDER) {
+    const level = getSynergyLevel(getSynergyProgress(formation, tag).rank);
     if (level === 1 || level === 2) {
       activeSynergies.push({ tag, count: synergyCounts[tag], level });
     }

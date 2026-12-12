@@ -4,7 +4,7 @@ import { performance } from 'node:perf_hooks';
 
 import { runBattleSimulation } from '../../src/game/engine/simulator';
 import { deploymentHex } from '../../src/game/engine/hex';
-import { getDefaultPSOProfile } from '../../src/game/engine/classes';
+import { getDefaultPSOProfile, withGameplayChanges } from '../../src/game/engine/classes';
 import { runGeneticAlgorithm } from '../../src/game/engine/ga';
 import { runDualPSO } from '../../src/game/engine/pso';
 import type { Team, UnitClassId } from '../../src/game/engine/types';
@@ -37,43 +37,48 @@ const cases = sampleFormations.flatMap(([left,right], index) =>
   })),
 );
 
-const results = cases.map(options => runBattleSimulation({ ...options, recordSnapshots: true, recordLogs: true, recordTelemetry: true }));
-const records = results.map((result, i) => ({
-  seed: cases[i].seed,
-  case: Math.floor(i / 4) + 1,
-  winner: result.winner,
-  durationMs: result.durationMs,
-  survivors: [result.playerSurvivors,result.aiSurvivors],
-  events: result.logs.length,
-  suddenDeath: result.telemetry?.enteredSuddenDeath,
-  resultSha256: hash(result),
-}));
+function runBenchmark(original: boolean) {
+  const results = cases.map(options => runBattleSimulation({ ...options, recordSnapshots: true, recordLogs: true, recordTelemetry: true }));
+  const records = results.map((result, i) => ({
+    seed: cases[i].seed,
+    case: Math.floor(i / 4) + 1,
+    winner: result.winner,
+    durationMs: result.durationMs,
+    survivors: [result.playerSurvivors,result.aiSurvivors],
+    events: result.logs.length,
+    suddenDeath: result.telemetry?.enteredSuddenDeath,
+    resultSha256: hash(result),
+  }));
 
-const fastOptions = {recordSnapshots: false, recordLogs: false, recordTelemetry: false};
-for (let pass = 0; pass < 4; pass++) for (const scenario of cases) runBattleSimulation({...scenario, ...fastOptions});
-const durationSamples = Array.from({length: 5}, () => {
-  const start = performance.now();
-  for (let pass = 0; pass < 5; pass++) for (const scenario of cases) runBattleSimulation({...scenario, ...fastOptions});
-  return (performance.now() - start) / (5 * cases.length);
-}).sort((a,b) => a-b);
+  const fastOptions = {recordSnapshots: false, recordLogs: false, recordTelemetry: false};
+  for (let pass = 0; pass < 4; pass++) for (const scenario of cases) runBattleSimulation({...scenario, ...fastOptions});
+  const durationSamples = Array.from({length: 5}, () => {
+    const start = performance.now();
+    for (let pass = 0; pass < 5; pass++) for (const scenario of cases) runBattleSimulation({...scenario, ...fastOptions});
+    return (performance.now() - start) / (5 * cases.length);
+  }).sort((a,b) => a-b);
 
-const ga = runGeneticAlgorithm({epoch: 1, year: 1, spaceCap: 3, valorCap: 5, difficulty: 'easy', currentEpochLogs: [], trainingHistory: [], aiWeights: profile, seed: 593});
-const pso = runDualPSO({playerFormation: cases[12].playerFormation, aiFormation: cases[12].aiFormation,
-  previousAiWeights: profile, previousPlayerWeights: profile, autoTunePlayer: false, difficulty: 'normal', isOverclock: false, seed: 593});
-const withoutElapsed = <T extends { elapsedMs: number }>({ elapsedMs, ...result }: T) => result;
-const report = {
-  records,
-  aggregateSha256: hash(records),
-  simulationMsPerBattle: durationSamples,
-  medianMsPerBattle: durationSamples[2],
-  ga: { sha256: hash(withoutElapsed(ga)), battles: ga.battlesSimulated, generations: ga.generationsRun, cutoff: ga.cutoffReason },
-  pso: { sha256: hash(withoutElapsed(pso)), battles: pso.battlesSimulated, validationSeeds: pso.validationSeeds, cutoff: pso.cutoffReason },
-};
-
-const [flag, referencePath] = process.argv.slice(2);
-if (flag !== undefined && (flag !== '--compare' || !referencePath)) {
-  throw new Error('Usage: npm run benchmark:combat -- [--compare path/to/report.json]');
+  const ga = runGeneticAlgorithm({epoch: 1, year: 1, spaceCap: 3, valorCap: 5, difficulty: 'easy', currentEpochLogs: [], trainingHistory: [], aiWeights: profile, seed: 593, improvedExecution: !original, improvedOpponentModel: !original});
+  const pso = runDualPSO({playerFormation: cases[12].playerFormation, aiFormation: cases[12].aiFormation,
+    previousAiWeights: profile, previousPlayerWeights: profile, autoTunePlayer: false, difficulty: 'normal', isOverclock: false, seed: 593, improvedExecution: !original});
+  const withoutElapsed = <T extends { elapsedMs: number; diagnostics?: unknown }>({ elapsedMs, diagnostics, ...result }: T) => result;
+  return {
+    records,
+    aggregateSha256: hash(records),
+    simulationMsPerBattle: durationSamples,
+    medianMsPerBattle: durationSamples[2],
+    ga: { sha256: hash(withoutElapsed(ga)), battles: ga.battlesSimulated, generations: ga.generationsRun, cutoff: ga.cutoffReason },
+    pso: { sha256: hash(withoutElapsed(pso)), battles: pso.battlesSimulated, validationSeeds: pso.validationSeeds, cutoff: pso.cutoffReason },
+  };
 }
+
+const args = process.argv.slice(2);
+const original = args.includes('--original');
+const [flag, referencePath, ...extra] = args.filter((arg) => arg !== '--original');
+if (extra.length || (flag !== undefined && (flag !== '--compare' || !referencePath))) {
+  throw new Error('Usage: npm run benchmark:combat -- [--original] [--compare path/to/report.json]');
+}
+const report = original ? withGameplayChanges([], () => runBenchmark(true)) : runBenchmark(false);
 console.log(JSON.stringify(report, null, 2));
 if (referencePath) {
   const reference = JSON.parse(readFileSync(referencePath, 'utf8').replace(/^\uFEFF/, '')) as typeof report;

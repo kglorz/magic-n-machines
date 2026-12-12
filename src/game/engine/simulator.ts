@@ -2,7 +2,8 @@ import {
   AbilityCastId,
   CLASS_BALANCE,
   CLASS_DEFS,
-  COMBAT_RULES_VERSION,
+  activeCombatRulesVersion,
+  hasGameplayChange,
   MAGE_STATUS,
   SynergyTag,
   computeDominionDurationSec,
@@ -438,6 +439,7 @@ function scoreTargetPool(
 ): BattleUnitState {
   let candidates = pool;
   const invisible = isUnitInvisible(unit);
+  const improvedTactics = hasGameplayChange('tactics');
   if (unit.attackCount === 0 && candidates.length > 1 && !invisible) {
     let minFirstDist = Infinity;
     for (const e of candidates) {
@@ -486,6 +488,7 @@ function scoreTargetPool(
 
     const nearestWeight = invisible ? 0.05 : 0.2;
     let score = nearestWeight * nearNorm + 0.1 * lowNorm + 0.1 * threatNorm;
+    if (improvedTactics && item.e.id === unit.targetId && item.dist <= unit.range) score += 0.08;
     switch (unit.classId) {
       case 'knight': {
         const tauntRadius = unit.tier >= 2
@@ -500,6 +503,19 @@ function scoreTargetPool(
         );
         score += (0.2 + 0.6 * preference(weights, 'w_allyProtection')) * allyProtection;
         score += (0.2 + 0.6 * preference(weights, 'w_engagement')) * nearNorm;
+        if (improvedTactics && item.dist <= tauntRadius + 2) {
+          let backlineThreat = 0;
+          for (const ally of alliedUnits) {
+            if (ally.range <= 1 || hexDistance(unit, ally) > tauntRadius) continue;
+            const reach = Math.max(2, item.e.range);
+            const distance = hexDistance(ally, item.e);
+            if (distance > reach) continue;
+            const vulnerability = 1 - (ally.hp + ally.shield) / ally.maxHp;
+            const urgency = (reach + 1 - distance) / reach;
+            backlineThreat = Math.max(backlineThreat, urgency * (0.55 + 0.45 * Math.max(0, vulnerability)));
+          }
+          score += (0.15 + 0.7 * preference(weights, 'w_allyProtection')) * backlineThreat;
+        }
         break;
       }
       case 'barbarian': {
@@ -535,6 +551,10 @@ function scoreTargetPool(
         }
         score += (0.2 + 0.6 * preference(weights, 'w_execute')) * execution;
         score += (0.2 + 0.6 * preference(weights, 'w_backline')) * backline;
+        if (improvedTactics) {
+          const damage = (normal * (1 - critChance) + critical * critChance) / item.e.maxHp;
+          score += 0.25 * damage + (item.dist <= unit.range ? 0.08 : 0);
+        }
         break;
       }
       case 'archer': {
@@ -575,7 +595,7 @@ function scoreTargetPool(
   return best;
 }
 
-function selectTarget(ctx: TargetingContext, unit: BattleUnitState, weights: PSOWeights): BattleUnitState | null {
+export function selectTarget(ctx: TargetingContext, unit: BattleUnitState, weights: PSOWeights): BattleUnitState | null {
   const aliveEnemies = ctx.units.filter((u) => u.alive && u.team !== unit.team);
   if (aliveEnemies.length === 0) return null;
 
@@ -2122,13 +2142,14 @@ function moveUnit(ctx: SimContext, unit: BattleUnitState, target: BattleUnitStat
   }
 
   const dist = hexDistance(unit, target);
+  const improvedTactics = hasGameplayChange('tactics');
 
   // Ranged kiting check
   if (unit.range > 1) {
     const desiredDist = unit.range + (1 - unit.range) * (1 - preference(weights, 'd_kite'));
     if (dist < desiredDist && dist < unit.range) {
       // Find nearest enemy to kite away from
-      const enemies = ctx.units.filter((u) => u.alive && u.team !== unit.team);
+      const enemies = ctx.units.filter((u) => u.alive && u.team !== unit.team && (!improvedTactics || !isUnitInvisible(u)));
       let nearestEnemy = target;
       let nearestD = dist;
       for (const e of enemies) {
@@ -2140,11 +2161,20 @@ function moveUnit(ctx: SimContext, unit: BattleUnitState, target: BattleUnitStat
       }
       let bestKite: AxialCoord | null = null;
       let bestKiteScore = -Infinity;
+      const dangerAt = (hex: AxialCoord) => enemies.reduce((danger, enemy) => {
+        const distance = hexDistance(hex, enemy);
+        const reach = enemy.range + Number(enemy.range === 1 && enemy.freezeTicks <= 0 && enemy.stunTicks <= 0);
+        if (distance > reach) return danger;
+        return danger + (distance <= enemy.range ? 2 : 1) * (enemy.freezeTicks > 0 || enemy.stunTicks > 0 ? 0.25 : 1);
+      }, 0);
+      const currentDanger = improvedTactics ? dangerAt(unit) : 0;
       for (const n of neighbors) {
         const dEnemy = hexDistance(n, nearestEnemy);
         const dTarget = hexDistance(n, target);
         if (dEnemy > nearestD && dTarget <= unit.range) {
-          const score = dEnemy * 10 - dTarget;
+          const danger = improvedTactics ? dangerAt(n) : 0;
+          if (improvedTactics && danger > currentDanger) continue;
+          const score = dEnemy * 10 - dTarget - danger * 12;
           if (score > bestKiteScore) {
             bestKiteScore = score;
             bestKite = n;
@@ -2173,7 +2203,23 @@ function moveUnit(ctx: SimContext, unit: BattleUnitState, target: BattleUnitStat
 
   // Advance toward target if out of range (BFS around allies, enemies, and invisible blockers)
   if (dist > unit.range) {
-    const nextHex = findAdvanceHex(ctx.units, unit, target, dist);
+    let nextHex: Readonly<AxialCoord> | null = null;
+    if (improvedTactics) {
+      let best = -Infinity;
+      for (const hex of neighbors) {
+        const distance = hexDistance(hex, target);
+        if (distance > unit.range) continue;
+        const cluster = unit.classId === 'barbarian' ? ctx.units.filter((enemy) =>
+          enemy.alive && enemy.team !== unit.team && !isUnitInvisible(enemy) && hexDistance(hex, enemy) === 1
+        ).length : 0;
+        const score = -distance - Math.abs(hex.r - unit.r) * 0.01 + cluster * preference(weights, 'w_cluster');
+        if (score > best) {
+          best = score;
+          nextHex = hex;
+        }
+      }
+    }
+    nextHex ??= findAdvanceHex(ctx.units, unit, target, dist);
     if (nextHex) {
       unit.q = nextHex.q;
       unit.r = nextHex.r;
@@ -2229,6 +2275,7 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
     recordSnapshots: !!options.recordSnapshots,
     recordLogs: !!options.recordLogs,
     recordTelemetry,
+    recordResearch: options.recordResearch && recordTelemetry,
     playerFaction: options.playerFaction ?? 'magic',
     logs: [],
     effects: [],
@@ -2309,6 +2356,14 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
       const sdStep = ctx.tick - MAX_TICKS;
       for (const u of ctx.units) {
         if (!u.alive) continue;
+        if (ctx.recordResearch) {
+          const stats = ctx.telemetryMap.get(u.id)!;
+          stats.idleMs = (stats.idleMs ?? 0) + CLASS_BALANCE.tickMs;
+          if (u.frenzyTicks > 0) stats.frenzyMs = (stats.frenzyMs ?? 0) + CLASS_BALANCE.tickMs;
+          if (u.freezeTicks > 0 || u.stunTicks > 0 || u.tauntTicks > 0) {
+            stats.ccReceivedMs = (stats.ccReceivedMs ?? 0) + CLASS_BALANCE.tickMs;
+          }
+        }
         if (u.hitFlashTicks > 0) u.hitFlashTicks -= 1;
         const drain = Math.min(u.hp, CLASS_BALANCE.suddenDeathDamagePerTick);
         u.hp -= drain;
@@ -2548,6 +2603,15 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
         }
       }
       const movedVoluntarilyThisTick = u.q !== preMoveQ || u.r !== preMoveR;
+      const research = ctx.recordResearch ? ctx.telemetryMap.get(u.id) : undefined;
+      if (research && movedVoluntarilyThisTick) {
+        research.voluntaryMoves = (research.voluntaryMoves ?? 0) + 1;
+        research.idleMs! -= CLASS_BALANCE.tickMs;
+      }
+      const recordSuper = research ? () => {
+        research.firstSuperMs ??= ctx.tick * CLASS_BALANCE.tickMs;
+        if (!movedVoluntarilyThisTick) research.idleMs! -= CLASS_BALANCE.tickMs;
+      } : undefined;
       if (movedVoluntarilyThisTick && ctx.recordTelemetry) {
         const ut = ctx.telemetryMap.get(u.id);
         if (ut) {
@@ -2571,34 +2635,48 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
       if (u.actionCooldownTicks <= 0 && !attackLockedByCast) {
         if (unitDemoCfg?.allowSuper !== false && u.energy >= u.maxEnergy) {
           const superCfg = getClassAbilityCastConfig(u.classId, 'super');
+          const movedDuringWindup = movedVoluntarilyThisTick && superCfg.locksMovement;
+          const improvedTactics = hasGameplayChange('tactics');
           if (u.classId === 'archer') {
             const plan = prepareArcherBarragePlan(ctx, u, target, weights);
             if (plan) {
-              if (movedVoluntarilyThisTick && superCfg.locksMovement) {
-                continue;
-              }
-              if (tryCastArcherBarrage(ctx, u, target, weights)) {
+              if (movedDuringWindup && !improvedTactics) continue;
+              if (!movedDuringWindup && tryCastArcherBarrage(ctx, u, target, weights)) {
+                recordSuper?.();
                 u.actionCooldownTicks = nextActionCooldown();
                 continue;
               }
             }
           } else if (u.classId === 'assassin' && u.tier === 3) {
             if (tryCastTier3ShadowSlash(ctx, u, target, weights)) {
+              recordSuper?.();
               u.actionCooldownTicks = nextActionCooldown();
               continue;
             }
           } else {
-            const superUtility = getSuperUtility(ctx, u, target);
+            let castTarget = target;
+            let superUtility = getSuperUtility(ctx, u, target);
+            if (improvedTactics && u.classId === 'mage') {
+              if (distAfterMove > u.range) superUtility = 0;
+              for (const enemy of ctx.units) {
+                if (!enemy.alive || enemy.team === u.team || enemy === target || isUnitInvisible(enemy)
+                  || hexDistance(u, enemy) > u.range) continue;
+                const utility = getSuperUtility(ctx, u, enemy);
+                if (utility > superUtility + (1 - preference(weights, 'w_splash')) * 0.06) {
+                  superUtility = utility;
+                  castTarget = enemy;
+                }
+              }
+            }
             const normalUtility = getBasicActionUtility(ctx, u, target);
             const canCastNow = superUtility > 0.02 && (
               superUtility - normalUtility >= getSuperThreshold(weights, u.classId) ||
               u.superWaitTicks >= SUPER_WAIT_TICKS
             );
-            if (canCastNow && (u.classId === 'knight' || u.classId === 'assassin' || distAfterMove <= u.range)) {
-              if (movedVoluntarilyThisTick && superCfg.locksMovement) {
-                continue;
-              }
-              if (castSuper(ctx, u, target)) {
+            if (canCastNow && (u.classId === 'knight' || u.classId === 'assassin' || hexDistance(u, castTarget) <= u.range)) {
+              if (movedDuringWindup && !improvedTactics) continue;
+              if (!movedDuringWindup && castSuper(ctx, u, castTarget)) {
+                recordSuper?.();
                 u.actionCooldownTicks = nextActionCooldown();
                 continue;
               }
@@ -2608,6 +2686,7 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
 
         if (unitDemoCfg?.allowBasicAttack !== false && distAfterMove <= u.range) {
           performBasicAttack(ctx, u, target);
+          if (research && !movedVoluntarilyThisTick) research.idleMs! -= CLASS_BALANCE.tickMs;
           u.actionCooldownTicks = nextActionCooldown();
         }
       }
@@ -2653,7 +2732,7 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
 
   return {
     battlefieldVersion: BATTLEFIELD_CONFIG.version,
-    rulesVersion: COMBAT_RULES_VERSION,
+    rulesVersion: activeCombatRulesVersion(),
     playerFaction: ctx.playerFaction,
     winner,
     ticks: ctx.tick,

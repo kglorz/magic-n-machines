@@ -678,7 +678,7 @@ export const GLOSSARY_ENTRIES: readonly GlossaryEntry[] = [
     aliases: ['Vanguard'],
     category: 'synergies',
     summary: 'Knight · Barbarian — Grants Mana/Energy when losing actual HP.',
-    detail: SYNERGY_TOOLTIP_META.vanguard.lv1Effect + ' ' + SYNERGY_TOOLTIP_META.vanguard.lv2Effect + ' Duplicates count toward 2+/3+ thresholds.',
+    detail: SYNERGY_TOOLTIP_META.vanguard.lv1Effect + ' ' + SYNERGY_TOOLTIP_META.vanguard.lv2Effect + ' Duplicate units contribute to both ranks.',
     links: [{ label: 'Synergies Guide', target: { tab: 'mechanics', chapterId: 'synergies' } }],
   },
   {
@@ -715,7 +715,7 @@ export const GLOSSARY_ENTRIES: readonly GlossaryEntry[] = [
     category: 'synergies',
     summary: 'Mage · Knight — Extends Knight taunt & Mage freeze/paralyze (capped at 2.5s).',
     detail:
-      `Extends Knight and Mage control by ${Math.round(CLASS_BALANCE.dominionDurationPctT2 * 100)}% with two eligible units or ${Math.round(CLASS_BALANCE.dominionDurationPctT3 * 100)}% with three, capped at ${CLASS_BALANCE.maxHardCcSec}s. Barbarian cleave stun keeps its own duration.`,
+      `Extends Knight and Mage control by ${Math.round(CLASS_BALANCE.dominionDurationPctT2 * 100)}% with two eligible units or ${Math.round(CLASS_BALANCE.dominionDurationPctT3 * 100)}% with three or more representing both classes, capped at ${CLASS_BALANCE.maxHardCcSec}s. Barbarian cleave stun keeps its own duration.`,
     links: [{ label: 'Synergies Guide', target: { tab: 'mechanics', chapterId: 'synergies' } }],
   },
 

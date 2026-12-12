@@ -1,6 +1,6 @@
 import type { Difficulty, PlacedUnit } from '../types';
 
-export const SEARCH_VERSION = 1;
+export const SEARCH_VERSION = 2;
 
 export function getEpochSearchParams(difficulty: Difficulty, epoch: number, progression: boolean, compact = false) {
   const base = getDifficultyParams(difficulty);

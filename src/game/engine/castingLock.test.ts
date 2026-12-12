@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   ABILITY_CAST_CONFIGS,
   CLASS_BALANCE,
+  CLASS_DEFS,
   COMBAT_RULES_VERSION,
   getClassAbilityCastConfig,
   getDefaultPSOProfile,
@@ -72,7 +73,7 @@ test('centralized casting config enforces exact table durations, phases, and Hum
   assert.equal(getClassAbilityCastConfig('archer', 'super').movementLockDurationMs, 450);
   assert.equal(getClassAbilityCastConfig('mage', 'passive').locksMovement, false);
   assert.equal(getClassAbilityCastConfig('mage', 'super').movementLockDurationMs, 600);
-  assert.equal(COMBAT_RULES_VERSION, 10);
+  assert.equal(COMBAT_RULES_VERSION, 11);
 });
 
 test('stationary supers lock movement & basic attacks cleanly across all stationary classes, tiers, and both factions', () => {
@@ -303,8 +304,8 @@ test('Barbarian Bloodrage / rzr Redline locks 300ms on activation only, preserve
   }
 });
 
-test('Frenzy multiplies Barbarian attack speed by 1.75 at Tier 1 and 2 at Tiers 2 and 3', () => {
-  for (const [tier, multiplier] of [[1, 1.75], [2, 2], [3, 2]] as const) {
+test('Frenzy multiplies Barbarian attack speed by 1.5 at Tier 1 and 1.75 at Tiers 2 and 3', () => {
+  for (const [tier, multiplier] of [[1, 1.5], [2, 1.75], [3, 1.75]] as const) {
     const unit = {
       classId: 'barbarian' as const, tier, baseAtkSpeed: getUnitStatsForTier('barbarian', tier).atkSpeed,
       atkSpeedStacks: 0, frenzyTicks: 0, slowTicks: 0, atkSlowTicks: 0,
@@ -443,47 +444,69 @@ test('Dominion does not extend cast locks, cast lock is not counted as CC/MVP, a
 });
 
 test('forced knockback displaces a casting unit cleanly without snapping back', () => {
-  let verifiedKnockbackWhileCasting = false;
-  for (let seed = 1; seed <= 20 && !verifiedKnockbackWhileCasting; seed++) {
-    const res = runBattleSimulation({
-      playerFormation: [unit('p_barb', 'barbarian', 3, 2, 3), unit('p_k', 'knight', 3, 2, 2)],
-      aiFormation: [
-        unit('a_k1', 'knight', 3, 7, 3),
-        unit('a_k2', 'knight', 3, 7, 4),
-        unit('a_m', 'mage', 3, 8, 3),
-      ],
-      seed,
-      isOverclock: true,
-      recordSnapshots: true,
-    });
-    const snaps = res.snapshots!;
-    for (let i = 1; i < snaps.length && !verifiedKnockbackWhileCasting; i++) {
-      for (const id of ['a_k1', 'a_k2', 'a_m']) {
-        const prev = findSnapshotUnit(snaps[i - 1], id);
-        const curr = findSnapshotUnit(snaps[i], id);
-        if (
-          prev.alive &&
-          curr.alive &&
-          prev.activeCast?.locksMovement &&
-          curr.activeCast?.locksMovement &&
-          (prev.q !== curr.q || prev.r !== curr.r)
-        ) {
-          assert.equal(curr.activeCast.lockedHex.q, curr.q);
-          assert.equal(curr.activeCast.lockedHex.r, curr.r);
-          if (i + 1 < snaps.length) {
-            const next = findSnapshotUnit(snaps[i + 1], id);
-            if (next.alive && next.activeCast?.startedTick === curr.activeCast.startedTick) {
-              assert.equal(next.q, curr.q);
-              assert.equal(next.r, curr.r);
-            }
-          }
-          verifiedKnockbackWhileCasting = true;
-          break;
-        }
-      }
-    }
-  }
-  assert.ok(verifiedKnockbackWhileCasting, 'Expected forced knockback to cleanly displace a mid-cast unit');
+  const weights = getDefaultPSOProfile();
+  weights.barbarian.p_cleave = 0;
+  const result = runBattleSimulation({
+    playerFormation: [unit('barbarian', 'barbarian', 3, 3, 3)],
+    aiFormation: [unit('knight', 'knight', 3, 4, 3)],
+    playerWeights: weights,
+    seed: 7,
+    isOverclock: false,
+    recordSnapshots: true,
+    recordLogs: true,
+    trainingDemo: {
+      maxTicks: 20,
+      unitOverrides: {
+        barbarian: { energy: CLASS_DEFS.barbarian.energyCost, allowMove: false, allowBasicAttack: false, initialActionCooldownTicks: 4 },
+        knight: { maxHp: 90, hp: 90, energy: CLASS_DEFS.knight.energyCost, allowMove: false, allowBasicAttack: false },
+      },
+    },
+  });
+  const knockback = result.logs.find((log) => log.targetId === 'knight' && log.message.includes('knocked back'));
+  assert.ok(knockback);
+  const before = findSnapshotUnit(result.snapshots![knockback.tick - 1], 'knight');
+  const after = findSnapshotUnit(result.snapshots![knockback.tick], 'knight');
+  const next = findSnapshotUnit(result.snapshots![knockback.tick + 1], 'knight');
+  assert.ok(before.activeCast?.locksMovement);
+  assert.equal(after.activeCast?.startedTick, before.activeCast.startedTick);
+  assert.notDeepEqual([after.q, after.r], [before.q, before.r]);
+  assert.deepEqual(after.activeCast?.lockedHex, { q: after.q, r: after.r });
+  assert.deepEqual([next.q, next.r], [after.q, after.r]);
+});
+
+test('overlapping Cleaves each hit once and share the same stun expiry', () => {
+  const stationary = { allowMove: false, allowBasicAttack: false };
+  const result = runBattleSimulation({
+    playerFormation: [
+      { id: 'left', classId: 'barbarian', tier: 3, q: 2, r: 3 },
+      { id: 'top', classId: 'barbarian', tier: 3, q: 3, r: 2 },
+    ],
+    aiFormation: [
+      { id: 'victim', classId: 'knight', tier: 1, q: 3, r: 3 },
+      { id: 'right', classId: 'knight', tier: 1, q: 4, r: 3 },
+      { id: 'bottom', classId: 'knight', tier: 1, q: 3, r: 4 },
+    ],
+    seed: 17,
+    isOverclock: false,
+    recordSnapshots: true,
+    recordLogs: true,
+    trainingDemo: {
+      maxTicks: 27,
+      unitOverrides: {
+        left: { ...stationary, energy: CLASS_DEFS.barbarian.energyCost },
+        top: { ...stationary, energy: CLASS_DEFS.barbarian.energyCost },
+        victim: { ...stationary, maxHp: 200, hp: 200, def: 0, allowSuper: false },
+        right: { ...stationary, allowSuper: false },
+        bottom: { ...stationary, allowSuper: false },
+      },
+    },
+  });
+  const hits = result.logs.filter((log) => log.targetId === 'victim' && log.message.includes('collided'));
+  assert.deepEqual(hits.map((log) => log.sourceId).sort(), ['left', 'top']);
+  assert.equal(hits[0].tick, hits[1].tick);
+  const after = findSnapshotUnit(result.snapshots![hits[0].tick], 'victim');
+  assert.deepEqual([after.q, after.r, after.hp, after.stunTicks], [3, 3, 124, 20]);
+  assert.equal(findSnapshotUnit(result.snapshots![hits[0].tick + 20], 'victim').stunTicks, 0);
 });
 
 test('determinism parity holds and stationary casts do not trigger false H.I.M. poor_kiting observations', () => {

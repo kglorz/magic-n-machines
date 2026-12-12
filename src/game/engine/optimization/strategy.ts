@@ -32,7 +32,9 @@ export function extractPattern(units: readonly PlacedUnit[], team: Team): Strate
   const proportions = classRecord(0);
   const tierInvestment = classRecord(0);
   const depthByClass = classRecord(0);
+  const laneByClass = classRecord(0);
   const counts = classRecord(0);
+  const tierDistribution = { 1: 0, 2: 0, 3: 0 };
   const maxDepth = Math.max(1, ...getTeamHexes(team).map((hex) => deploymentDepth(team, hex)));
   const rows = units.map((unit) => unit.r);
   let frontline = 0;
@@ -45,19 +47,27 @@ export function extractPattern(units: readonly PlacedUnit[], team: Team): Strate
     proportions[unit.classId] += 1 / Math.max(1, units.length);
     tierInvestment[unit.classId] += TIER_BONUSES[unit.tier].valorTotal / Math.max(1, upgrades);
     depthByClass[unit.classId] += depth / maxDepth;
+    laneByClass[unit.classId] += unit.r / (CENTER_ROW * 2);
+    tierDistribution[unit.tier] += 1 / units.length;
     if (depth === 0) frontline++;
   }
   for (const unit of rangedUnits) {
     if (units.some((ally) => (ally.classId === 'knight' || ally.classId === 'barbarian')
       && Math.abs(unit.r - ally.r) <= 1 && deploymentDepth(team, ally) < deploymentDepth(team, unit))) protectedRanged++;
   }
-  for (const cls of UNIT_CLASS_IDS) depthByClass[cls] = counts[cls] ? depthByClass[cls] / counts[cls] : 0.5;
+  for (const cls of UNIT_CLASS_IDS) {
+    depthByClass[cls] = counts[cls] ? depthByClass[cls] / counts[cls] : 0.5;
+    laneByClass[cls] = counts[cls] ? laneByClass[cls] / counts[cls] : 0.5;
+  }
   const ranks = computeTeamSynergyRanks(units);
   const carryClass = [...UNIT_CLASS_IDS].sort((a, b) => tierInvestment[b] - tierInvestment[a] || proportions[b] - proportions[a])[0];
   return {
     proportions,
     tierInvestment,
     depthByClass,
+    laneByClass,
+    tierDistribution,
+    synergyRanks: ranks,
     synergies: (Object.keys(ranks) as SynergyTag[]).filter((tag) => (ranks[tag] ?? 0) > 0),
     frontline: frontline / Math.max(1, units.length),
     ranged: rangedUnits.length / Math.max(1, units.length),
@@ -94,11 +104,15 @@ export function modelPlayer(history: readonly YearLog[], outcomesAvailable: (log
   const averageCopies = classRecord(0);
   const tierInvestment = classRecord(0);
   const depthByClass = classRecord(0);
+  const laneByClass = classRecord(0);
   const synergies = new Map<SynergyTag, number>();
+  const tierDistribution = { 1: 0, 2: 0, 3: 0 };
+  const rankThree = new Map<SynergyTag, number>();
   let weightTotal = 0;
   let changed = 0;
   let repeated = 0;
   let transitionWeight = 0;
+  let strategyContinuity = 0;
   let frontline = 0;
   let ranged = 0;
   let spread = 0;
@@ -111,6 +125,7 @@ export function modelPlayer(history: readonly YearLog[], outcomesAvailable: (log
   observations.forEach((log, index) => {
     const weight = Math.max(0.08, 0.86 ** (observations.length - index - 1));
     const pattern = extractPattern(log.playerFormation, 'player');
+    for (const tier of [1, 2, 3] as const) tierDistribution[tier] += weight * pattern.tierDistribution![tier];
     weightTotal += weight;
     frontline += weight * pattern.frontline;
     ranged += weight * pattern.ranged;
@@ -130,6 +145,13 @@ export function modelPlayer(history: readonly YearLog[], outcomesAvailable: (log
       transitionWeight += weight;
       changed += weight * Number(distance >= 0.25);
       repeated += weight * Number(distance <= 0.15 && Math.abs(previous.spread - pattern.spread) <= 0.2);
+      const deploymentDistance = UNIT_CLASS_IDS.reduce((sum, cls) => {
+        const common = Math.min(previous!.proportions[cls], pattern.proportions[cls]);
+        return sum + common * (Math.abs(previous!.depthByClass[cls] - pattern.depthByClass[cls])
+          + Math.abs(previous!.laneByClass![cls] - pattern.laneByClass![cls])) / 2;
+      }, 0);
+      const formationDistance = (deploymentDistance + Math.abs(previous.spread - pattern.spread)) / 2;
+      strategyContinuity += weight * Math.max(0, 1 - 0.8 * distance - 0.2 * formationDistance);
     }
     previous = pattern;
     for (const cls of UNIT_CLASS_IDS) {
@@ -139,19 +161,27 @@ export function modelPlayer(history: readonly YearLog[], outcomesAvailable: (log
       proportions[cls] += weight * share;
       tierInvestment[cls] += weight * pattern.tierInvestment[cls];
       depthByClass[cls] += weight * Number(share > 0) * pattern.depthByClass[cls];
+      laneByClass[cls] += weight * Number(share > 0) * pattern.laneByClass![cls];
     }
-    for (const tag of pattern.synergies) synergies.set(tag, (synergies.get(tag) ?? 0) + weight);
+    for (const tag of pattern.synergies) {
+      synergies.set(tag, (synergies.get(tag) ?? 0) + weight);
+      if (pattern.synergyRanks?.[tag] === 3) rankThree.set(tag, (rankThree.get(tag) ?? 0) + weight);
+    }
   });
   for (const cls of UNIT_CLASS_IDS) {
     depthByClass[cls] = appearances[cls] ? depthByClass[cls] / appearances[cls] : 0.5;
+    laneByClass[cls] = appearances[cls] ? laneByClass[cls] / appearances[cls] : 0.5;
     appearances[cls] /= weightTotal;
     averageCopies[cls] /= weightTotal;
     proportions[cls] /= weightTotal;
     tierInvestment[cls] /= weightTotal;
   }
+  const recurringSynergies = [...synergies].filter(([, weight]) => weight / weightTotal >= 0.35).map(([tag]) => tag);
+  for (const tier of [1, 2, 3] as const) tierDistribution[tier] /= weightTotal;
   return {
-    proportions, appearances, averageCopies, tierInvestment, depthByClass,
-    synergies: [...synergies].filter(([, weight]) => weight / weightTotal >= 0.35).map(([tag]) => tag),
+    proportions, appearances, averageCopies, tierInvestment, depthByClass, laneByClass, tierDistribution,
+    synergies: recurringSynergies,
+    synergyRanks: Object.fromEntries(recurringSynergies.map((tag) => [tag, (rankThree.get(tag) ?? 0) / weightTotal >= 0.35 ? 3 : 2])),
     carryClass: [...UNIT_CLASS_IDS].sort((a, b) => tierInvestment[b] - tierInvestment[a] || proportions[b] - proportions[a])[0],
     frontline: frontline / weightTotal,
     ranged: ranged / weightTotal,
@@ -163,10 +193,11 @@ export function modelPlayer(history: readonly YearLog[], outcomesAvailable: (log
     infiltrationLossRate: infiltrationEvidence ? infiltrationLosses / infiltrationEvidence : undefined,
     sampleCount: observations.length,
     confidence: 1 - 0.82 ** observations.length,
+    predictability: strategyContinuity / (transitionWeight + 0.75),
   };
 }
 
-export function deployPattern(pattern: StrategicPattern, team: Team, space: number, valor: number, rng: SeededRNG, variant: number): PlacedUnit[] {
+export function deployPattern(pattern: StrategicPattern, team: Team, space: number, valor: number, rng: SeededRNG, variant: number, useObservedLanes = false): PlacedUnit[] {
   const available = [...getTeamHexes(team)];
   const capacity = Math.min(space, available.length);
   const maxDepth = Math.max(1, ...available.map((hex) => deploymentDepth(team, hex)));
@@ -184,7 +215,8 @@ export function deployPattern(pattern: StrategicPattern, team: Team, space: numb
     const depth = Math.round(pattern.depthByClass[cls] * maxDepth);
     const grouped = pattern.protection >= 0.5 && (cls === 'knight' || cls === 'archer' || cls === 'mage');
     const spread = grouped ? pattern.spread / 2 : pattern.spread;
-    const lane = center + Math.round(spread * CENTER_ROW * (index % 2 ? -1 : 1) * index / capacity);
+    const laneAnchor = useObservedLanes && pattern.laneByClass ? Math.round(pattern.laneByClass[cls] * CENTER_ROW * 2) : center;
+    const lane = laneAnchor + Math.round(spread * CENTER_ROW * (index % 2 ? -1 : 1) * index / capacity);
     const distance = (hex: PlacedUnit | (typeof available)[number]) =>
       2 * Math.abs(deploymentDepth(team, hex) - depth) + Math.abs(hex.r - lane);
     const spot = available.filter((hex) => !occupied.has(hexKey(hex.q, hex.r)))

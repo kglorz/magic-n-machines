@@ -183,10 +183,10 @@ test('approved branding, faction emblems, rank/status icons, and synergy sprite 
   }
 });
 
-test('gameplay Mana requirements preserve transferred engine truth (5-5-4-6-7) and status mappings resolve', () => {
+test('gameplay Mana requirements match the revised class rules and status mappings resolve', () => {
   assert.deepEqual(
     UNIT_CLASS_IDS.map((id) => CLASS_DEFS[id].energyCost),
-    [5, 5, 4, 6, 7]
+    [5, 6, 5, 6, 6]
   );
   assert.equal(mapStatusTagToIcon('Shield 18 (4.0s)'), 'status_shield');
   assert.equal(mapStatusTagToIcon('Taunted (1.5s)'), 'status_taunt');

@@ -18,6 +18,7 @@ import {
   getEligibleSynergyRank,
   getEligibleSkirmisherMoveBonus,
   getEligibleVanguardHpThreshold,
+  getSynergyProgress,
   getTierDisplayName,
   getUnitStatsForTier,
 } from '../engine/classes';
@@ -292,9 +293,10 @@ export const UnitTooltip: React.FC<UnitTooltipProps> = ({
       superStats: changedAbilityStats(current.super, tier2Abilities.super),
     };
   }, [classId, classSide, tier]);
-  const synergyRanks = useMemo(() => computeTeamSynergyRanks(
-    source === 'bench' && classId ? [...formation, { classId }] : formation
-  ), [source, classId, formation]);
+  const synergyFormation = useMemo(() =>
+    source === 'bench' && classId ? [...formation, { classId }] : formation,
+  [source, classId, formation]);
+  const synergyRanks = useMemo(() => computeTeamSynergyRanks(synergyFormation), [synergyFormation]);
 
   useUniformTextFit(cardRef, UNIT_TOOLTIP_FIT_GROUPS, [
     info?.team,
@@ -618,10 +620,14 @@ export const UnitTooltip: React.FC<UnitTooltipProps> = ({
           <div className="unit-tooltip-tags">
             {def.tags.map((tag, idx) => {
               const rank = getEligibleSynergyRank(info.classId, tag, synergyRanks);
+              const { missingClass } = getSynergyProgress(synergyFormation, tag);
+              const requirement = missingClass
+                ? `Rank 3 needs ${getClassNameForSide(missingClass, info.team, playerFaction)}`
+                : undefined;
               return (
                 <React.Fragment key={tag}>
                   {idx > 0 && <span className="unit-tooltip-tag-sep" aria-hidden="true">·</span>}
-                  <span className="unit-tooltip-tag">
+                  <span className="unit-tooltip-tag" title={requirement}>
                     <ApprovedSynergyIcon faction={faction} synergyId={tag} tier={rank === 3 ? 'lv2' : rank === 2 ? 'lv1' : 'inactive'} size={11} />
                     <span>{SYNERGY_TOOLTIP_META[tag].name}</span>
                   </span>

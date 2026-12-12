@@ -12,6 +12,7 @@ import {
   Difficulty,
   PSOProgress,
   PSOResultPayload,
+  PSOSearchDiagnostics,
   PlacedUnit,
   Team,
   UnitClassId,
@@ -27,12 +28,14 @@ export interface DualPSOOptions {
   epoch?: number;
   year?: number;
   autoTunePlayer: boolean;
+  tuneAi?: boolean;
   difficulty: Difficulty;
   isOverclock: boolean;
   seed: number;
   searchEpoch?: number;
   compactSearch?: boolean;
   deterministicSearch?: boolean;
+  improvedExecution?: boolean;
   deadline?: number;
   campaignValidation?: { budgetMs: number; revision: number; previousProfileId?: string; timestamp: number; criteria?: PromotionCriteria };
   onProgress?: (progress: PSOProgress) => void;
@@ -48,6 +51,24 @@ interface Particle {
   pBestPos: number[];
   pBestFit: number;
   pBestWins: number;
+}
+
+export function advanceRingSwarm(particles: Particle[], inertia: number, rng: SeededRNG): void {
+  for (let i = 0; i < particles.length; i++) {
+    const left = particles[(i - 1 + particles.length) % particles.length];
+    const self = particles[i];
+    const right = particles[(i + 1) % particles.length];
+    let localBest = self;
+    if (left.pBestWins > localBest.pBestWins || (left.pBestWins === localBest.pBestWins && left.pBestFit > localBest.pBestFit)) localBest = left;
+    if (right.pBestWins > localBest.pBestWins || (right.pBestWins === localBest.pBestWins && right.pBestFit > localBest.pBestFit)) localBest = right;
+    for (let d = 0; d < self.pos.length; d++) {
+      self.vel[d] = clampVel(
+        inertia * self.vel[d] + 1.5 * rng.next() * (self.pBestPos[d] - self.pos[d]) +
+        1.5 * rng.next() * (localBest.pBestPos[d] - self.pos[d])
+      );
+      self.pos[d] = clamp01(self.pos[d] + self.vel[d]);
+    }
+  }
 }
 
 interface Evaluation {
@@ -68,6 +89,7 @@ interface SideResult {
   cacheMisses: number;
   validationSeeds: number;
   cutoff: boolean;
+  diagnostics?: PSOSearchDiagnostics;
 }
 
 function formationsSimilar(a: readonly PlacedUnit[] | undefined, b: readonly PlacedUnit[]): boolean {
@@ -86,6 +108,14 @@ function compareEvaluation(a: Evaluation, b: Evaluation): number {
   return b.winRate - a.winRate || b.fitness - a.fitness;
 }
 
+function keepProfile(profile: ClassPSOProfile): SideResult {
+  return {
+    battleWeights: profile, campaignWeights: profile, challengerValidated: false,
+    defaultFitness: 0, incumbentFitness: 0, tunedFitness: 0,
+    battlesSimulated: 0, cacheHits: 0, cacheMisses: 0, validationSeeds: 0, cutoff: false,
+  };
+}
+
 function runSingleSidePSO(params: {
   team: Team;
   stageLabel: 'AI' | 'PLAYER';
@@ -102,6 +132,7 @@ function runSingleSidePSO(params: {
   explorationScale: number;
   deadline?: number;
   preferIncumbent?: boolean;
+  improved?: boolean;
   isOverclock: boolean;
   seed: number;
   onProgress?: (progress: PSOProgress) => void;
@@ -141,6 +172,9 @@ function runSingleSidePSO(params: {
   let battlesSimulated = 0;
   let cacheHits = 0;
   let cacheMisses = 0;
+  const seedScores = new Map<string, ReturnType<typeof scoreBattleForTeam>>();
+  let particlesEvaluated = 0;
+  let initialFitness: number | null = null;
   const evalVector = (vec: number[], seeds: number[], deadline: number): Evaluation | null => {
     const profile = vectorToProfile(vec, deployedClasses, incumbent);
     const key = `${matchupKey}/${keyFor(profile)}/${params.isOverclock}/${BATTLEFIELD_CONFIG.version}/${COMBAT_RULES_VERSION}/${FITNESS_VERSION}/${seeds.join(',')}`;
@@ -153,6 +187,14 @@ function runSingleSidePSO(params: {
     let fitness = 0;
     let wins = 0;
     for (const seed of seeds) {
+      const seedKey = `${keyFor(profile)}/${seed}`;
+      const reused = params.improved ? seedScores.get(seedKey) : undefined;
+      if (reused) {
+        fitness += reused.fitness;
+        wins += Number(reused.won);
+        cacheHits++;
+        continue;
+      }
       if (performance.now() >= deadline) return null;
       const result = runBattleSimulation({
         playerFormation: params.playerFormation,
@@ -167,6 +209,7 @@ function runSingleSidePSO(params: {
       });
       battlesSimulated += 1;
       const score = scoreBattleForTeam(result, params.team);
+      if (params.improved) seedScores.set(seedKey, score);
       fitness += score.fitness;
       if (score.won) wins += 1;
     }
@@ -223,6 +266,8 @@ function runSingleSidePSO(params: {
         break;
       }
       evaluated.push({ particle, result });
+      if (initialFitness === null) initialFitness = result.fitness;
+      particlesEvaluated++;
       if (result.winRate > particle.pBestWins / Math.max(1, params.trainingSeeds) ||
           (result.winRate === particle.pBestWins / Math.max(1, params.trainingSeeds) && result.fitness > particle.pBestFit)) {
         particle.pBestFit = result.fitness;
@@ -252,21 +297,7 @@ function runSingleSidePSO(params: {
 
     if (iteration < params.iterations) {
       const inertia = 0.9 - ((iteration - 1) / Math.max(1, params.iterations - 1)) * 0.5;
-      for (let i = 0; i < params.swarmSize; i++) {
-        const left = particles[(i - 1 + params.swarmSize) % params.swarmSize];
-        const self = particles[i];
-        const right = particles[(i + 1) % params.swarmSize];
-        let localBest = self;
-        if (left.pBestWins > localBest.pBestWins || (left.pBestWins === localBest.pBestWins && left.pBestFit > localBest.pBestFit)) localBest = left;
-        if (right.pBestWins > localBest.pBestWins || (right.pBestWins === localBest.pBestWins && right.pBestFit > localBest.pBestFit)) localBest = right;
-        for (let d = 0; d < dimensions; d++) {
-          self.vel[d] = clampVel(
-            inertia * self.vel[d] + 1.5 * rng.next() * (self.pBestPos[d] - self.pos[d]) +
-            1.5 * rng.next() * (localBest.pBestPos[d] - self.pos[d])
-          );
-          self.pos[d] = clamp01(self.pos[d] + self.vel[d]);
-        }
-      }
+      advanceRingSwarm(particles, inertia, rng);
     }
   }
 
@@ -274,8 +305,20 @@ function runSingleSidePSO(params: {
   const validationSeedList = makeSeedList(params.seed + 99991, params.validationSeeds);
   const candidates = params.preferIncumbent ? [incumbent, matchDefaultProfile, challenger] : [matchDefaultProfile, incumbent, challenger];
   const validationByKey = new Map<string, Evaluation>();
+  const shortlistByKey = new Map<string, Evaluation>();
+  const shortlist = [incumbent, challenger, matchDefaultProfile];
+  const shortlistSeeds = validationSeedList.slice(0, 3);
+  if (params.improved) {
+    for (const profile of shortlist) {
+      const key = keyFor(profile);
+      if (shortlistByKey.has(key)) continue;
+      const evaluation = evalVector(profileToVector(profile, deployedClasses), shortlistSeeds, fullDeadline);
+      if (!evaluation) break;
+      shortlistByKey.set(key, evaluation);
+    }
+  }
   let validationComplete = true;
-  for (const profile of candidates) {
+  for (const profile of params.improved ? shortlist : candidates) {
     const key = keyFor(profile);
     if (validationByKey.has(key)) continue;
     const validation = evalVector(profileToVector(profile, deployedClasses), validationSeedList, fullDeadline);
@@ -296,12 +339,36 @@ function runSingleSidePSO(params: {
     challengerScore.wins >= incumbentScore.wins && challengerScore.fitness > incumbentScore.fitness + 0.01
   );
   let battleWeights = incumbent;
-  if (validationComplete) {
+  let selectedScore: Evaluation | undefined;
+  let comparisonIncumbent: Evaluation | undefined;
+  let validationSamples = 0;
+  if (params.improved) {
+    // Compare each candidate against the incumbent on the same holdout seeds. A completed
+    // smaller holdout remains usable if the full validation runs out of time.
+    const scores = validationByKey.has(keyFor(incumbent)) && [...validationByKey.keys()].some((key) => key !== keyFor(incumbent))
+      ? validationByKey : shortlistByKey;
+    comparisonIncumbent = scores.get(keyFor(incumbent));
+    selectedScore = comparisonIncumbent;
+    if (comparisonIncumbent) validationSamples = scores === validationByKey ? params.validationSeeds : shortlistSeeds.length;
+    if (comparisonIncumbent) {
+      for (const profile of shortlist.slice(1)) {
+        const score = scores.get(keyFor(profile));
+        if (score && score.wins >= comparisonIncumbent.wins
+          && score.fitness > comparisonIncumbent.fitness + 0.01 && compareEvaluation(score, selectedScore!) < 0) {
+          selectedScore = score;
+          battleWeights = profile;
+        }
+      }
+    }
+  } else if (validationComplete) {
     const evaluatedCandidates = candidates
       .map((profile) => ({ profile, evaluation: validationByKey.get(keyFor(profile)) }))
       .filter((entry): entry is { profile: ClassPSOProfile; evaluation: Evaluation } => Boolean(entry.evaluation));
     evaluatedCandidates.sort((a, b) => compareEvaluation(a.evaluation, b.evaluation));
     battleWeights = evaluatedCandidates[0]?.profile ?? (incumbentBetterThanDefault ? incumbent : defaultProfile);
+    selectedScore = evaluatedCandidates[0]?.evaluation;
+    comparisonIncumbent = incumbentScore;
+    validationSamples = params.validationSeeds;
   }
   const bestFitness = Number.isFinite(gBestFit) ? gBestFit : 0;
   if (performance.now() >= fullDeadline) cutoff = true;
@@ -329,6 +396,18 @@ function runSingleSidePSO(params: {
     cacheMisses,
     validationSeeds: validationComplete ? params.validationSeeds : 0,
     cutoff,
+    diagnostics: {
+      configuredParticles: params.swarmSize,
+      particlesEvaluated,
+      configuredIterations: params.iterations,
+      completedIterations,
+      initialFitness,
+      bestTrainingFitness: Number.isFinite(gBestFit) ? gBestFit : null,
+      finalFitness: selectedScore?.fitness ?? null,
+      fitnessImprovement: selectedScore && comparisonIncumbent ? selectedScore.fitness - comparisonIncumbent.fitness : null,
+      validationSamples,
+      optimizedParameters: Object.fromEntries(deployedClasses.map((classId) => [classId, battleWeights[classId]])),
+    },
   };
 }
 
@@ -369,7 +448,7 @@ export function runDualPSO(options: DualPSOOptions): PSOResultPayload {
   const preferIncumbent = options.searchEpoch !== undefined || options.compactSearch || options.campaignValidation !== undefined;
   const sideBudget = options.deterministicSearch ? Infinity : isHard ? 2000 : 1000;
   const aiExploration = options.year === 1 ? 0.3 : formationsSimilar(options.previousAiFormation, options.aiFormation) ? 0.12 : 0.25;
-  const aiResult = runSingleSidePSO({
+  const aiResult = options.tuneAi === false ? keepProfile(previousAi) : runSingleSidePSO({
     team: 'ai',
     stageLabel: 'AI',
     playerFormation: options.playerFormation,
@@ -386,6 +465,7 @@ export function runDualPSO(options: DualPSOOptions): PSOResultPayload {
     isOverclock: options.isOverclock,
     seed: options.seed + 11,
     deadline: options.deadline,
+    improved: options.improvedExecution !== false,
     preferIncumbent,
     onProgress: options.onProgress,
   });
@@ -407,21 +487,11 @@ export function runDualPSO(options: DualPSOOptions): PSOResultPayload {
       explorationScale: options.year === 1 ? 0.3 : formationsSimilar(options.previousPlayerFormation, options.playerFormation) ? 0.12 : 0.25,
       isOverclock: options.isOverclock,
       seed: options.seed + 503,
+      deadline: options.improvedExecution !== false ? options.deadline : undefined,
+      improved: options.improvedExecution !== false,
       onProgress: options.onProgress,
     })
-    : {
-      battleWeights: previousPlayer,
-      campaignWeights: previousPlayer,
-      challengerValidated: false,
-      defaultFitness: 0,
-      incumbentFitness: 0,
-      tunedFitness: 0,
-      battlesSimulated: 0,
-      cacheHits: 0,
-      cacheMisses: 0,
-      validationSeeds: 0,
-      cutoff: false,
-    };
+    : keepProfile(previousPlayer);
 
   const cutoff = aiResult.cutoff || playerResult.cutoff;
   let aiTacticalChallenger: TacticalRevision | undefined;
@@ -469,6 +539,7 @@ export function runDualPSO(options: DualPSOOptions): PSOResultPayload {
     cutoffReason: cutoff ? 'deadline' : 'completed',
     battlesSimulated: aiResult.battlesSimulated + playerResult.battlesSimulated,
     elapsedMs: Math.round(performance.now() - start),
+    diagnostics: { ai: aiResult.diagnostics, player: playerResult.diagnostics },
     ...(validationMs === undefined ? {} : { aiCampaignValidationMs: validationMs, aiCampaignValidationBattles: validationBattles }),
     ...(aiTacticalChallenger ? { aiTacticalChallenger } : {}),
   };

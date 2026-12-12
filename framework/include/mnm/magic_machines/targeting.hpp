@@ -1,0 +1,65 @@
+#pragma once
+
+#include "mnm/domain/battlefield.hpp"
+#include "mnm/domain/combat_math.hpp"
+#include "mnm/magic_machines/unit_class.hpp"
+
+#include <optional>
+#include <span>
+
+namespace mnm::magic_machines {
+
+enum class Side { player, opponent };
+
+struct TargetingUnit {
+    domain::Hex position;
+    domain::Defender defense;
+    Side side;
+    UnitClass unit_class;
+    int tier;
+    int range;
+    double max_hp;
+    double attack;
+    double attack_speed;
+    double effective_attack;
+    double critical_rate;
+    double precision_bonus;
+    double reflective_shield;
+    double reflection_pct;
+    double energy;
+    double max_energy;
+    int attack_count;
+    int facing;
+    int vanish_ticks;
+    int movement_ticks;
+    bool alive;
+    bool ambush;
+    // Indexes identify combatants. ID ordering breaks exact score ties.
+    std::size_t id_order;
+    std::optional<std::size_t> target;
+    std::optional<std::size_t> active_taunter;
+};
+
+struct TargetingRules {
+    int provocation_radius;
+    double critical_multiplier;
+    double ambush_multiplier;
+    double shadow_slash_damage;
+    double shadow_slash_missing_hp_pct;
+    double shadow_slash_pierce;
+    double mage_splash_fraction;
+    int mage_splash_count;
+    bool improved_tactics;
+};
+
+struct TargetPreferences {
+    // The class profile maps specific weights onto these two score terms.
+    double primary = 0.5;
+    double secondary = 0.5;
+};
+
+[[nodiscard]] std::optional<std::size_t> select_target(
+    domain::Navigation& navigation, std::span<const TargetingUnit> units, std::size_t actor,
+    const TargetingRules& rules, TargetPreferences preferences);
+
+} // namespace mnm::magic_machines

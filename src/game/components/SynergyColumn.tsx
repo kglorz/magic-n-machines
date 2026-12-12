@@ -2,8 +2,9 @@ import { SYNERGY_TOOLTIP_META } from './synergyPresentation';
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   CLASS_BALANCE,
-  CLASS_DEFS,
-  UNIT_CLASS_IDS,
+  SYNERGY_ELIGIBLE_CLASSES,
+  computeTeamSynergyRanks,
+  getSynergyProgress,
   getEligibleArtilleryAtkSpeedBonus,
   getEligibleDominionCcBonus,
   getEligiblePrecisionCritBonus,
@@ -12,7 +13,6 @@ import {
 } from '../engine/classes';
 import {
   advanceSynergyTrack,
-  computeSynergyCounts,
   createInitialSynergyTrack,
   getOrderedSynergies,
   getSynergyLevel,
@@ -31,7 +31,7 @@ import {
   resolveTeamAssetFaction,
   resolveTeamClassSide,
 } from '../engine/factions';
-import type { AssetFaction, DamageMeterEntry, PlacedUnit, PlayerFaction } from '../engine/types';
+import type { AssetFaction, DamageMeterEntry, PlacedUnit, PlayerFaction, UnitClassId } from '../engine/types';
 import { UnitPortrait } from './UnitPortrait';
 
 interface SynergyEmblemCanvasProps {
@@ -149,15 +149,16 @@ const describeSynergyBonus: Record<
     `${bonusPercent(getEligibleDominionCcBonus('knight', { dominion: rank }))} taunt and ${ccTerm} duration`,
 };
 
-function SynergyTooltip({ id, tooltipId, count, level, playerFaction }: {
+function SynergyTooltip({ id, tooltipId, count, level, missingClass, playerFaction }: {
   id: SynergyId;
   tooltipId: string;
   count: number;
   level: SynergyLevel;
+  missingClass?: UnitClassId;
   playerFaction: PlayerFaction;
 }) {
-  const contributors = UNIT_CLASS_IDS.filter((classId) => CLASS_DEFS[classId].tags.includes(id));
-  const status = level ? `Lv ${level}` : `${count}/2`;
+  const contributors = SYNERGY_ELIGIBLE_CLASSES[id];
+  const status = level ? `Rank ${level + 1}` : `${count}/2`;
   const resourceLabel = getFactionResourceLabel(playerFaction);
   const ccTerm = playerFaction === 'machine' ? 'paralysis' : 'freeze';
 
@@ -173,11 +174,12 @@ function SynergyTooltip({ id, tooltipId, count, level, playerFaction }: {
       <dl className="synergy-tooltip-tiers">
         {SYNERGY_THRESHOLDS.map((threshold, index) => (
           <div key={threshold} className="synergy-tooltip-bonus" data-active={level === index + 1}>
-            <dt>{threshold === 2 ? '2 units' : '3+ units'}</dt>
+            <dt>{threshold === 2 ? '2 units' : '3+ units, both classes'}</dt>
             <dd>{describeSynergyBonus[id](threshold, resourceLabel, ccTerm)}</dd>
           </div>
         ))}
       </dl>
+      {missingClass && <p className="synergy-tooltip-note">Add {getClassNameForSide(missingClass, 'player', playerFaction)} for Rank 3.</p>}
       {id === 'dominion' && <p className="synergy-tooltip-note">Control cap {CLASS_BALANCE.maxHardCcSec}s</p>}
     </div>
   );
@@ -213,20 +215,19 @@ export const SynergyColumn: React.FC<SynergyColumnProps> = ({
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  const counts = useMemo(() => computeSynergyCounts(playerFormation), [playerFormation]);
-  const countsKey = `${counts.vanguard},${counts.skirmisher},${counts.precision},${counts.artillery},${counts.dominion}`;
+  const ranks = useMemo(() => computeTeamSynergyRanks(playerFormation), [playerFormation]);
 
   const [track, setTrack] = useState(() =>
-    advanceSynergyTrack(createInitialSynergyTrack(), counts)
+    advanceSynergyTrack(createInitialSynergyTrack(), ranks)
   );
 
   useLayoutEffect(() => {
-    setTrack((prev) => advanceSynergyTrack(prev, counts));
-  }, [countsKey]);
+    setTrack((prev) => advanceSynergyTrack(prev, ranks));
+  }, [ranks]);
 
   const orderedSynergies = useMemo(
-    () => getOrderedSynergies(counts, track),
-    [counts, track]
+    () => getOrderedSynergies(ranks, track),
+    [ranks, track]
   );
 
   const iconSize = compact ? 36 : 48;
@@ -294,8 +295,8 @@ export const SynergyColumn: React.FC<SynergyColumnProps> = ({
       )}
       <div className="synergy-column-stack">
         {orderedSynergies.map((id) => {
-          const count = counts[id];
-          const level = getSynergyLevel(count);
+          const { count, missingClass } = getSynergyProgress(playerFormation, id);
+          const level = getSynergyLevel(ranks[id]);
           const tier = getSynergyTier(level);
           const meta = SYNERGY_TOOLTIP_META[id];
           const tooltipId = `${tooltipIdPrefix}-${id}`;
@@ -316,7 +317,7 @@ export const SynergyColumn: React.FC<SynergyColumnProps> = ({
                 data-tier={tier}
                 data-partial={level === 0 && count > 0}
                 style={{ width: iconSize, height: iconSize }}
-                aria-label={`${meta.name}, ${count} eligible ${count === 1 ? 'unit' : 'units'}, ${level ? `Level ${level} active` : 'inactive'}`}
+                aria-label={`${meta.name}, ${count} eligible ${count === 1 ? 'unit' : 'units'}, ${level ? `Rank ${level + 1} active` : 'inactive'}`}
                 aria-describedby={isOpen ? tooltipId : undefined}
                 onFocus={() => {
                   if (!disabled) setFocusedId(id);
@@ -332,6 +333,7 @@ export const SynergyColumn: React.FC<SynergyColumnProps> = ({
                   tooltipId={tooltipId}
                   count={count}
                   level={level}
+                  missingClass={missingClass}
                   playerFaction={playerFaction}
                 />
               )}

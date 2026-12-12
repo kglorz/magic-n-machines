@@ -277,6 +277,11 @@ export interface BattleSnapshot {
 }
 
 export interface BattleUnitTelemetry {
+  firstSuperMs?: number;
+  ccReceivedMs?: number;
+  frenzyMs?: number;
+  voluntaryMoves?: number;
+  idleMs?: number;
   id: string;
   team: Team;
   classId: UnitClassId;
@@ -528,6 +533,15 @@ export interface GAResultPayload {
     predictedOpponents: number;
     observedClass?: UnitClassId;
     observationCount?: number;
+    predictability?: number;
+  };
+  diagnostics?: {
+    configuredPopulation: number;
+    evaluatedInitialPopulation: number;
+    configuredGenerations: number;
+    averageSimulationMs: number;
+    selectionStage: 'fallback' | 'screen' | 'refinement' | 'finalist';
+    compositionDiversity: number;
   };
   formation: PlacedUnit[];
   fitness: number;
@@ -546,7 +560,21 @@ export interface GAResultPayload {
   cutoffReason: 'completed' | 'deadline' | 'none';
 }
 
+export interface PSOSearchDiagnostics {
+  configuredParticles: number;
+  particlesEvaluated: number;
+  configuredIterations: number;
+  completedIterations: number;
+  initialFitness: number | null;
+  bestTrainingFitness: number | null;
+  finalFitness: number | null;
+  fitnessImprovement: number | null;
+  validationSamples: number;
+  optimizedParameters: Partial<ClassPSOProfile>;
+}
+
 export interface PSOResultPayload {
+  diagnostics?: { ai?: PSOSearchDiagnostics; player?: PSOSearchDiagnostics };
   aiTacticalChallenger?: TacticalRevision;
   aiCampaignValidationMs?: number;
   aiCampaignValidationBattles?: number;

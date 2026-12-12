@@ -12,4 +12,23 @@
 
 `classes.ts` owns mechanical numbers and tier scaling, `casting.ts` owns cast windows, `hex.ts` owns geometry and `rng.ts` owns seed generation. `COMBAT_RULES_VERSION` and `BATTLEFIELD_CONFIG.version` govern replay compatibility. Structural extractions keep these versions. A future rule change should explicitly evaluate replay and legacy-save implications before changing either version.
 
+From rules version 11, two eligible units activate Rank 2. Rank 3 needs three or more eligible units with both eligible classes represented. Duplicates contribute to the count. Army preparation, combat and scouting read the same rank calculation. The old mechanical values and count-only rank rule are available through the synchronous original benchmark profile.
+
+| Rule | Version 10 | Version 11 |
+| --- | --- | --- |
+| Barbarian Mana | 5 | 6 |
+| Barbarian Frenzy ATK, Tier I / II–III | +20% / +30% | +15% / +25% |
+| Barbarian Frenzy attack speed, Tier I / II–III | +75% / +100% | +50% / +75% |
+| Barbarian Frenzy movement, Tier I / II–III | +25% / +50% | +25% / +40% |
+| Barbarian healing per third basic attack | 5% max HP | 4% max HP |
+| Barbarian Tier III Cleave | 42 raw damage, 1.5 s stun | 38 raw damage, 1 s stun |
+| Assassin Tier I ATK, critical chance, Mana | 16, 25%, 4 | 15, 20%, 5 |
+| Assassin kill-triggered Vanish, Tier I / II–III | 1 s / 2 s | 1 s / 1.5 s |
+| Shadow Slash missing-HP coefficient | 30% | 20% |
+| Knight taunt trigger and Tier II–III radius | Every 7 qualifying hits, 2 hexes | Every 5 qualifying hits, 3 hexes |
+| Archer Tier I ATK and attacks per ramp stack | 10 ATK, 3 attacks | 11 ATK, 2 attacks |
+| Mage Mana | 7 | 6 |
+
+The simulator uses the same tables for Humanity and Machines. Opening Vanish lasts 2 s at Tier I and 2.5 s at higher tiers. Frenzy still triggers once below half HP for seven seconds. Tier multipliers, upgrade refunds, battlefield geometry, cast windows, and the 30-second Sudden Death transition retain their established rules.
+
 Run the [deterministic benchmark](../development/TESTING_GUIDE.md#compare-seeded-combat) when touching tick order, target filters, damage, balance definitions, recording or RNG calls.

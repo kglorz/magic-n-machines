@@ -43,6 +43,19 @@ export function BattleReportTechnical({ explanation, gaStats, psoStats }: {
                 <span className="text-[var(--fi-text-secondary)]">Best GA Fitness</span>
                 <span>{gaStats.fitness.toFixed(3)}</span>
               </div>
+              {gaStats.diagnostics && (
+                <dl className="grid grid-cols-[1fr_auto] gap-x-2">
+                  <dt>Initial candidates evaluated</dt><dd>{gaStats.diagnostics.evaluatedInitialPopulation}/{gaStats.diagnostics.configuredPopulation}</dd>
+                  <dt>Generations completed</dt><dd>{gaStats.generationsRun}/{gaStats.diagnostics.configuredGenerations}</dd>
+                  <dt>Time per simulation</dt><dd>{gaStats.diagnostics.averageSimulationMs.toFixed(2)} ms</dd>
+                  <dt>Evaluated compositions</dt><dd>{gaStats.diagnostics.compositionDiversity}</dd>
+                  <dt>Candidate trial win rate</dt><dd>{Math.round(gaStats.winRate * 100)}%</dd>
+                  <dt>Selection and termination</dt><dd>{gaStats.diagnostics.selectionStage} · {gaStats.cutoffReason}</dd>
+                  {gaStats.intelligence?.predictability !== undefined && (
+                    <><dt>Observed predictability</dt><dd>{Math.round(gaStats.intelligence.predictability * 100)}%</dd></>
+                  )}
+                </dl>
+              )}
             </>
           ) : (
             <div className="text-[var(--fi-text-muted)]">No GA run telemetry captured.</div>
@@ -104,13 +117,22 @@ export function BattleReportTechnical({ explanation, gaStats, psoStats }: {
                   {psoStats.battlesSimulated} ({psoStats.elapsedMs}ms)
                 </span>
               </div>
+              {psoStats.diagnostics && Object.entries(psoStats.diagnostics).map(([side, diagnostics]) => diagnostics && (
+                <dl key={side} className="grid grid-cols-[1fr_auto] gap-x-2">
+                  <dt>{side === 'ai' ? 'H.I.M.' : 'Player'} particles</dt><dd>{diagnostics.particlesEvaluated} evaluated · {diagnostics.configuredParticles} per iteration</dd>
+                  <dt>Iterations completed</dt><dd>{diagnostics.completedIterations}/{diagnostics.configuredIterations}</dd>
+                  <dt>Fitness gain on paired seeds</dt><dd>{diagnostics.fitnessImprovement?.toFixed(3) ?? 'Pending'} · {psoStats.cutoffReason}</dd>
+                </dl>
+              ))}
               <div className="flex justify-between">
                 <span className="text-[var(--fi-text-secondary)]">Validation Seeds</span>
-                <span>{psoStats.validationSeeds || 'Incomplete'}</span>
+                <span>{psoStats.validationSeeds || (psoStats.diagnostics?.ai?.validationSamples
+                  ? `${psoStats.diagnostics.ai.validationSamples} on short holdout` : 'Incomplete')}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[var(--fi-text-secondary)]">Enemy Match Validation</span>
-                <span>{psoStats.aiValidated ? 'Passed' : 'Did not clear'}</span>
+                <span>{psoStats.aiValidated ? 'Passed'
+                  : (psoStats.diagnostics?.ai?.fitnessImprovement ?? 0) > 0 ? 'Applied paired result' : 'Incumbent retained'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[var(--fi-text-secondary)]">Enemy Def / Inc / Chal</span>

@@ -92,6 +92,32 @@ export function placeClasses(classes: UnitClassId[], spaceCap: number, valorCap:
   return repairFormation(placeTemplate(classes, 'ai', spaceCap, valorCap, rng, variant), spaceCap, valorCap, rng);
 }
 
+export function explorationFormation(space: number, valor: number, rng: SeededRNG, index: number): PlacedUnit[] {
+  const mono = UNIT_CLASS_IDS[index % UNIT_CLASS_IDS.length];
+  const complement = UNIT_CLASS_IDS[(index + 2) % UNIT_CLASS_IDS.length];
+  const classes = index < UNIT_CLASS_IDS.length
+    ? Array<UnitClassId>(space).fill(mono)
+    : Array.from({ length: space }, (_, slot) => slot % 2 === 0 ? mono : complement);
+  const formation = placeClasses(classes, space, 0, rng, index);
+  const ordered = [...formation].sort((a, b) => (CLASS_DEFS[b.classId].range - CLASS_DEFS[a.classId].range) || a.id.localeCompare(b.id));
+  const concentrate = index % 2 === 0;
+  if (concentrate) {
+    for (const unit of ordered) {
+      const cost = getUpgradeCostToNextTier(1) + getUpgradeCostToNextTier(2);
+      if (valor < cost) break;
+      unit.tier = 3;
+      valor -= cost;
+    }
+  }
+  for (const unit of ordered) {
+    if (valor < getUpgradeCostToNextTier(1)) break;
+    if (unit.tier !== 1) continue;
+    unit.tier = 2;
+    valor -= getUpgradeCostToNextTier(1);
+  }
+  return formation;
+}
+
 export const TEMPLATES: UnitClassId[][] = [
   ['knight','knight','barbarian'], ['knight','mage','mage'], ['barbarian','assassin','archer'],
   ['archer','archer','mage'], ['knight','barbarian','archer','mage'], ['knight','barbarian','assassin','archer','mage'],
