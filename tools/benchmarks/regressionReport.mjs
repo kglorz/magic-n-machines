@@ -109,6 +109,9 @@ for (const row of rows) {
 const columns = [...new Set(rows.flatMap(row => Object.keys(row)))];
 const quote = v => v == null ? '' : '"' + (typeof v === 'object' ? JSON.stringify(v) : String(v)).replaceAll('"', '""') + '"';
 mkdirSync(output, { recursive: true });
-writeFileSync(join(output, 'results.json'), JSON.stringify({ metadata, summary, comparisons, rows }, null, 1) + '\n');
+// One line per trial keeps diffs readable when rerunning individual fixtures.
+const header = JSON.stringify({ metadata, summary, comparisons }, null, 2).slice(0, -2);
+const records = rows.map(row => JSON.stringify(row)).join(',\n    ');
+writeFileSync(join(output, 'results.json'), header + ',\n  "rows": [\n    ' + records + '\n  ]\n}\n');
 writeFileSync(join(output, 'results.csv'), columns.join(',') + '\n' + rows.map(row => columns.map(k => quote(row[k])).join(',')).join('\n') + '\n');
 console.log(JSON.stringify({ metadata, comparisons, count: rows.length }, null, 2));
