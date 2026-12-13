@@ -13,10 +13,10 @@ import { tacticalProfileIdentity } from '../../src/game/engine/optimization/shar
 
 const [arm, path, count = '30', start = '0'] = process.argv.slice(2);
 const native = await initializeFramework(false, pathToFileURL(resolve(path) + '/'));
-const timed = arm === 'timed';
-if (!['previous','corrected','timed'].includes(arm)) throw Error('Unknown arm');
+const timed = arm.startsWith('timed');
+if (!['previous','corrected','timed','timed-previous','timed-opening'].includes(arm)) throw Error('Unknown arm');
 for (let id = +start; id < +start + +count; id++) {
-  const year = timed ? 1 + 2 * (id % 3) : 1;
+  const year = arm === 'timed' ? 1 + 2 * (id % 3) : 1;
   const seed = 7319921 + id * 39419;
   const field = benchmarkScenario('holdout', year, ARCHETYPES[id % 10], 80 + Math.floor(id / 10));
   const state = { ...createInitialCampaignState(true), ...field, epoch: 3, battleSeed: seed,
@@ -33,7 +33,7 @@ for (let id = +start; id < +start + +count; id++) {
     async deploy(options) {
       assert.equal('playerFormation' in options, false);
       assert.deepEqual(options.fixedOpponentWeights, options.aiWeights);
-      if (arm === 'previous') delete options.observedHistory;
+      if (arm === 'previous' || arm === 'timed-previous') delete options.observedHistory;
       else if (year === 1) assert.equal(options.observedHistory.length, 2);
       return native.runGA(timed ? options : { ...options, deterministicSearch: true, maxBattles: 96 }, undefined);
     },
