@@ -6,7 +6,11 @@ import { join } from 'node:path';
 
 const [input = 'build', output = 'build/regression-report'] = process.argv.slice(2);
 const load = name => readFileSync(join(input, name + '.jsonl'), 'utf8').trim().split(/\r?\n/).map(line => JSON.parse(line));
-const commit = rev => execFileSync('git', ['rev-parse', rev], { encoding: 'utf8' }).trim();
+const revisions = new Map();
+function commit(rev) {
+  if (!revisions.has(rev)) revisions.set(rev, execFileSync('git', ['rev-parse', rev], { encoding: 'utf8' }).trim());
+  return revisions.get(rev);
+}
 const before = commit('6fb11e6');
 const after = commit(process.argv[4] ?? '33a3f4a');
 const rows = [];
@@ -34,12 +38,16 @@ for (const name of ['previous', 'corrected', 'balanced', 'previous-final', 'corr
   const revision = name.includes('previous') ? commit('9f4eb4c') : name.startsWith('corrected') ? commit('afec7cc') : after;
   for (const r of trials) rows.push({ suite: 'opening', backend: 'wasm', threads: 1, revision, ...r, arm: name });
 }
+const warm = load('reg-warm');
+if (warm.length !== 140) throw Error('Incomplete warm deployment comparison');
+for (const r of warm) rows.push({ suite: 'warm', backend: 'wasm', threads: 1, revision: after, ...r });
 const metadata = {
   schedules: {
     checkpoint: { ga: 192, pso: 240, optimizerSeed: '137821 + 120011 * id', finalSeedOffset: 400003 },
     native: { ga: 96, pso: 96, seed: '523981 + 120011 * id', finalSeedOffset: 400003, transferOffset: 700001 },
     learning: { ga: 96, pso: 128, review: 640, epochOffset: 7919 },
     counter: { ga: 576, offlineSelectionOffset: 2600003, finalOffset: 2800007 },
+    warm: { ga: 96, pso: 128, seed: '2614501 + 13757 * id', prior: 'training-1-infiltration-0' },
     opening: { ga: 96, pso: 128, seed: '7319921 + 39419 * id', timedGaMs: 3000, timedPsoMs: 2000, maintenanceMs: 850 },
   },
   framework: '0.1.0', version: 'regression-1', rules: 13, policy: 1, board: 5, difficulty: 'normal', trials: 4,
@@ -79,10 +87,18 @@ const comparisons = [
   paired('strategy.ga','strategy.lottery'), paired('strategy.ga','strategy.fixed'),
   paired('tactics.B','tactics.A'), paired('tactics.B','tactics.uniform'),
   paired('confirm.B','previous'), paired('recurring.repeat','recurring.reset'),
+  paired('warm.B','warm.fresh'), paired('warm.B','warm.incumbent'),
   paired('opening.timed-opening','opening.timed-previous'),
   paired('opening.corrected-final','opening.previous-final'), paired('opening.balanced-final','opening.previous-final'),
 ];
 for (const row of rows) {
+  row.protocol = metadata.version;
+  row.framework = metadata.framework;
+  row.rules ??= metadata.rules;
+  row.policy ??= metadata.policy;
+  row.board = metadata.board;
+  row.cpu = metadata.cpu;
+  row.difficulty = metadata.difficulty;
   if (row.suite === 'checkpoint') {
     const same = groups['checkpoint.live'].find(x => x.id === row.id);
     if (JSON.stringify(same.playerFormation) !== JSON.stringify(row.playerFormation)) throw Error('Mismatched deployment');

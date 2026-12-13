@@ -11,7 +11,7 @@ import { getDefaultPSOProfile } from '../../src/game/engine/classes.ts';
 
 const [version, count = '30', start = '0'] = process.argv.slice(2);
 const legacy = version === 'a605589';
-const native = await initializeFramework(false, pathToFileURL(resolve('public/framework') + '/'));
+const native = await initializeFramework(false, pathToFileURL(resolve(process.env.MNM_CHECKPOINT_FRAMEWORK ?? 'public/framework') + '/'));
 const fixed = getDefaultPSOProfile();
 const temp = mkdtempSync(resolve('build/checkpoint-'));
 const edit = (file, pattern, replacement) => {
