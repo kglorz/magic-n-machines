@@ -8,6 +8,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { deploymentHex } from '../src/game/engine/hex';
 import { createInitialCampaignState, getDefaultSettings } from '../src/game/engine/persistence';
 
+const audioTest = process.argv.includes('--audio');
 const edge = process.env.MNM_BROWSER ?? (process.platform === 'win32'
   ? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' : 'chromium');
 const profileRoot = resolve('build/framework/browser-test-profiles');
@@ -83,7 +84,7 @@ async function page() {
     socket.send(JSON.stringify({ id, method, params }));
   });
   const evaluate = async <T>(expression: string): Promise<T> => {
-    const result = await call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    const result = await call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, userGesture: audioTest });
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
     return result.result.value;
   };
@@ -96,7 +97,7 @@ async function page() {
   return { call, evaluate, exceptions, failures };
 }
 
-const mime = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
+const mime = { '.wav': 'audio/wav', '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
   '.wasm': 'application/wasm', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.ttf': 'font/ttf' };
 async function serve(isolated: boolean, broken = false) {
   const root = resolve('dist');
@@ -144,6 +145,29 @@ async function gameplay(origin: string, expectedMode: 'single' | 'threads', test
     localStorage.setItem('epoch_campaign_save_v1', ${JSON.stringify(JSON.stringify(campaign))});
     localStorage.setItem('epoch_settings_v1', ${JSON.stringify(JSON.stringify(settings))});
   })()` });
+  if (audioTest) await tab.call('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+    const names = new WeakMap();
+    window.started = [];
+    window.decoded = [];
+    const bytes = Response.prototype.arrayBuffer;
+    Response.prototype.arrayBuffer = async function(...args) {
+      const result = await bytes.apply(this, args);
+      names.set(result, this.url.split('/').pop());
+      return result;
+    };
+    const decode = AudioContext.prototype.decodeAudioData;
+    AudioContext.prototype.decodeAudioData = async function(data, ...args) {
+      const result = await decode.call(this, data, ...args);
+      names.set(result, names.get(data));
+      window.decoded.push(names.get(data));
+      return result;
+    };
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function(...args) {
+      start.apply(this, args);
+      window.started.push([names.get(this.buffer), this.loop, this.context.state]);
+    };
+  })()` });
   const navigation = await tab.call('Page.navigate', { url: `${origin}/?frameworkDiagnostics=1` });
   assert.equal(navigation.errorText, undefined, JSON.stringify(navigation));
   const click = (text: string) => tab.evaluate<boolean>(`(() => {
@@ -153,8 +177,28 @@ async function gameplay(origin: string, expectedMode: 'single' | 'threads', test
     button.click();
     return true;
   })()`);
+  const heard = (name: string) => eventually(() => tab.evaluate<boolean>(
+    `window.started.some(([file, loop, state]) => file?.startsWith(${JSON.stringify(name)}) &&
+      loop === file.startsWith('music.') && state === 'running')`), name);
   try {
+    if (audioTest) {
+      await eventually(() => click('Settings'), 'title settings');
+      assert.equal(await tab.evaluate('window.decoded.length'), 0);
+      await tab.evaluate(`(() => {
+        const slider = document.querySelector('[aria-label="Music volume"]');
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(slider, 32);
+        slider.dispatchEvent(new Event('input', { bubbles: true }));
+        [...document.querySelectorAll('label')].find(el => el.textContent.includes('Enable sound')).click();
+      })()`);
+      await heard('music.menu');
+      assert.equal(await tab.evaluate("JSON.parse(localStorage.getItem('epoch_settings_v1')).musicVolume"), .32);
+      await eventually(() => click('Close Settings'), 'close audio controls');
+    }
     await eventually(() => click('Continue campaign'), 'saved campaign');
+    if (audioTest) {
+      await heard('music.preparation');
+      await eventually(() => tab.evaluate<boolean>("window.decoded.includes('music.combat.wav') && window.decoded.some(f => f.includes('.knight.attack'))"), 'preload');
+    }
     await eventually(() => click('Ready for Battle'), 'legal deployment');
     const result = await eventually(async () => {
       const info = await tab.evaluate<Record<string, string> | undefined>(`(() => {
@@ -168,12 +212,32 @@ async function gameplay(origin: string, expectedMode: 'single' | 'threads', test
     for (const kind of ['ga', 'pso', 'combat', 'fitness']) assert.equal(result[`${kind}Backend`], 'cpp-wasm');
     await eventually(() => tab.evaluate<boolean>(`Boolean(document.querySelector('button[aria-label^="Battle Speed"]'))`),
       'campaign battle playback');
+    if (audioTest) {
+      await heard('music.combat');
+      await heard('battle.wav');
+      await heard('humanity.');
+      await heard('machines.');
+      await heard('music.result');
+      await heard('him.wav');
+      const played = await tab.evaluate<string[]>('window.started.map(item => item[0])');
+      assert.ok(played.some(f => /^(victory|defeat)\.wav$/.test(f)));
+      assert.ok(played.some(f => f.endsWith('.attack-1.wav')));
+      assert.ok(played.some(f => f.endsWith('.attack-2.wav')));
+      assert.ok(played.some(f => f.includes('.impact-')));
+      assert.ok(played.some(f => f.includes('.death-')));
+      const decoded = await tab.evaluate<string[]>('window.decoded');
+      const files = readdirSync(resolve('dist/src/assets/audio/generated'));
+      assert.deepEqual(decoded.sort(), files.sort());
+      console.log(`Web Audio decoded ${decoded.length} WAVs and started ${played.length} sounds including all four loops.`);
+    }
     assert.deepEqual(tab.exceptions, []);
     console.log(`Campaign gameplay used C++ WebAssembly for GA, PSO, fitness and combat (${expectedMode}).`);
+    const starts = audioTest ? await tab.evaluate('window.started.length') : 0;
     if (testBundledWorker) await verifyBatch(tab, expectedMode);
+    if (audioTest) assert.equal(await tab.evaluate('window.started.length'), starts, 'headless batch emitted sound');
   } catch (error) {
     const details = await tab.evaluate<string>(`JSON.stringify({ url: location.href, title: document.title,
-      content: document.body?.innerText.slice(0, 1800), root: document.querySelector('#root')?.outerHTML.slice(0, 600) })`);
+      started: window.started?.slice(-10), content: document.body?.innerText.slice(0, 800), root: document.querySelector('#root')?.outerHTML.slice(0, 600) })`);
     throw new Error(`${String(error)}\n${details}\n${[...tab.exceptions, ...tab.failures].slice(-15).join('\n')}`, { cause: error });
   }
 }
@@ -220,10 +284,12 @@ async function initializationFailure() {
 }
 
 try {
-  const dev = process.argv[2];
+  const dev = audioTest ? undefined : process.argv[2];
   await gameplay(await serve(true), 'threads', true);
-  await gameplay(await serve(false), 'single', true);
-  await initializationFailure();
+  if (!audioTest) {
+    await gameplay(await serve(false), 'single', true);
+    await initializationFailure();
+  }
   if (dev) await gameplay(dev, 'threads');
 } finally {
   for (const socket of mine) socket.close();

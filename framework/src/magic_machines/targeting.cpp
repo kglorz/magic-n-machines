@@ -4,7 +4,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
-#include <numbers>
+#include "mnm/magic_machines/mage_chain.hpp"
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -40,58 +40,37 @@ double reflection_risk(const TargetingUnit& source, const TargetingUnit& target,
 
 } // namespace
 
-std::vector<Hex> mage_splash_hexes(Hex source, Hex target, int facing, int count) {
-    constexpr auto pi = std::numbers::pi_v<double>;
-    const auto [source_x, source_y] = domain::project_hex(source);
-    const auto [target_x, target_y] = domain::project_hex(target);
-    auto dx = target_x - source_x;
-    auto dy = target_y - source_y;
-    if (std::hypot(dx, dy) <= 1e-6) {
-        const auto [x, y] = domain::project_hex(domain::hex_directions.at(static_cast<std::size_t>(facing)));
-        dx = x;
-        dy = y;
-    }
-    auto degrees = std::atan2(dy, dx) * 180 / pi;
-    if (degrees < 0) degrees += 360;
-    const auto travel = std::fmod(std::floor((degrees + 22.5) / 45) * 45, 360) * pi / 180;
-
-    std::array<std::pair<double, Hex>, domain::hex_directions.size()> offsets{};
-    for (std::size_t index = 0; index < offsets.size(); ++index) {
-        const auto offset = domain::hex_directions[index];
-        const auto [x, y] = domain::project_hex(offset);
-        auto diff = std::fmod(std::atan2(y, x) - travel, 2 * pi);
-        if (diff > pi) diff -= 2 * pi;
-        if (diff < -pi) diff += 2 * pi;
-        offsets[index] = {std::abs(diff) + (diff < 0 ? 0.005 : 0), offset};
-    }
-    std::stable_sort(offsets.begin(), offsets.end(),
-        [](const auto& left, const auto& right) { return left.first < right.first; });
-
-    count = std::clamp(count, 0, static_cast<int>(offsets.size()));
-    std::vector<Hex> result;
-    for (const auto& [score, offset] : std::span{offsets}.first(static_cast<std::size_t>(count))) {
-        result.push_back({target.q + offset.q, target.r + offset.r});
-    }
-    return result;
-}
-
-namespace {
-
-double mage_splash_damage(std::span<const TargetingUnit> units, const TargetingUnit& source,
-                          std::size_t target, const TargetingRules& rules) {
-    const auto hexes = mage_splash_hexes(source.position, units[target].position, source.facing, rules.mage_splash_count);
-    const auto raw = source.effective_attack * rules.mage_splash_fraction;
+double mage_chain_utility(std::span<const TargetingUnit> units, const TargetingUnit& source,
+                          std::size_t target, bool hide_unobserved) {
+    const auto rules = mage_chain_rules(source.tier);
+    std::array<std::size_t, 4> visited{};
+    std::array<domain::Defender, 4> remaining{};
     double total = 0;
-    for (std::size_t index = 0; index < units.size(); ++index) {
-        const auto& unit = units[index];
-        if (index == target || !unit.alive || unit.side == source.side ||
-            (rules.hide_unobserved && invisible(unit))) continue;
-        if (std::ranges::find(hexes, unit.position) != hexes.end()) {
-            total += domain::predict_hit(unit.defense, raw).actual_hp_lost / std::max(1.0, unit.max_hp);
-        }
+    for (int hop = 0; ; ++hop) {
+        const auto route = std::span{visited}.first(hop + 1);
+        visited[hop] = target;
+        const auto defense = [&](std::size_t i) -> domain::Defender& {
+            return remaining[std::ranges::find(route, i) - route.begin()];
+        };
+        remaining[hop] = units[target].defense;
+        auto& victim = defense(target);
+        const auto hit = domain::predict_hit(victim, source.effective_attack * (hop ? rules.fraction : 1));
+        victim.hp -= hit.actual_hp_lost;
+        victim.shield -= hit.shield_absorbed;
+        if (hop) total += hit.actual_hp_lost / std::max(1.0, units[target].max_hp);
+        if (hop == rules.bounces) break;
+        const auto next = next_mage_target(units, target, route, rules.radius, [&](auto i) {
+            const auto& unit = units[i];
+            return unit.alive && unit.side != source.side && !(hide_unobserved && invisible(unit)) &&
+                (std::ranges::find(route, i) == route.end() || defense(i).hp > 1e-6);
+        }, [&](auto i) { return units[i].id_order; });
+        if (!next) break;
+        target = *next;
     }
     return total;
 }
+
+namespace {
 
 struct Entry {
     std::size_t index;
@@ -195,7 +174,7 @@ double apply_class_score(double score, std::span<const TargetingUnit> units, con
         score -= 0.25 * risk;
         return score;
     }
-    const auto splash = mage_splash_damage(units, source, item.index, rules);
+    const auto splash = mage_chain_utility(units, source, item.index, rules.hide_unobserved);
     score += primary * std::min(1.0, splash / 2);
     score -= 0.2 * risk;
     return score;

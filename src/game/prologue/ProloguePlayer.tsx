@@ -118,11 +118,8 @@ export const ProloguePlayer: React.FC<ProloguePlayerProps> = ({
         setPaused((prev) => !prev);
       } else if (e.key === 'm' || e.key === 'M') {
         e.preventDefault();
-        setMuted((prev) => {
-          const next = !prev;
-          onToggleSoundSetting?.(!next);
-          return next;
-        });
+        setMuted(!muted);
+        onToggleSoundSetting?.(muted);
       } else if (e.key === 'c' || e.key === 'C') {
         e.preventDefault();
         setShowSubtitles((prev) => !prev);
@@ -130,7 +127,7 @@ export const ProloguePlayer: React.FC<ProloguePlayerProps> = ({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onToggleSoundSetting]);
+  }, [muted, onToggleSoundSetting]);
 
   // Main animation loop
   useEffect(() => {
@@ -213,11 +210,8 @@ export const ProloguePlayer: React.FC<ProloguePlayerProps> = ({
   };
 
   const handleToggleMute = () => {
-    setMuted((prev) => {
-      const next = !prev;
-      onToggleSoundSetting?.(!next);
-      return next;
-    });
+    setMuted(!muted);
+    onToggleSoundSetting?.(muted);
   };
 
   const subtitleToneClass =

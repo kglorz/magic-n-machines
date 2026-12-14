@@ -19,6 +19,8 @@
     "benchmark:shared-pso": "node --import tsx tools/benchmarks/sharedPso.ts",
     "benchmark:balance": "node --import tsx tools/benchmarks/balance.ts",
     "benchmark:intelligence": "node --import tsx tools/benchmarks/intelligence.ts",
+    "test:browser-audio": "node --import tsx scripts/browser-framework.integration.ts --audio",
+    "audio-forge": "node tools/audio-forge/cli.mjs",
     "asset-forge": "node --import tsx tools/asset-forge/cli.ts"
   },
   "dependencies": {

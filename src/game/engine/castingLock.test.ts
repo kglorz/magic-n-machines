@@ -73,7 +73,7 @@ test('centralized casting config enforces exact table durations, phases, and Hum
   assert.equal(getClassAbilityCastConfig('archer', 'super').movementLockDurationMs, 450);
   assert.equal(getClassAbilityCastConfig('mage', 'passive').locksMovement, false);
   assert.equal(getClassAbilityCastConfig('mage', 'super').movementLockDurationMs, 600);
-  assert.equal(COMBAT_RULES_VERSION, 13);
+  assert.equal(COMBAT_RULES_VERSION, 14);
 });
 
 test('stationary supers lock movement & basic attacks cleanly across all stationary classes, tiers, and both factions', () => {

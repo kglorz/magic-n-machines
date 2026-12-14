@@ -1,3 +1,4 @@
+import { audio } from '../audio/AudioManager';
 import type { PrologueSceneId } from './prologueScript';
 
 interface ScheduledTone {
@@ -19,19 +20,13 @@ export class PrologueAudioController {
   }
 
   private ensureContext(): AudioContext | null {
-    if (typeof window === 'undefined') return null;
+    const bus = audio.scoreBus;
+    if (!bus) return null;
     if (!this.ctx) {
-      const Ctx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!Ctx) return null;
-      this.ctx = new Ctx();
+      this.ctx = bus.context as AudioContext;
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.setValueAtTime(this.muted || this.paused ? 0 : 0.75, this.ctx.currentTime);
-      this.masterGain.connect(this.ctx.destination);
-    }
-    if (this.ctx.state === 'suspended' && !this.paused && !this.muted) {
-      this.ctx.resume().catch(() => {});
+      this.masterGain.connect(bus);
     }
     return this.ctx;
   }
@@ -44,13 +39,6 @@ export class PrologueAudioController {
   setPaused(paused: boolean): void {
     this.paused = paused;
     this.syncGain();
-    if (this.ctx) {
-      if (paused && this.ctx.state === 'running') {
-        this.ctx.suspend().catch(() => {});
-      } else if (!paused && !this.muted && this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
-      }
-    }
   }
 
   resetMarkers(): void {
@@ -272,7 +260,7 @@ export class PrologueAudioController {
     this.activeNodes.clear();
     this.firedMarkers.clear();
     if (this.ctx) {
-      this.ctx.close().catch(() => {});
+      this.masterGain?.disconnect();
       this.ctx = null;
       this.masterGain = null;
     }

@@ -47,8 +47,6 @@ struct TargetingRules {
     double shadow_slash_damage;
     double shadow_slash_missing_hp_pct;
     double shadow_slash_pierce;
-    double mage_splash_fraction;
-    int mage_splash_count;
     bool improved_tactics;
     bool frontline_knight = false;
     bool hide_unobserved = false;
@@ -66,7 +64,7 @@ struct TargetPreferences {
 
 [[nodiscard]] std::size_t score_target_pool(std::span<const TargetingUnit> units, std::size_t actor,
     std::span<const std::size_t> candidates, const TargetingRules& rules, TargetPreferences preferences);
-[[nodiscard]] std::vector<domain::Hex> mage_splash_hexes(domain::Hex source,
-    domain::Hex target, int facing, int count);
+[[nodiscard]] double mage_chain_utility(std::span<const TargetingUnit> units, const TargetingUnit& source,
+    std::size_t target, bool hide_unobserved);
 
 } // namespace mnm::magic_machines

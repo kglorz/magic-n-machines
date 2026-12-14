@@ -66,7 +66,8 @@ import {
 } from './engine/persistence';
 import { runBattleSimulation } from './engine/framework/combat';
 import { reportFrameworkError } from './engine/framework/runtime';
-import { playEpochChronicleSound, playPlaceSound, playUpgradeSound, playVictorySound } from './engine/sound';
+import { audio } from './audio/AudioManager';
+import { useGameAudio } from './audio/useGameAudio';
 import {
   BattleResult,
   BattleSnapshot,
@@ -331,6 +332,10 @@ export function GameApp() {
 
   // Persist settings
   const updateSettings = useCallback((patch: Partial<GameSettings>) => {
+    if (patch.soundEnabled) {
+      audio.configure({ ...settings, soundEnabled: true });
+      audio.unlock();
+    }
     setSettings((prev) => {
       const next: GameSettings = { ...prev, ...patch };
       if (next.animationSpeed !== 1 && next.animationSpeed !== 2) {
@@ -342,7 +347,7 @@ export function GameApp() {
       }
       return next;
     });
-  }, []);
+  }, [settings]);
 
   // Color-blind theme attribute is scoped directly to the .mm-app wrapper below.
 
@@ -442,11 +447,13 @@ export function GameApp() {
     (classId: UnitClassId, q: number, r: number) => {
       if (campaign.phase !== 'PLAN') return;
       if (!isHexInTeamZone(q, r, 'player')) {
+        audio.play('ui.error');
         showToast('Units cannot be placed in the Neutral Zone or AI Zone.');
         return;
       }
       const occupant = campaign.playerFormation.find((u) => u.q === q && u.r === r);
       if (occupant) {
+        audio.play('ui.error');
         showToast('Hex is already occupied.');
         return;
       }
@@ -465,9 +472,8 @@ export function GameApp() {
       applyFormationChange([...campaign.playerFormation, newUnit]);
       setSelectedUnitId(newUnit.id);
       setArmedBenchClass(null);
-      playPlaceSound(settings.soundEnabled);
     },
-    [campaign.phase, campaign.playerFormation, campaign.aiFormation, campaign.lastKnownAiFormation, applyFormationChange, showToast, settings.soundEnabled]
+    [campaign.phase, campaign.playerFormation, campaign.aiFormation, campaign.lastKnownAiFormation, applyFormationChange, showToast]
   );
 
   const handleBenchDrop = useCallback(
@@ -498,9 +504,8 @@ export function GameApp() {
         next = campaign.playerFormation.map((u) => (u.id === unitId ? { ...u, q, r } : u));
       }
       applyFormationChange(next);
-      playPlaceSound(settings.soundEnabled);
     },
-    [campaign.phase, campaign.playerFormation, applyFormationChange, settings.soundEnabled]
+    [campaign.phase, campaign.playerFormation, applyFormationChange]
   );
 
   const handleRecallUnit = useCallback(
@@ -556,6 +561,7 @@ export function GameApp() {
       const unitName = getClassNameForSide(target.classId, 'player', playerFaction);
       const cost = getUpgradeCostToNextTier(target.tier);
       if (availableValor < cost) {
+        audio.play('ui.error');
         showToast(`Not enough ${currencyLabel} for ${nextTierName} (needs ${cost}).`);
         return;
       }
@@ -563,10 +569,9 @@ export function GameApp() {
         u.id === unitId ? { ...u, tier: nextTier } : u
       );
       applyFormationChange(next);
-      playUpgradeSound(settings.soundEnabled);
       showToast(`Upgraded ${unitName} to ${nextTierName}`);
     },
-    [campaign.phase, campaign.playerFormation, playerFaction, currencyLabel, availableValor, applyFormationChange, showToast, settings.soundEnabled]
+    [campaign.phase, campaign.playerFormation, playerFaction, currencyLabel, availableValor, applyFormationChange, showToast]
   );
 
   const handleAutoFill = useCallback(() => {
@@ -661,7 +666,6 @@ export function GameApp() {
       applyFormationChange(formation);
       setSelectedUnitId(null);
       setArmedBenchClass(null);
-      playPlaceSound(settings.soundEnabled);
       showToast(
         preset === 'vanguard'
           ? 'Applied Iron Vanguard preset.'
@@ -676,7 +680,6 @@ export function GameApp() {
       applyFormationChange,
       handleAutoFill,
       handleCopyLastYear,
-      settings.soundEnabled,
       showToast,
     ]
   );
@@ -721,14 +724,14 @@ export function GameApp() {
       const yearLog = createYearLog(currentState, res);
       setCampaign((prev) => applyBattleOutcome(prev, yearLog, res, explanation));
 
-      playVictorySound(settings.soundEnabled, playerWon);
+      audio.play(playerWon ? 'victory' : 'defeat');
       } catch (error) {
         if (activeBattleRef.current === res) reportFrameworkError(error);
       } finally {
         pendingReports.current.delete(res);
       }
     },
-    [settings.soundEnabled, effectiveDifficulty]
+    [effectiveDifficulty]
   );
 
   // Start AI Preparing -> PSO Tuning -> Battle pipeline
@@ -984,7 +987,7 @@ export function GameApp() {
     if (isEpochFinished) {
       setChronicleReplayYear(undefined);
       setRevealChronicle(true);
-      playEpochChronicleSound(settings.soundEnabled, getEpochWinner(campaign.playerWins, campaign.aiWins));
+      audio.play(getEpochWinner(campaign.playerWins, campaign.aiWins) === 'ai' ? 'defeat' : 'epoch');
       setCampaign((prev) => ({ ...prev, screen: 'EPOCH_SUMMARY' }));
       return;
     }
@@ -999,7 +1002,7 @@ export function GameApp() {
     setIsReplayMode(false);
     setActiveBattle(null);
     setCampaign(advanceYear);
-  }, [isEpochFinished, settings.soundEnabled, campaign.playerWins, campaign.aiWins]);
+  }, [isEpochFinished, campaign.playerWins, campaign.aiWins]);
 
   const handleRetryYear = useCallback(() => {
     pipelineAbortRef.current?.abort();
@@ -1267,6 +1270,10 @@ export function GameApp() {
   const currentBattleSnapshot: BattleSnapshot | null = useMemo(() => {
     return activeBattle?.snapshots ? getPlaybackSnapshot(activeBattle.snapshots, tickIndex) : null;
   }, [activeBattle, tickIndex]);
+  useGameAudio(settings, campaign, Boolean(prologueSession),
+    activeBattle && currentBattleSnapshot
+      ? { battle: activeBattle, frame: currentBattleSnapshot, playing: isPlaying, introDone: battleIntroDone }
+      : null);
 
   const lastCompletedYearLog = useMemo(() => {
     const prior = campaign.currentEpochLogs.filter((l) => l.year < campaign.year);
@@ -1372,6 +1379,12 @@ export function GameApp() {
   return (
     <div
       data-theme={settings.colorBlindMode ? 'colorblind' : 'default'}
+      onClickCapture={(event) => {
+        const button = (event.target as Element).closest('button');
+        if (!button || button.disabled) return;
+        const label = button.getAttribute('aria-label') ?? button.textContent ?? '';
+        audio.play(/^\s*(close|back|cancel|exit)/i.test(label) ? 'ui.back' : 'ui.click');
+      }}
       className="mm-app flex-1 min-h-0 flex flex-col overflow-hidden text-[var(--text-primary)]"
     >
       {campaign.screen === 'TITLE' && (
@@ -1494,7 +1507,6 @@ export function GameApp() {
                   campaign.sharedTactics?.incumbent ?? campaign.aiWeights}
                 analysisWorkerDone={analysisWorkerDone}
                 battleSpeed={battleSpeed}
-                battlePlaying={isPlaying}
                 victoryCelebrating={
                   victoryCelebration ||
                   (isReplayMode && !isPlaying && playbackEndIndex >= 0 && tickIndex >= playbackEndIndex)

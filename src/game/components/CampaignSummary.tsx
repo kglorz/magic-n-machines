@@ -1,4 +1,5 @@
-import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { audio } from '../audio/AudioManager';
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { getFactionBannerLabel, resolveTeamAssetFaction } from '../engine/factions';
 import type { PlayerFaction, Team } from '../engine/types';
 import { ApprovedCloseButton, FactionEmblemIcon, HimAnimatedRedEye, SplitLogoIcon } from './ApprovedAssetIcons';
@@ -47,6 +48,7 @@ export function CampaignOutcomeBanner({ winner, playerFaction = 'magic', identit
 
 export function CampaignTransmission({ quote }: { quote?: string }) {
   const titleId = useId();
+  useEffect(() => { if (quote) audio.play('him'); }, [quote]);
   return (
     <aside className="campaign-transmission" aria-labelledby={titleId}>
       {quote && (

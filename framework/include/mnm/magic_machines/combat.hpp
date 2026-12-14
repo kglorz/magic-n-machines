@@ -16,7 +16,7 @@
 namespace mnm::magic_machines {
 
 inline constexpr int combat_tick_ms = 50;
-inline constexpr int combat_rules_version = 13;
+inline constexpr int combat_rules_version = 14;
 
 using Combatant = std::size_t;
 inline constexpr Combatant no_combatant = static_cast<Combatant>(-1);
@@ -26,7 +26,8 @@ enum class AssassinExperiment { none, opening_stealth, opening_mobility, telepor
 enum class CombatEventKind {
     move, basic_attack, super, passive, damage, heal, shield, taunt, freeze, stun,
     knockback, vanish, reveal, retaliation_launch, retaliation_impact, retaliation_cancel,
-    defeat, overclock, sudden_death, teleport, clone_strike, clone_relocate, barrage_ray
+    defeat, overclock, sudden_death, teleport, clone_strike, clone_relocate, barrage_ray,
+    mage_launch, mage_impact, mage_cancel
 };
 
 struct TacticalWeights {

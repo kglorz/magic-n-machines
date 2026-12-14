@@ -243,7 +243,7 @@ int main() {
                 std::size_t unit_count{}, actor{};
                 read(unit_count, actor, rules.provocation_radius, rules.critical_multiplier,
                      rules.ambush_multiplier, rules.shadow_slash_damage, rules.shadow_slash_missing_hp_pct,
-                     rules.shadow_slash_pierce, rules.mage_splash_fraction, rules.mage_splash_count,
+                     rules.shadow_slash_pierce,
                      rules.improved_tactics, preferences.primary, preferences.secondary);
                 if (unit_count > board.size()) throw std::runtime_error{"too many units"};
                 std::vector<TargetingUnit> units(unit_count);

@@ -151,13 +151,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           ))}
         </div>
 
+        <fieldset className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+          <legend className="pr-2 text-[11px] font-bold uppercase tracking-wider text-[#E2B76B]">Audio</legend>
+          <PixelCheckboxRow checked={settings.soundEnabled} label="Enable sound"
+            onChange={(soundEnabled) => onUpdateSettings({ soundEnabled })} />
+          {([['masterVolume', 'Master'], ['musicVolume', 'Music'], ['effectsVolume', 'Effects']] as const)
+            .map(([key, label]) => (
+              <label key={key} className="grid grid-cols-[5rem_1fr_3rem] items-center gap-2 text-xs text-[#E6DEC8]">
+                {label}
+                <input type="range" min={0} max={100} aria-label={label + ' volume'}
+                  className="min-w-0 w-full accent-[#E2B76B]" value={Math.round(settings[key] * 100)}
+                  onChange={event => onUpdateSettings({ [key]: event.currentTarget.valueAsNumber / 100 })} />
+                <span className="text-right tabular-nums">{Math.round(settings[key] * 100)}%</span>
+              </label>
+            ))}
+        </fieldset>
+
         {/* General Toggles */}
         <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-3">
           {(
             [
               { key: 'colorBlindMode', label: 'Color-blind-friendly palette (Okabe-Ito)' },
               { key: 'showDamageNumbers', label: 'Show floating damage & crit numbers' },
-              { key: 'soundEnabled', label: 'Synthesized UI audio cues' },
               { key: 'applySharedTacticsToPlayer', label: 'Apply shared tactics to my army' },
             ] as const
           ).map((item) => (

@@ -35,7 +35,8 @@ export type SynergyTag = 'vanguard' | 'dominion' | 'skirmisher' | 'precision' | 
 const ORIGINAL_RULES_VERSION = 10;
 export const PREVIOUS_COMBAT_RULES_VERSION = 11;
 const ESCORT_RULES_VERSION = 12;
-export const COMBAT_RULES_VERSION = 13;
+const FRONTLINE_RULES_VERSION = 13;
+export const COMBAT_RULES_VERSION = 14;
 
 export {
   ABILITY_CAST_CONFIGS,
@@ -131,6 +132,13 @@ const ORIGINAL_CLASS_BALANCE = {
   archerSuperRange: 6,
   mageSplashPctT1: 0.3,
   mageSplashPctT2: 0.5,
+  magePrimaryFlightTicks: 5,
+  mageBounceFlightTicks: 4,
+  mageBouncesT1: 2,
+  mageBouncesT2: 3,
+  mageBounceRadiusT1: 1,
+  mageBounceRadiusT2: 2,
+  // Historical fan geometry through rules 13.
   mageSplashHexesT1: 2,
   mageSplashHexesT2: 4,
   mageSuperRawT1: 30,
@@ -157,10 +165,11 @@ const ORIGINAL_CLASS_BALANCE = {
 
 type BalanceParameters = { [K in keyof typeof ORIGINAL_CLASS_BALANCE]: number };
 type ClassStatAdjustments = Partial<Pick<ClassDefinition, 'atk' | 'critRate' | 'energyCost'>>;
-export type GameplayChange = UnitClassId | 'synergy' | 'tactics' | 'protection' | 'frontline';
+export type GameplayChange = UnitClassId | 'synergy' | 'tactics' | 'protection' | 'frontline' | 'mageChain';
 export const RULES_11_CHANGES: readonly GameplayChange[] = [...UNIT_CLASS_IDS, 'synergy', 'tactics'];
 export const RULES_12_CHANGES: readonly GameplayChange[] = [...RULES_11_CHANGES, 'protection'];
-export const GAMEPLAY_CHANGES: readonly GameplayChange[] = [...RULES_12_CHANGES, 'frontline'];
+export const RULES_13_CHANGES: readonly GameplayChange[] = [...RULES_12_CHANGES, 'frontline'];
+export const GAMEPLAY_CHANGES: readonly GameplayChange[] = [...RULES_13_CHANGES, 'mageChain'];
 
 const ABILITY_ADJUSTMENTS: Partial<Record<UnitClassId, Partial<BalanceParameters>>> = {
   knight: { knightProvocationEveryAttacks: 5, knightProvocationRadiusT2: 3 },
@@ -205,7 +214,8 @@ export function hasGameplayChange(change: GameplayChange): boolean {
 }
 
 export function activeCombatRulesVersion(): number {
-  if (activeChanges.has('frontline')) return COMBAT_RULES_VERSION;
+  if (activeChanges.has('mageChain')) return COMBAT_RULES_VERSION;
+  if (activeChanges.has('frontline')) return FRONTLINE_RULES_VERSION;
   if (activeChanges.has('protection')) return ESCORT_RULES_VERSION;
   return activeChanges.size ? PREVIOUS_COMBAT_RULES_VERSION : ORIGINAL_RULES_VERSION;
 }
@@ -442,11 +452,8 @@ const originalClassStats: Record<UnitClassId, ClassDefinition> = {
     basicAttackName: { player: 'Firebolt', ai: 'Twin Discharge' },
     basicAttackDescription: { player: 'Launches a fire projectile.', ai: 'Both drones fire lightning at the same target as one basic attack.' },
     passiveName: { player: 'Fiery Cascade', ai: 'Chain Surge' },
-    passiveTier1: {
-      player: `Basic attacks spread fire to the two rear-adjacent hexes for ${pct(b.mageSplashPctT1)}% ATK.`,
-      ai: `Basic attacks arc lightning to the two rear-adjacent hexes for ${pct(b.mageSplashPctT1)}% ATK.`,
-    },
-    passiveTier2: sameText(`Splash increases to ${pct(b.mageSplashPctT2)}% ATK across the four adjacent far-side hexes.`),
+    passiveTier1: sameText(`After the first hit, the bolt bounces up to ${b.mageBouncesT1} times, 1 hex per hop, for ${pct(b.mageSplashPctT1)}% ATK each. It prefers new targets and can return to earlier ones.`),
+    passiveTier2: sameText(`Up to ${b.mageBouncesT2} bounces of ${b.mageBounceRadiusT2} hexes each, dealing ${pct(b.mageSplashPctT2)}% ATK per bounce.`),
     superName: { player: 'Glacial Nova', ai: 'Thunder Pillar' },
     superTier1: {
       player: `Detonates a freezing blast across a 7-hex cluster for ${b.mageSuperRawT1} raw damage. Targets are frozen for ${b.mageSuperFreezeSecT1} seconds.`,

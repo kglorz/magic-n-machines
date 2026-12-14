@@ -18,7 +18,7 @@ flowchart LR
   Registry --> Files
 ```
 
-The React entry renders `GameApp`. It owns navigation, UI state, user inputs and the asynchronous path from army preparation through worker optimization and playback. Campaign transitions consume complete records and return a new state. `src/game/engine` supplies gameplay, optimization and analysis. A few historical presentation modules live under `engine`, including audio and pixel styling. The core combat modules have no dependency on these modules.
+The React entry renders `GameApp`. It owns navigation, UI state, user inputs and the asynchronous path from army preparation through worker optimization and playback. Campaign transitions consume complete records and return a new state. `src/game/engine` supplies gameplay, optimization and analysis. [Audio playback](../development/AUDIO_FORGE.md) lives under `src/game/audio` and follows the displayed snapshots. Core combat has no dependency on playback or pixel styling.
 
 The worker and its on-demand main-thread fallback call the same simulator. The result schema supports full snapshots for presentation and a lighter path for optimizer fitness. H.I.M. reads evidence, previous deployments and optimizer summaries after combat. Narrative text and drawing code do not decide damage, target selection, campaign rewards or optimizer ranking.
 

@@ -40,6 +40,9 @@ export function getDefaultSettings(): GameSettings {
     showFacingArcs: true,
     applySharedTacticsToPlayer: true,
     soundEnabled: false,
+    masterVolume: .75,
+    musicVolume: .48,
+    effectsVolume: .8,
   };
 }
 
@@ -602,7 +605,13 @@ export function saveSettings(settings: GameSettings): void {
 
 function migrateSettings(saved: Partial<GameSettings> & { autoTunePlayer?: boolean }): GameSettings {
   const { autoTunePlayer, ...current } = saved;
-  const merged = { ...getDefaultSettings(), ...current };
+  const defaults = getDefaultSettings();
+  const merged = { ...defaults, ...current };
+  merged.soundEnabled = current.soundEnabled === true;
+  for (const key of ['masterVolume', 'musicVolume', 'effectsVolume'] as const) {
+    const level = merged[key];
+    merged[key] = Number.isFinite(level) ? Math.max(0, Math.min(1, level)) : defaults[key];
+  }
   merged.applySharedTacticsToPlayer = typeof current.applySharedTacticsToPlayer === 'boolean'
     ? current.applySharedTacticsToPlayer : autoTunePlayer !== false;
   if (merged.animationSpeed !== 1 && merged.animationSpeed !== 2) merged.animationSpeed = 2;

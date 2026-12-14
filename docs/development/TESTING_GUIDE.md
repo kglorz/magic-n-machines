@@ -11,6 +11,10 @@ npm run build
 
 The portrait integration test compares deployed assets with generated review fixtures. If `tools/asset-forge/workspace/head-icons` is absent, run `node --import tsx scripts/generate-head-icons.ts` first. The script writes to the ignored review workspace.
 
+## Game audio
+
+Run `npm run audio-forge -- --check` to reproduce the WAVs in memory. Run `npm run build` then `npm run test:browser-audio` to exercise the Settings controls, decoding and actual Web Audio playback through a campaign battle. See the [Audio Forge guide](AUDIO_FORGE.md) for the registry and listening checks.
+
 ## Machine competitiveness regression
 
 The [investigation](../research/AI_REGRESSION.md) covers historical checkpoints, fixed and random controls, shared tactics, capped validation and recurring player openings. Use the [reproduction guide](../research/REGRESSION_REPRODUCTION.md) to build the isolated native and WebAssembly snapshots and export CSV and JSON. The headless target is `mnm_regression`.

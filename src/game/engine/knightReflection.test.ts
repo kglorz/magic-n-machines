@@ -23,7 +23,7 @@ function unit(
 }
 
 test('Knight / E-403 reflection rules, eligibility, and faction presentation match current combat rules', () => {
-  assert.equal(COMBAT_RULES_VERSION, 13);
+  assert.equal(COMBAT_RULES_VERSION, 14);
   assert.equal(getKnightReflectionCoeff(1), CLASS_BALANCE.knightReflectPctT1);
   assert.equal(getKnightReflectionCoeff(2), CLASS_BALANCE.knightReflectPctT2);
   assert.equal(getKnightReflectionCoeff(3), CLASS_BALANCE.knightReflectPctT3);

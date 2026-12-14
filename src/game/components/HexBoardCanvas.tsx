@@ -103,15 +103,6 @@ import {
   getEligibleSkirmisherMoveBonus,
   getUnitStatsForTier,
 } from '../engine/classes';
-import {
-  playDecloakSound,
-  playExecutionSound,
-  playRetaliationImpactSound,
-  playShieldReflectionLaunchSound,
-  playStealthSound,
-  playSuperImpactSound,
-  playTauntSound,
-} from '../engine/sound';
 import { getArenaCanvasPoint, getArenaHexAtPointer } from './battlefieldLayout';
 import {
   HEX_DIRS,
@@ -192,7 +183,6 @@ interface HexBoardCanvasProps {
   aiWeights?: ClassPSOProfile;
   analysisWorkerDone?: boolean;
   battleSpeed?: 0.5 | 1 | 2;
-  battlePlaying?: boolean;
   victoryCelebrating?: boolean;
   battleWinner?: Team | null;
   onPortalAnalysisComplete?: () => void;
@@ -396,7 +386,6 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
   controllers = CAMPAIGN_CONTROLLERS,
   analysisWorkerDone = false,
   battleSpeed = 1,
-  battlePlaying = true,
   victoryCelebrating = false,
   battleWinner = null,
   onPortalAnalysisComplete,
@@ -545,8 +534,6 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
   const portalAnalysisRef = useRef<PortalAnalysisAnimState | null>(null);
   const battleIntroRef = useRef<BattleIntroState | null>(null);
   const battleIntroCompletedRef = useRef(false);
-  const lastReflectLaunchSfxMsRef = useRef(0);
-  const lastReflectImpactSfxMsRef = useRef(0);
 
   const animRef = useRef<{
     lastTick: number | null;
@@ -945,16 +932,6 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
       return;
     }
 
-    // Trigger pulse waves and synced audio on live advancing playback ticks.
-    const allowTickAudio =
-      !reduced &&
-      phase === 'BATTLE' &&
-      battlePlaying &&
-      anim.lastTick !== null &&
-      battleSnapshot.tick > anim.lastTick &&
-      battleSnapshot.tick - anim.lastTick <= 2 &&
-      settings.soundEnabled;
-
     const playerTeamRanks = computeTeamSynergyRanks(
       battleSnapshot.units.filter((unit) => unit.alive && unit.team === 'player')
     );
@@ -982,7 +959,6 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
       if (seenEffectIdsRef.current.has(eff.id)) continue;
       seenEffectIdsRef.current.add(eff.id);
       newEffectsThisTick.push(eff);
-      const effSoundSide = resolveTeamClassSide(eff.team, playerFaction);
       if (eff.type === 'taunt_ring') {
         hexPulsesRef.current.push({
           age: 0,
@@ -991,31 +967,6 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
           footprint: getKnightPulseFootprint(eff, layoutMapper),
           team: eff.team,
         });
-        if (allowTickAudio) {
-          playTauntSound(true, effSoundSide);
-        }
-      } else if (eff.type === 'stealth_end') {
-        if (allowTickAudio) {
-          playDecloakSound(true, effSoundSide);
-        }
-      } else if (eff.type === 'shadow_slash' && eff.shadowSlash) {
-        if (allowTickAudio) {
-          playSuperImpactSound(true, effSoundSide);
-          if (eff.shadowSlash.clones.some((c) => c.killed)) {
-            playExecutionSound(true, effSoundSide);
-          }
-        }
-      } else if (eff.type === 'teleport') {
-        if (allowTickAudio) {
-          playSuperImpactSound(true, effSoundSide);
-          if (eff.killed) {
-            playExecutionSound(true, effSoundSide);
-          }
-        }
-      } else if (eff.type === 'melee_swipe' && eff.classId === 'assassin' && eff.killed) {
-        if (allowTickAudio) {
-          playExecutionSound(true, effSoundSide);
-        }
       } else if (eff.type === 'aoe_ring' && eff.classId === 'knight') {
         hexPulsesRef.current.push({
           age: 0,
@@ -1024,27 +975,6 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
           footprint: getKnightPulseFootprint(eff, layoutMapper),
           team: eff.team,
         });
-        if (allowTickAudio) {
-          playSuperImpactSound(true, effSoundSide);
-        }
-      } else if (eff.type === 'barbarian_cleave') {
-        if (allowTickAudio) {
-          playSuperImpactSound(true, effSoundSide);
-        }
-      } else if (eff.type === 'flower_aoe' || eff.type === 'cone_rays') {
-        if (allowTickAudio) {
-          playSuperImpactSound(true, effSoundSide);
-        }
-      } else if (eff.type === 'shield_reflect_ripple') {
-        if (allowTickAudio && now - lastReflectLaunchSfxMsRef.current >= 85) {
-          lastReflectLaunchSfxMsRef.current = now;
-          playShieldReflectionLaunchSound(true, effSoundSide);
-        }
-      } else if (eff.type === 'retaliation_burst') {
-        if (allowTickAudio && now - lastReflectImpactSfxMsRef.current >= 85) {
-          lastReflectImpactSfxMsRef.current = now;
-          playRetaliationImpactSound(true, effSoundSide);
-        }
       }
     }
 
@@ -1052,9 +982,6 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
       const prev = anim.tweens.get(u.id);
       if (!prev) {
         const openingVanish = !reduced && u.classId === 'assassin' && u.vanishTicks > 0;
-        if (openingVanish && allowTickAudio) {
-          playStealthSound(true, resolveTeamClassSide(u.team, playerFaction));
-        }
         anim.tweens.set(u.id, {
           fromQ: u.q,
           fromR: u.r,
@@ -1319,9 +1246,6 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
         if (knightProvocation || barbarianFrenzy || assassinVanish) {
           prev.passiveStartMs = now;
           prev.passiveDurationMs = Math.round(640 / speedScale);
-          if (assassinVanish && allowTickAudio) {
-            playStealthSound(true, resolveTeamClassSide(u.team, playerFaction));
-          }
         } else if (archerRapidRhythm || mageCascade) {
           const atkDurMs =
             prev.attackDurationMs ??
@@ -1427,7 +1351,7 @@ export const HexBoardCanvas: React.FC<HexBoardCanvasProps> = ({
     }
 
     anim.lastTick = battleSnapshot.tick;
-  }, [phase, battleSnapshot, battleSpeed, battlePlaying, settings.soundEnabled, playerFaction, arenaLayout, layoutMapper]);
+  }, [phase, battleSnapshot, battleSpeed, playerFaction, arenaLayout, layoutMapper]);
 
   // Keep latest reactive state accessible to the 60fps RAF loop without restarting RAF
   const stateRef = useRef({

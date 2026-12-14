@@ -1,4 +1,5 @@
 import type { AbilityCastId, SynergyTag } from '../classes';
+import type { MageChain } from './mageChain';
 import type { SeededRNG } from '../rng';
 import type { CombatControllers } from './controllerPolicy';
 import type {
@@ -79,6 +80,8 @@ export interface SimContext {
   effectSeq: number;
   retaliationProjectiles: RetaliationProjectileState[];
   projectileSeq: number;
+  mageChains: MageChain[];
+  chainSeq: number;
   initialPlayerMaxHp: number;
   initialAiMaxHp: number;
   synergyRanks: Record<Team, Partial<Record<SynergyTag, 2 | 3>>>;

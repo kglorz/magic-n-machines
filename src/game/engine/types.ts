@@ -145,6 +145,8 @@ export type VisualEffectType =
   | 'projectile'
   | 'melee_swipe'
   | 'barbarian_cleave'
+  | 'mage_impact'
+  | 'mage_cancel'
   | 'splash_arc'
   | 'cleave_arc'
   | 'shield_reflect_ripple'
@@ -178,6 +180,9 @@ export interface VisualEffect {
   reflectionPct?: number;
   shardCount?: number;
   projectileId?: string;
+  chainId?: number;
+  hopIndex?: number;
+  targetId?: string;
   ttlTicks: number;
   maxTtlTicks: number;
 }
@@ -710,6 +715,9 @@ export interface GameSettings {
   showFacingArcs: boolean;
   applySharedTacticsToPlayer: boolean;
   soundEnabled: boolean;
+  masterVolume: number;
+  musicVolume: number;
+  effectsVolume: number;
 }
 
 export interface CampaignState {

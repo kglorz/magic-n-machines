@@ -1,4 +1,323 @@
 {
   "schemaVersion": 1,
-  "assets": {}
+  "assets": {
+    "humanity.knight.attack": [
+      "generated/humanity.knight.attack-1.wav",
+      "generated/humanity.knight.attack-2.wav"
+    ],
+    "humanity.knight.passive": [
+      "generated/humanity.knight.passive-1.wav",
+      "generated/humanity.knight.passive-2.wav"
+    ],
+    "humanity.knight.super": [
+      "generated/humanity.knight.super-1.wav",
+      "generated/humanity.knight.super-2.wav"
+    ],
+    "humanity.knight.impact": [
+      "generated/humanity.knight.impact-1.wav",
+      "generated/humanity.knight.impact-2.wav"
+    ],
+    "humanity.knight.move": [
+      "generated/humanity.knight.move-1.wav",
+      "generated/humanity.knight.move-2.wav"
+    ],
+    "humanity.knight.death": [
+      "generated/humanity.knight.death-1.wav",
+      "generated/humanity.knight.death-2.wav"
+    ],
+    "humanity.barbarian.attack": [
+      "generated/humanity.barbarian.attack-1.wav",
+      "generated/humanity.barbarian.attack-2.wav"
+    ],
+    "humanity.barbarian.passive": [
+      "generated/humanity.barbarian.passive-1.wav",
+      "generated/humanity.barbarian.passive-2.wav"
+    ],
+    "humanity.barbarian.super": [
+      "generated/humanity.barbarian.super-1.wav",
+      "generated/humanity.barbarian.super-2.wav"
+    ],
+    "humanity.barbarian.impact": [
+      "generated/humanity.barbarian.impact-1.wav",
+      "generated/humanity.barbarian.impact-2.wav"
+    ],
+    "humanity.barbarian.move": [
+      "generated/humanity.barbarian.move-1.wav",
+      "generated/humanity.barbarian.move-2.wav"
+    ],
+    "humanity.barbarian.death": [
+      "generated/humanity.barbarian.death-1.wav",
+      "generated/humanity.barbarian.death-2.wav"
+    ],
+    "humanity.assassin.attack": [
+      "generated/humanity.assassin.attack-1.wav",
+      "generated/humanity.assassin.attack-2.wav"
+    ],
+    "humanity.assassin.passive": [
+      "generated/humanity.assassin.passive-1.wav",
+      "generated/humanity.assassin.passive-2.wav"
+    ],
+    "humanity.assassin.super": [
+      "generated/humanity.assassin.super-1.wav",
+      "generated/humanity.assassin.super-2.wav"
+    ],
+    "humanity.assassin.impact": [
+      "generated/humanity.assassin.impact-1.wav",
+      "generated/humanity.assassin.impact-2.wav"
+    ],
+    "humanity.assassin.move": [
+      "generated/humanity.assassin.move-1.wav",
+      "generated/humanity.assassin.move-2.wav"
+    ],
+    "humanity.assassin.death": [
+      "generated/humanity.assassin.death-1.wav",
+      "generated/humanity.assassin.death-2.wav"
+    ],
+    "humanity.archer.attack": [
+      "generated/humanity.archer.attack-1.wav",
+      "generated/humanity.archer.attack-2.wav"
+    ],
+    "humanity.archer.passive": [
+      "generated/humanity.archer.passive-1.wav",
+      "generated/humanity.archer.passive-2.wav"
+    ],
+    "humanity.archer.super": [
+      "generated/humanity.archer.super-1.wav",
+      "generated/humanity.archer.super-2.wav"
+    ],
+    "humanity.archer.impact": [
+      "generated/humanity.archer.impact-1.wav",
+      "generated/humanity.archer.impact-2.wav"
+    ],
+    "humanity.archer.move": [
+      "generated/humanity.archer.move-1.wav",
+      "generated/humanity.archer.move-2.wav"
+    ],
+    "humanity.archer.death": [
+      "generated/humanity.archer.death-1.wav",
+      "generated/humanity.archer.death-2.wav"
+    ],
+    "humanity.mage.attack": [
+      "generated/humanity.mage.attack-1.wav",
+      "generated/humanity.mage.attack-2.wav"
+    ],
+    "humanity.mage.passive": [
+      "generated/humanity.mage.passive-1.wav",
+      "generated/humanity.mage.passive-2.wav"
+    ],
+    "humanity.mage.super": [
+      "generated/humanity.mage.super-1.wav",
+      "generated/humanity.mage.super-2.wav"
+    ],
+    "humanity.mage.impact": [
+      "generated/humanity.mage.impact-1.wav",
+      "generated/humanity.mage.impact-2.wav"
+    ],
+    "humanity.mage.move": [
+      "generated/humanity.mage.move-1.wav",
+      "generated/humanity.mage.move-2.wav"
+    ],
+    "humanity.mage.death": [
+      "generated/humanity.mage.death-1.wav",
+      "generated/humanity.mage.death-2.wav"
+    ],
+    "humanity.deploy": [
+      "generated/humanity.deploy.wav"
+    ],
+    "humanity.upgrade": [
+      "generated/humanity.upgrade.wav"
+    ],
+    "humanity.synergy": [
+      "generated/humanity.synergy.wav"
+    ],
+    "humanity.decloak": [
+      "generated/humanity.decloak.wav"
+    ],
+    "humanity.reflect": [
+      "generated/humanity.reflect.wav"
+    ],
+    "humanity.retaliation": [
+      "generated/humanity.retaliation.wav"
+    ],
+    "machines.knight.attack": [
+      "generated/machines.knight.attack-1.wav",
+      "generated/machines.knight.attack-2.wav"
+    ],
+    "machines.knight.passive": [
+      "generated/machines.knight.passive-1.wav",
+      "generated/machines.knight.passive-2.wav"
+    ],
+    "machines.knight.super": [
+      "generated/machines.knight.super-1.wav",
+      "generated/machines.knight.super-2.wav"
+    ],
+    "machines.knight.impact": [
+      "generated/machines.knight.impact-1.wav",
+      "generated/machines.knight.impact-2.wav"
+    ],
+    "machines.knight.move": [
+      "generated/machines.knight.move-1.wav",
+      "generated/machines.knight.move-2.wav"
+    ],
+    "machines.knight.death": [
+      "generated/machines.knight.death-1.wav",
+      "generated/machines.knight.death-2.wav"
+    ],
+    "machines.barbarian.attack": [
+      "generated/machines.barbarian.attack-1.wav",
+      "generated/machines.barbarian.attack-2.wav"
+    ],
+    "machines.barbarian.passive": [
+      "generated/machines.barbarian.passive-1.wav",
+      "generated/machines.barbarian.passive-2.wav"
+    ],
+    "machines.barbarian.super": [
+      "generated/machines.barbarian.super-1.wav",
+      "generated/machines.barbarian.super-2.wav"
+    ],
+    "machines.barbarian.impact": [
+      "generated/machines.barbarian.impact-1.wav",
+      "generated/machines.barbarian.impact-2.wav"
+    ],
+    "machines.barbarian.move": [
+      "generated/machines.barbarian.move-1.wav",
+      "generated/machines.barbarian.move-2.wav"
+    ],
+    "machines.barbarian.death": [
+      "generated/machines.barbarian.death-1.wav",
+      "generated/machines.barbarian.death-2.wav"
+    ],
+    "machines.assassin.attack": [
+      "generated/machines.assassin.attack-1.wav",
+      "generated/machines.assassin.attack-2.wav"
+    ],
+    "machines.assassin.passive": [
+      "generated/machines.assassin.passive-1.wav",
+      "generated/machines.assassin.passive-2.wav"
+    ],
+    "machines.assassin.super": [
+      "generated/machines.assassin.super-1.wav",
+      "generated/machines.assassin.super-2.wav"
+    ],
+    "machines.assassin.impact": [
+      "generated/machines.assassin.impact-1.wav",
+      "generated/machines.assassin.impact-2.wav"
+    ],
+    "machines.assassin.move": [
+      "generated/machines.assassin.move-1.wav",
+      "generated/machines.assassin.move-2.wav"
+    ],
+    "machines.assassin.death": [
+      "generated/machines.assassin.death-1.wav",
+      "generated/machines.assassin.death-2.wav"
+    ],
+    "machines.archer.attack": [
+      "generated/machines.archer.attack-1.wav",
+      "generated/machines.archer.attack-2.wav"
+    ],
+    "machines.archer.passive": [
+      "generated/machines.archer.passive-1.wav",
+      "generated/machines.archer.passive-2.wav"
+    ],
+    "machines.archer.super": [
+      "generated/machines.archer.super-1.wav",
+      "generated/machines.archer.super-2.wav"
+    ],
+    "machines.archer.impact": [
+      "generated/machines.archer.impact-1.wav",
+      "generated/machines.archer.impact-2.wav"
+    ],
+    "machines.archer.move": [
+      "generated/machines.archer.move-1.wav",
+      "generated/machines.archer.move-2.wav"
+    ],
+    "machines.archer.death": [
+      "generated/machines.archer.death-1.wav",
+      "generated/machines.archer.death-2.wav"
+    ],
+    "machines.mage.attack": [
+      "generated/machines.mage.attack-1.wav",
+      "generated/machines.mage.attack-2.wav"
+    ],
+    "machines.mage.passive": [
+      "generated/machines.mage.passive-1.wav",
+      "generated/machines.mage.passive-2.wav"
+    ],
+    "machines.mage.super": [
+      "generated/machines.mage.super-1.wav",
+      "generated/machines.mage.super-2.wav"
+    ],
+    "machines.mage.impact": [
+      "generated/machines.mage.impact-1.wav",
+      "generated/machines.mage.impact-2.wav"
+    ],
+    "machines.mage.move": [
+      "generated/machines.mage.move-1.wav",
+      "generated/machines.mage.move-2.wav"
+    ],
+    "machines.mage.death": [
+      "generated/machines.mage.death-1.wav",
+      "generated/machines.mage.death-2.wav"
+    ],
+    "machines.deploy": [
+      "generated/machines.deploy.wav"
+    ],
+    "machines.upgrade": [
+      "generated/machines.upgrade.wav"
+    ],
+    "machines.synergy": [
+      "generated/machines.synergy.wav"
+    ],
+    "machines.decloak": [
+      "generated/machines.decloak.wav"
+    ],
+    "machines.reflect": [
+      "generated/machines.reflect.wav"
+    ],
+    "machines.retaliation": [
+      "generated/machines.retaliation.wav"
+    ],
+    "drain": [
+      "generated/drain.wav"
+    ],
+    "ui.click": [
+      "generated/ui.click.wav"
+    ],
+    "ui.back": [
+      "generated/ui.back.wav"
+    ],
+    "ui.error": [
+      "generated/ui.error.wav"
+    ],
+    "him": [
+      "generated/him.wav"
+    ],
+    "battle": [
+      "generated/battle.wav"
+    ],
+    "sudden": [
+      "generated/sudden.wav"
+    ],
+    "victory": [
+      "generated/victory.wav"
+    ],
+    "defeat": [
+      "generated/defeat.wav"
+    ],
+    "epoch": [
+      "generated/epoch.wav"
+    ],
+    "music.menu": [
+      "generated/music.menu.wav"
+    ],
+    "music.preparation": [
+      "generated/music.preparation.wav"
+    ],
+    "music.combat": [
+      "generated/music.combat.wav"
+    ],
+    "music.result": [
+      "generated/music.result.wav"
+    ]
+  }
 }

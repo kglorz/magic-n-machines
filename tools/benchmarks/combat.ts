@@ -6,7 +6,7 @@ import { runBattleSimulation as simulateReference } from '../../src/game/engine/
 import { runBattleSimulation as simulateBrowser } from '../../src/game/engine/framework/combat';
 import { framework, initializeFramework } from '../../src/game/engine/framework/runtime';
 import { deploymentHex } from '../../src/game/engine/hex';
-import { getDefaultPSOProfile, RULES_11_CHANGES, RULES_12_CHANGES, withGameplayChanges } from '../../src/game/engine/classes';
+import { getDefaultPSOProfile, RULES_11_CHANGES, RULES_12_CHANGES, RULES_13_CHANGES, withGameplayChanges } from '../../src/game/engine/classes';
 import { runGeneticAlgorithm } from '../../src/game/engine/ga';
 import { runSharedPSO } from '../../src/game/engine/optimization/sharedPso';
 import { CAMPAIGN_CONTROLLERS, LEGACY_CONTROLLERS } from '../../src/game/engine/combat/controllerPolicy';
@@ -88,17 +88,18 @@ const args = process.argv.slice(2);
 const original = args.includes('--original');
 const rules11 = args.includes('--rules-11');
 const rules12 = args.includes('--rules-12');
+const rules13 = args.includes('--rules-13');
 const legacy = args.includes('--legacy-controller');
 const wasm = args.includes('--wasm');
-const [flag, referencePath, ...extra] = args.filter((arg) => !['--original', '--rules-11', '--rules-12', '--legacy-controller', '--wasm'].includes(arg));
-if (Number(original) + Number(rules11) + Number(rules12) + Number(legacy) > 1 || extra.length ||
-  (wasm && (original || rules11 || rules12 || legacy)) ||
+const [flag, referencePath, ...extra] = args.filter((arg) => !['--original', '--rules-11', '--rules-12', '--rules-13', '--legacy-controller', '--wasm'].includes(arg));
+if (Number(original) + Number(rules11) + Number(rules12) + Number(rules13) + Number(legacy) > 1 || extra.length ||
+  (wasm && (original || rules11 || rules12 || rules13 || legacy)) ||
   (flag !== undefined && (flag !== '--compare' || !referencePath))) {
-  throw new Error('Usage: npm run benchmark:combat -- [--original | --rules-11 | --rules-12 | --legacy-controller | --wasm] [--compare path/to/report.json]');
+  throw new Error('Usage: npm run benchmark:combat -- [--original | --rules-11 | --rules-12 | --rules-13 | --legacy-controller | --wasm] [--compare path/to/report.json]');
 }
 if (wasm) await initializeFramework(false, new URL('../../public/framework/', import.meta.url));
-const historical = original ? [] : rules11 ? RULES_11_CHANGES : rules12 ? RULES_12_CHANGES : null;
-const report = historical ? withGameplayChanges(historical, () => runBenchmark(original, true, false)) : runBenchmark(false, legacy, wasm);
+const historical = original ? [] : rules11 ? RULES_11_CHANGES : rules12 ? RULES_12_CHANGES : rules13 || legacy ? RULES_13_CHANGES : null;
+const report = historical ? withGameplayChanges(historical, () => runBenchmark(original, !rules13, false)) : runBenchmark(false, legacy, wasm);
 console.log(JSON.stringify(report, null, 2));
 if (referencePath) {
   const reference = JSON.parse(readFileSync(referencePath, 'utf8').replace(/^\uFEFF/, '')) as typeof report;

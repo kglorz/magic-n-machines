@@ -16,6 +16,7 @@
 | Codex, ability previews and world map | [Codex data and scenario fixtures](../../src/game/codex/) and [Codex screens](../../src/game/components/codex/) |
 | Main menu, settings and dialogs | [TitleScreen.tsx](../../src/game/components/TitleScreen.tsx), [Modals.tsx](../../src/game/components/Modals.tsx), and [CampaignSummary.tsx](../../src/game/components/CampaignSummary.tsx) |
 | Approved assets and runtime loading | [src/assets/](../../src/assets/), [runtime registry](../../src/shared/assets/), and [public assets](../../public/) |
+| Sound effects, music and mixer | [Audio Forge guide](../development/AUDIO_FORGE.md), [generator](../../tools/audio-forge/) and [playback](../../src/game/audio/) |
 | Asset generation and export | [Asset Forge](../../tools/asset-forge/) and the [generation guide](../development/ASSET_GENERATION.md) |
 | Headless experiments | [C++ study](../../framework/benchmarks/study.cpp), [experiment settings](../../tools/benchmarks/study.v1.json) and [results](../research/FRAMEWORK_EVALUATION.md) |
 | Tests and benchmarks | Colocated `*.test.ts` files, [Asset Forge tests](../../tools/asset-forge/assetForge.test.ts), and [combat benchmark](../../tools/benchmarks/combat.ts) |

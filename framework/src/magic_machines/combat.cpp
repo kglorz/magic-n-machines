@@ -1,4 +1,5 @@
 #include "mnm/magic_machines/combat.hpp"
+#include "mnm/magic_machines/mage_chain.hpp"
 
 #include "mnm/common/seeded_rng.hpp"
 #include "mnm/magic_machines/ability_geometry.hpp"
@@ -158,6 +159,17 @@ BaseCombatStats base_combat_stats(UnitClass unit_class, int tier) {
         stats.attack_speed, stats.move_speed, stats.range};
 }
 
+struct MageChain {
+    int id;
+    Combatant source;
+    std::array<Combatant, 4> route;
+    Hex origin;
+    double primary, secondary;
+    bool critical;
+    int arrival;
+    int hop{};
+};
+
 struct CombatBattle::State {
     CombatOptions options;
     SeededRng rng;
@@ -172,6 +184,8 @@ struct CombatBattle::State {
     std::vector<CombatDecision> decisions;
     std::vector<CombatProjectile> retaliation;
     int projectile_sequence{};
+    std::vector<MageChain> chains;
+    int chain_sequence{};
     std::vector<FrostField> frost;
     std::vector<std::vector<ShieldGrant>> shield_grants;
     std::array<std::array<int, synergy_count>, 2> synergy_ranks{};
@@ -234,12 +248,14 @@ struct CombatBattle::State {
     void move(Combatant id, Combatant target, CombatController controller);
     void action(Combatant id);
     domain::BasicDamage predicted_attack(const CombatUnit& unit, const CombatUnit& victim) const;
-    std::vector<Combatant> splash_targets(Combatant id, Combatant target) const;
+    void chain_event(CombatEventKind kind, const MageChain& chain);
+    void advance_chains();
+    void cancel_chains(bool all);
     void basic_attack(Combatant id, Combatant target);
     std::vector<Hex> landings(Combatant victim, Combatant exclude = no_combatant) const;
     Combatant shadow_target(Combatant id) const;
     Combatant bubble_recipient(Combatant id) const;
-    double basic_utility(Combatant id, Combatant target, CombatController controller) const;
+    double basic_utility(Combatant id, Combatant target, CombatController controller);
     double super_utility(Combatant id, Combatant target, CombatController controller) const;
     void spend_super(Combatant id);
     void cast_super(Combatant id, Combatant target);
@@ -757,6 +773,7 @@ void CombatBattle::State::update_timers(Combatant id) {
 void CombatBattle::State::advance_sudden_death() {
     if (tick == normal_ticks + 1) {
         timed_fitness = fitness();
+        cancel_chains(true);
         cancel_retaliation();
         for (Combatant id = 0; id < units.size(); ++id) {
             auto& unit = units[id];
@@ -792,8 +809,7 @@ void CombatBattle::State::advance_sudden_death() {
 TargetingRules CombatBattle::State::targeting_rules(const CombatUnit& unit, CombatController controller) const {
     return {taunt_radius(unit), crit_multiplier, ambush_multiplier, shadow_base(unit.tier == 3),
         options.balance_overrides.shadow_slash_missing_hp_fraction.value_or(missing_hp_fraction),
-        unit.tier == 3 ? 3.0 : 0.0, unit.tier >= 2 ? 0.5 : 0.3,
-        unit.tier >= 2 ? 4 : 2, true, true, controller == CombatController::advanced};
+        unit.tier == 3 ? 3.0 : 0.0, true, true, controller == CombatController::advanced};
 }
 
 void CombatBattle::State::update_targeting() {
@@ -1122,12 +1138,53 @@ domain::BasicDamage CombatBattle::State::predicted_attack(const CombatUnit& unit
         unit.ambush ? ambush_multiplier : 1, critical_rate(unit), 0);
 }
 
-std::vector<Combatant> CombatBattle::State::splash_targets(Combatant id, Combatant target) const {
-    const auto& unit = units[id];
-    const auto cells = mage_splash_hexes(unit.position, units[target].position, unit.facing, unit.tier >= 2 ? 4 : 2);
-    auto result = enemies(unit, false);
-    std::erase_if(result, [&](Combatant other) { return other == target || !contains(cells, units[other].position); });
-    return result;
+void CombatBattle::State::chain_event(CombatEventKind kind, const MageChain& chain) {
+    if (!options.record_events) return;
+    const auto target = chain.route[chain.hop];
+    events.push_back({tick, kind, chain.source, target, units[target].position,
+        static_cast<double>(mage_flight_ticks(chain.hop)), chain.hop == 0 && chain.critical, chain.origin,
+        static_cast<double>(chain.id), static_cast<double>(chain.hop)});
+}
+
+void CombatBattle::State::cancel_chains(bool all) {
+    std::erase_if(chains, [&](const MageChain& chain) {
+        if (!all && units[chain.route[chain.hop]].alive) return false;
+        chain_event(CombatEventKind::mage_cancel, chain);
+        return true;
+    });
+}
+
+void CombatBattle::State::advance_chains() {
+    // Keep release order even when several segments arrive on the same tick.
+    std::erase_if(chains, [&](MageChain& chain) {
+        auto& caster = units[chain.source];
+        const auto target = chain.route[chain.hop];
+        if (!units[target].alive || team_wiped()) {
+            chain_event(CombatEventKind::mage_cancel, chain);
+            return true;
+        }
+        if (tick < chain.arrival) return false;
+        chain_event(CombatEventKind::mage_impact, chain);
+        const bool primary = chain.hop == 0;
+        damage(chain.source, target, primary ? chain.primary : chain.secondary, 0,
+            primary, primary && chain.critical, false, false, primary ? 1 : 2);
+        if (!primary) {
+            ++team_telemetry[index(caster.side)].splash_hits;
+            if (chain.hop == 1) ++caster.telemetry.passives;
+            if (chain.hop == 2) ++team_telemetry[index(opposing(caster.side))].multi_hits_taken;
+        }
+        const auto rules = mage_chain_rules(caster.tier);
+        if (chain.hop == rules.bounces || team_wiped()) return true;
+        const auto next = next_mage_target(units, target, std::span{chain.route}.first(chain.hop + 1),
+            rules.radius, [&](auto i) { return units[i].alive && units[i].side != caster.side; },
+            [&](auto i) { return id_order[i]; });
+        if (!next) return true;
+        chain.origin = units[target].position;
+        chain.route[++chain.hop] = *next;
+        chain.arrival = tick + mage_flight_ticks(chain.hop);
+        chain_event(CombatEventKind::mage_launch, chain);
+        return false;
+    });
 }
 
 void CombatBattle::State::basic_attack(Combatant id, Combatant target) {
@@ -1162,7 +1219,15 @@ void CombatBattle::State::basic_attack(Combatant id, Combatant target) {
         ++unit.telemetry.passives;
         emit(CombatEventKind::passive, id, target, unit.position);
     }
-    emit(CombatEventKind::basic_attack, id, target, victim.position, raw, critical);
+    const bool mage = is_class(unit, UnitClass::mage);
+    emit(CombatEventKind::basic_attack, id, target, victim.position, raw, critical, mage ? chain_sequence + 1 : 0);
+    if (mage) {
+        chains.push_back({++chain_sequence, id, {target}, unit.position, raw,
+            attack * mage_chain_rules(unit.tier).fraction, critical, tick + mage_flight_ticks(0)});
+        chain_event(CombatEventKind::mage_launch, chains.back());
+        gain(unit, 1);
+        return;
+    }
     damage(id, target, raw, 0, ranged(unit), critical, false, false, 1);
     if (is_class(unit, UnitClass::assassin)) reveal_opening(id);
     gain(unit, 1);
@@ -1182,14 +1247,6 @@ void CombatBattle::State::basic_attack(Combatant id, Combatant target) {
         ++unit.speed_stacks;
         ++unit.telemetry.passives;
         emit(CombatEventKind::passive, id, no_combatant, unit.position, unit.speed_stacks);
-    }
-    if (is_class(unit, UnitClass::mage)) {
-        const auto targets = splash_targets(id, target);
-        if (!targets.empty()) ++unit.telemetry.passives;
-        telemetry.splash_hits += static_cast<int>(targets.size());
-        if (targets.size() >= 2) ++team_telemetry[index(opposing(unit.side))].multi_hits_taken;
-        for (const auto other : targets) damage(id, other, attack * (unit.tier >= 2 ? 0.5 : 0.3), 0,
-            false, false, false, false, 2);
     }
 }
 
@@ -1229,18 +1286,13 @@ Combatant CombatBattle::State::bubble_recipient(Combatant id) const {
     return best;
 }
 
-double CombatBattle::State::basic_utility(Combatant id, Combatant target, CombatController controller) const {
+double CombatBattle::State::basic_utility(Combatant id, Combatant target, CombatController controller) {
     const auto& unit = units[id];
     const auto& victim = units[target];
     double utility = predicted_attack(unit, victim).expected_hp_damage / std::max(1.0, victim.max_hp);
     if (is_class(unit, UnitClass::mage)) {
-        double splash = 0;
-        const auto raw = effective_attack(unit) * (unit.tier >= 2 ? 0.5 : 0.3);
-        for (const auto other : splash_targets(id, target)) {
-            if (controller != CombatController::legacy && invisible(units[other])) continue;
-            splash += domain::predict_hit(defender(units[other]), raw).actual_hp_lost / std::max(1.0, units[other].max_hp);
-        }
-        utility += splash;
+        update_targeting();
+        utility += mage_chain_utility(targeting, targeting[id], target, controller != CombatController::legacy);
     }
     return clamp01(utility);
 }
@@ -1792,6 +1844,7 @@ std::array<domain::FitnessSide, 2> CombatBattle::State::fitness() const {
 }
 
 void CombatBattle::State::finish() {
+    cancel_chains(true);
     cancel_retaliation();
     for (Combatant id = 0; id < units.size(); ++id) {
         if (is_class(units[id], UnitClass::assassin)) end_stealth(id);
@@ -1828,6 +1881,7 @@ bool CombatBattle::State::step() {
             }
         }
         advance_retaliation();
+        advance_chains();
         if (options.overclock && tick % (2 * ticks_per_second) == 0) {
             for (auto& unit : units) gain(unit, 1);
             emit(CombatEventKind::overclock);
@@ -1856,6 +1910,7 @@ bool CombatBattle::State::step() {
         for (const auto id : order) action(id);
     }
     if (team_wiped() && wipe_tick < 0) wipe_tick = tick;
+    cancel_chains(wipe_tick >= 0);
     if (tick >= limit || (wipe_tick >= 0 && tick - wipe_tick >= options.training_tail_ticks)) finish();
     return true;
 }

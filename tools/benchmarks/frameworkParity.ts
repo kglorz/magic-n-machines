@@ -224,8 +224,7 @@ function compareTarget(label: string, context: TargetingContext, actor: BattleUn
     balance.criticalDamageMultiplier, balance.assassinAmbushMultiplier,
     balanceOverrides?.assassinSuperRaw?.[Number(maxTier)] ?? (maxTier ? balance.assassinSuperRawT3 : balance.assassinSuperRawT1),
     balanceOverrides?.assassinSuperMissingHpPct ?? balance.assassinSuperMissingHpPct,
-    maxTier ? balance.assassinSuperIgnoreDefT3 : 0, upgraded ? balance.mageSplashPctT2 : balance.mageSplashPctT1,
-    upgraded ? balance.mageSplashHexesT2 : balance.mageSplashHexesT1, Number(hasGameplayChange('tactics')),
+    maxTier ? balance.assassinSuperIgnoreDefT3 : 0, Number(hasGameplayChange('tactics')),
     preference(primaryWeight), preference(secondaryWeight));
   const idOrder = units.map(({ id }) => id).sort();
   for (const unit of units) {
