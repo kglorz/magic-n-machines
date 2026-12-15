@@ -1,4 +1,4 @@
-﻿import { readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 
 // Input is the native benchmark's numeric/enum CSV. Grouping by search keeps
 // its repeated seeds, references and two candidate perspectives together.

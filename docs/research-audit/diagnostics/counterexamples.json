@@ -1,0 +1,1334 @@
+{
+  "promotionScenarios": 10,
+  "doubleKO": [
+    "player",
+    33800,
+    0,
+    0,
+    [
+      [
+        "a",
+        0,
+        false
+      ],
+      [
+        "p",
+        0,
+        false
+      ]
+    ]
+  ],
+  "inspect": [
+    {
+      "id": "DIAGNOSTIC_r1_e1_y1_k0_pso_only_adaptive",
+      "memory": "d30d099659ae9922",
+      "opponent": "0475dade78395a58",
+      "shown": "0475dade78395a58",
+      "validation": [
+        {
+          "stage": "match",
+          "status": "retained",
+          "reason": "gain",
+          "extended": false,
+          "battles": 8,
+          "samples": 4,
+          "gain": 0
+        },
+        {
+          "stage": "match",
+          "status": "accepted",
+          "reason": "accepted",
+          "extended": true,
+          "battles": 8,
+          "samples": 6,
+          "gain": 0.011759944645426068
+        },
+        {
+          "stage": "persistent",
+          "status": "accepted",
+          "reason": "accepted",
+          "extended": false,
+          "battles": 16,
+          "samples": 8,
+          "gain": 0.1382692623148658
+        }
+      ],
+      "history": [],
+      "deployed": "75019fe087e47208",
+      "revisions": {
+        "intelligenceRevision": 0,
+        "tacticalRevision": 1
+      }
+    },
+    {
+      "id": "DIAGNOSTIC_r1_e1_y1_k1_pso_only_adaptive",
+      "memory": "a1b0c1adad15933e",
+      "opponent": "0475dade78395a58",
+      "shown": "0475dade78395a58",
+      "validation": [
+        {
+          "stage": "match",
+          "status": "retained",
+          "reason": "side_wins",
+          "extended": true,
+          "battles": 24,
+          "samples": 12,
+          "gain": -0.20285109505901483
+        },
+        {
+          "stage": "match",
+          "status": "retained",
+          "reason": "gain",
+          "extended": true,
+          "battles": 12,
+          "samples": 12,
+          "gain": 0.0005212987681339487
+        }
+      ],
+      "history": [
+        "DIAGNOSTIC_r1_e1_y1_k0_pso_only_adaptive"
+      ],
+      "deployed": "75019fe087e47208",
+      "revisions": {
+        "intelligenceRevision": 0,
+        "tacticalRevision": 1
+      }
+    },
+    {
+      "id": "DIAGNOSTIC_r1_e1_y1_k2_pso_only_adaptive",
+      "memory": "a1b0c1adad15933e",
+      "opponent": "28cd1849b8fd38b6",
+      "shown": "28cd1849b8fd38b6",
+      "validation": [
+        {
+          "stage": "match",
+          "status": "retained",
+          "reason": "gain",
+          "extended": true,
+          "battles": 24,
+          "samples": 12,
+          "gain": 0.006876739239121243
+        },
+        {
+          "stage": "match",
+          "status": "retained",
+          "reason": "gain",
+          "extended": true,
+          "battles": 12,
+          "samples": 12,
+          "gain": 0.006876739239121243
+        }
+      ],
+      "history": [
+        "DIAGNOSTIC_r1_e1_y1_k0_pso_only_adaptive"
+      ],
+      "deployed": "75019fe087e47208",
+      "revisions": {
+        "intelligenceRevision": 0,
+        "tacticalRevision": 1
+      }
+    }
+  ],
+  "parity": {
+    "sameOutcome": true,
+    "sameLogs": true,
+    "sameDecisions": true,
+    "runnerWinner": "player",
+    "runnerDuration": 13250,
+    "rerun": [
+      "player",
+      13250,
+      0,
+      0.5255,
+      [
+        [
+          "ai_u_1",
+          0,
+          false
+        ],
+        [
+          "ai_u_2",
+          0,
+          false
+        ],
+        [
+          "ai_u_3",
+          0,
+          false
+        ],
+        [
+          "player_opp_1",
+          80.4,
+          true
+        ],
+        [
+          "player_opp_2",
+          86,
+          true
+        ],
+        [
+          "player_opp_3",
+          79,
+          true
+        ]
+      ]
+    ],
+    "controllers": {
+      "player": "basic",
+      "ai": "advanced"
+    }
+  },
+  "weightTrace": [
+    {
+      "seed": 143032,
+      "tuned": [
+        "player",
+        13250,
+        0,
+        0.5255
+      ],
+      "default": [
+        "player",
+        13250,
+        0,
+        0.5255
+      ]
+    },
+    {
+      "seed": 143033,
+      "tuned": [
+        "player",
+        14600,
+        0,
+        0.3983
+      ],
+      "default": [
+        "player",
+        14600,
+        0,
+        0.3983
+      ]
+    },
+    {
+      "seed": 143034,
+      "tuned": [
+        "player",
+        13250,
+        0,
+        0.543
+      ],
+      "default": [
+        "player",
+        13250,
+        0,
+        0.543
+      ]
+    },
+    {
+      "seed": 143035,
+      "tuned": [
+        "player",
+        14750,
+        0,
+        0.2585
+      ],
+      "default": [
+        "player",
+        14750,
+        0,
+        0.2585
+      ]
+    },
+    {
+      "seed": 143036,
+      "tuned": [
+        "player",
+        13550,
+        0,
+        0.4465
+      ],
+      "default": [
+        "player",
+        13550,
+        0,
+        0.4465
+      ]
+    },
+    {
+      "seed": 143037,
+      "tuned": [
+        "player",
+        14250,
+        0,
+        0.4101
+      ],
+      "default": [
+        "player",
+        14250,
+        0,
+        0.4101
+      ]
+    },
+    {
+      "seed": 143038,
+      "tuned": [
+        "player",
+        15250,
+        0,
+        0.3122
+      ],
+      "default": [
+        "player",
+        15250,
+        0,
+        0.3122
+      ]
+    },
+    {
+      "seed": 143039,
+      "tuned": [
+        "player",
+        14550,
+        0,
+        0.2951
+      ],
+      "default": [
+        "player",
+        14550,
+        0,
+        0.2951
+      ]
+    },
+    {
+      "seed": 143040,
+      "tuned": [
+        "player",
+        13500,
+        0,
+        0.4396
+      ],
+      "default": [
+        "player",
+        13500,
+        0,
+        0.4396
+      ]
+    },
+    {
+      "seed": 143041,
+      "tuned": [
+        "player",
+        13750,
+        0,
+        0.364
+      ],
+      "default": [
+        "player",
+        13750,
+        0,
+        0.364
+      ]
+    },
+    {
+      "seed": 143042,
+      "tuned": [
+        "player",
+        12750,
+        0,
+        0.5664
+      ],
+      "default": [
+        "player",
+        12750,
+        0,
+        0.5111
+      ],
+      "target": 93,
+      "position": 93
+    },
+    {
+      "seed": 143043,
+      "tuned": [
+        "player",
+        13250,
+        0,
+        0.4764
+      ],
+      "default": [
+        "player",
+        13250,
+        0,
+        0.4276
+      ],
+      "target": 93,
+      "position": 93
+    },
+    {
+      "seed": 143044,
+      "tuned": [
+        "player",
+        15250,
+        0,
+        0.2458
+      ],
+      "default": [
+        "player",
+        15250,
+        0,
+        0.2458
+      ]
+    },
+    {
+      "seed": 143045,
+      "tuned": [
+        "player",
+        12750,
+        0,
+        0.4983
+      ],
+      "default": [
+        "player",
+        12750,
+        0,
+        0.4435
+      ],
+      "target": 93,
+      "position": 93
+    },
+    {
+      "seed": 143046,
+      "tuned": [
+        "player",
+        12500,
+        0,
+        0.4281
+      ],
+      "default": [
+        "player",
+        12500,
+        0,
+        0.4281
+      ]
+    },
+    {
+      "seed": 143047,
+      "tuned": [
+        "player",
+        14600,
+        0,
+        0.3017
+      ],
+      "default": [
+        "player",
+        14600,
+        0,
+        0.3017
+      ]
+    },
+    {
+      "seed": 143048,
+      "tuned": [
+        "player",
+        15250,
+        0,
+        0.1816
+      ],
+      "default": [
+        "player",
+        15250,
+        0,
+        0.1816
+      ]
+    },
+    {
+      "seed": 143049,
+      "tuned": [
+        "player",
+        15750,
+        0,
+        0.3867
+      ],
+      "default": [
+        "player",
+        13100,
+        0,
+        0.4182
+      ],
+      "target": 93,
+      "position": 93,
+      "cast": 146
+    },
+    {
+      "seed": 143050,
+      "tuned": [
+        "player",
+        13500,
+        0,
+        0.4443
+      ],
+      "default": [
+        "player",
+        13500,
+        0,
+        0.4443
+      ]
+    },
+    {
+      "seed": 143051,
+      "tuned": [
+        "player",
+        11850,
+        0,
+        0.6133
+      ],
+      "default": [
+        "player",
+        11850,
+        0,
+        0.6133
+      ]
+    },
+    {
+      "seed": 143052,
+      "tuned": [
+        "player",
+        14250,
+        0,
+        0.3017
+      ],
+      "default": [
+        "player",
+        14250,
+        0,
+        0.3017
+      ]
+    },
+    {
+      "seed": 143053,
+      "tuned": [
+        "player",
+        14250,
+        0,
+        0.349
+      ],
+      "default": [
+        "player",
+        14250,
+        0,
+        0.349
+      ]
+    },
+    {
+      "seed": 143054,
+      "tuned": [
+        "player",
+        14750,
+        0,
+        0.3358
+      ],
+      "default": [
+        "player",
+        14750,
+        0,
+        0.3358
+      ]
+    },
+    {
+      "seed": 143055,
+      "tuned": [
+        "player",
+        15250,
+        0,
+        0.3424
+      ],
+      "default": [
+        "player",
+        15250,
+        0,
+        0.3424
+      ]
+    },
+    {
+      "seed": 143056,
+      "tuned": [
+        "player",
+        13250,
+        0,
+        0.4096
+      ],
+      "default": [
+        "player",
+        13250,
+        0,
+        0.4096
+      ]
+    },
+    {
+      "seed": 143057,
+      "tuned": [
+        "player",
+        13250,
+        0,
+        0.4315
+      ],
+      "default": [
+        "player",
+        13250,
+        0,
+        0.4315
+      ]
+    },
+    {
+      "seed": 143058,
+      "tuned": [
+        "player",
+        13750,
+        0,
+        0.4274
+      ],
+      "default": [
+        "player",
+        13750,
+        0,
+        0.4274
+      ]
+    },
+    {
+      "seed": 143059,
+      "tuned": [
+        "player",
+        12250,
+        0,
+        0.5839
+      ],
+      "default": [
+        "player",
+        12250,
+        0,
+        0.5839
+      ]
+    },
+    {
+      "seed": 143060,
+      "tuned": [
+        "player",
+        14750,
+        0,
+        0.3379
+      ],
+      "default": [
+        "player",
+        14750,
+        0,
+        0.3379
+      ]
+    },
+    {
+      "seed": 143061,
+      "tuned": [
+        "player",
+        14550,
+        0,
+        0.349
+      ],
+      "default": [
+        "player",
+        14550,
+        0,
+        0.349
+      ]
+    },
+    {
+      "seed": 143062,
+      "tuned": [
+        "player",
+        13250,
+        0,
+        0.4445
+      ],
+      "default": [
+        "player",
+        13250,
+        0,
+        0.4445
+      ]
+    },
+    {
+      "seed": 143063,
+      "tuned": [
+        "player",
+        14250,
+        0,
+        0.336
+      ],
+      "default": [
+        "player",
+        14250,
+        0,
+        0.336
+      ]
+    },
+    {
+      "seed": 143064,
+      "tuned": [
+        "player",
+        14750,
+        0,
+        0.2715
+      ],
+      "default": [
+        "player",
+        14750,
+        0,
+        0.2715
+      ]
+    },
+    {
+      "seed": 143065,
+      "tuned": [
+        "player",
+        14250,
+        0,
+        0.3681
+      ],
+      "default": [
+        "player",
+        14250,
+        0,
+        0.3681
+      ]
+    },
+    {
+      "seed": 143066,
+      "tuned": [
+        "player",
+        13500,
+        0,
+        0.4143
+      ],
+      "default": [
+        "player",
+        13500,
+        0,
+        0.4143
+      ]
+    },
+    {
+      "seed": 143067,
+      "tuned": [
+        "player",
+        14550,
+        0,
+        0.4096
+      ],
+      "default": [
+        "player",
+        14550,
+        0,
+        0.4096
+      ]
+    },
+    {
+      "seed": 143068,
+      "tuned": [
+        "player",
+        13750,
+        0,
+        0.5216
+      ],
+      "default": [
+        "player",
+        13700,
+        0,
+        0.4683
+      ],
+      "target": 93,
+      "position": 93,
+      "cast": 146
+    },
+    {
+      "seed": 143069,
+      "tuned": [
+        "player",
+        15650,
+        0,
+        0.2649
+      ],
+      "default": [
+        "player",
+        15650,
+        0,
+        0.2649
+      ]
+    },
+    {
+      "seed": 143070,
+      "tuned": [
+        "player",
+        13550,
+        0,
+        0.3884
+      ],
+      "default": [
+        "player",
+        13550,
+        0,
+        0.3884
+      ]
+    },
+    {
+      "seed": 143071,
+      "tuned": [
+        "player",
+        13750,
+        0,
+        0.3983
+      ],
+      "default": [
+        "player",
+        13750,
+        0,
+        0.3983
+      ]
+    },
+    {
+      "seed": 143072,
+      "tuned": [
+        "player",
+        14750,
+        0,
+        0.3077
+      ],
+      "default": [
+        "player",
+        14750,
+        0,
+        0.3077
+      ]
+    },
+    {
+      "seed": 143073,
+      "tuned": [
+        "player",
+        13750,
+        0,
+        0.351
+      ],
+      "default": [
+        "player",
+        13750,
+        0,
+        0.351
+      ]
+    },
+    {
+      "seed": 143074,
+      "tuned": [
+        "player",
+        14600,
+        0,
+        0.336
+      ],
+      "default": [
+        "player",
+        14600,
+        0,
+        0.336
+      ]
+    },
+    {
+      "seed": 143075,
+      "tuned": [
+        "player",
+        13500,
+        0,
+        0.3994
+      ],
+      "default": [
+        "player",
+        13500,
+        0,
+        0.3994
+      ]
+    },
+    {
+      "seed": 143076,
+      "tuned": [
+        "player",
+        13500,
+        0,
+        0.4445
+      ],
+      "default": [
+        "player",
+        13500,
+        0,
+        0.4445
+      ]
+    },
+    {
+      "seed": 143077,
+      "tuned": [
+        "player",
+        13550,
+        0,
+        0.3994
+      ],
+      "default": [
+        "player",
+        13550,
+        0,
+        0.3994
+      ]
+    },
+    {
+      "seed": 143078,
+      "tuned": [
+        "player",
+        13100,
+        0,
+        0.4445
+      ],
+      "default": [
+        "player",
+        13100,
+        0,
+        0.4445
+      ]
+    },
+    {
+      "seed": 143079,
+      "tuned": [
+        "player",
+        15250,
+        0,
+        0.282
+      ],
+      "default": [
+        "player",
+        15250,
+        0,
+        0.282
+      ]
+    },
+    {
+      "seed": 143080,
+      "tuned": [
+        "player",
+        13700,
+        0,
+        0.5218
+      ],
+      "default": [
+        "player",
+        13700,
+        0,
+        0.5218
+      ]
+    },
+    {
+      "seed": 143081,
+      "tuned": [
+        "player",
+        13100,
+        0,
+        0.5069
+      ],
+      "default": [
+        "player",
+        13100,
+        0,
+        0.5069
+      ]
+    },
+    {
+      "seed": 143082,
+      "tuned": [
+        "player",
+        15250,
+        0,
+        0.2931
+      ],
+      "default": [
+        "player",
+        15250,
+        0,
+        0.2931
+      ]
+    },
+    {
+      "seed": 143083,
+      "tuned": [
+        "player",
+        12500,
+        0,
+        0.4582
+      ],
+      "default": [
+        "player",
+        12500,
+        0,
+        0.4582
+      ]
+    },
+    {
+      "seed": 143084,
+      "tuned": [
+        "player",
+        13750,
+        0,
+        0.4167
+      ],
+      "default": [
+        "player",
+        13750,
+        0,
+        0.4167
+      ]
+    },
+    {
+      "seed": 143085,
+      "tuned": [
+        "player",
+        14550,
+        0,
+        0.336
+      ],
+      "default": [
+        "player",
+        14550,
+        0,
+        0.336
+      ]
+    },
+    {
+      "seed": 143086,
+      "tuned": [
+        "player",
+        12750,
+        0,
+        0.4355
+      ],
+      "default": [
+        "player",
+        12750,
+        0,
+        0.4355
+      ]
+    },
+    {
+      "seed": 143087,
+      "tuned": [
+        "player",
+        13750,
+        0,
+        0.3827
+      ],
+      "default": [
+        "player",
+        13100,
+        0,
+        0.4392
+      ],
+      "target": 93,
+      "position": 93,
+      "cast": 128
+    },
+    {
+      "seed": 143088,
+      "tuned": [
+        "player",
+        13500,
+        0,
+        0.349
+      ],
+      "default": [
+        "player",
+        13500,
+        0,
+        0.349
+      ]
+    },
+    {
+      "seed": 143089,
+      "tuned": [
+        "player",
+        14550,
+        0,
+        0.351
+      ],
+      "default": [
+        "player",
+        14550,
+        0,
+        0.351
+      ]
+    },
+    {
+      "seed": 143090,
+      "tuned": [
+        "player",
+        13500,
+        0,
+        0.4124
+      ],
+      "default": [
+        "player",
+        13500,
+        0,
+        0.4124
+      ]
+    },
+    {
+      "seed": 143091,
+      "tuned": [
+        "player",
+        13550,
+        0,
+        0.3854
+      ],
+      "default": [
+        "player",
+        13550,
+        0,
+        0.3854
+      ]
+    }
+  ],
+  "weights": [
+    [
+      "synthetic",
+      0.04761904761904762
+    ],
+    [
+      "recent",
+      0.6666666666666667
+    ],
+    [
+      "synthetic",
+      0.04761904761904762
+    ],
+    [
+      "synthetic",
+      0.04761904761904762
+    ],
+    [
+      "synthetic",
+      0.04761904761904762
+    ],
+    [
+      "synthetic",
+      0.04761904761904762
+    ],
+    [
+      "synthetic",
+      0.04761904761904762
+    ],
+    [
+      "synthetic",
+      0.04761904761904762
+    ]
+  ],
+  "tacticalMemory": [
+    [
+      1,
+      "75019fe087e47208",
+      "1059c81e22b3cc5b"
+    ],
+    [
+      1,
+      "75019fe087e47208",
+      "1059c81e22b3cc5b"
+    ]
+  ],
+  "missingYear": {
+    "frozen": [
+      [
+        1,
+        0
+      ],
+      [
+        2,
+        0
+      ],
+      [
+        3,
+        0
+      ],
+      [
+        4,
+        16
+      ]
+    ],
+    "calls": [
+      [
+        "DIAGNOSTIC_r1_e1_y1_k0_ga_only_adaptive",
+        [],
+        [],
+        16
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y2_k0_ga_only_adaptive",
+        [],
+        [
+          "DIAGNOSTIC_r1_e1_y1_k0_ga_only_adaptive"
+        ],
+        16
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y3_k0_ga_only_adaptive",
+        [],
+        [
+          "DIAGNOSTIC_r1_e1_y1_k0_ga_only_adaptive",
+          "DIAGNOSTIC_r1_e1_y2_k0_ga_only_adaptive"
+        ],
+        16
+      ],
+      [
+        null,
+        [],
+        [
+          "DIAGNOSTIC_r1_e1_y1_k0_ga_only_adaptive",
+          "DIAGNOSTIC_r1_e1_y2_k0_ga_only_adaptive",
+          "DIAGNOSTIC_r1_e1_y3_k0_ga_only_adaptive"
+        ],
+        7
+      ],
+      [
+        "DIAGNOSTIC_r1_e2_y1_k0_ga_only_adaptive",
+        [],
+        [],
+        16
+      ],
+      [
+        "DIAGNOSTIC_r1_e2_y2_k0_ga_only_adaptive",
+        [],
+        [
+          "DIAGNOSTIC_r1_e2_y1_k0_ga_only_adaptive"
+        ],
+        16
+      ],
+      [
+        "DIAGNOSTIC_r1_e2_y3_k0_ga_only_adaptive",
+        [],
+        [
+          "DIAGNOSTIC_r1_e2_y1_k0_ga_only_adaptive",
+          "DIAGNOSTIC_r1_e2_y2_k0_ga_only_adaptive"
+        ],
+        16
+      ],
+      [
+        null,
+        [
+          "DIAGNOSTIC_r1_e1_y1_k0_ga_only_adaptive",
+          "DIAGNOSTIC_r1_e1_y2_k0_ga_only_adaptive",
+          "DIAGNOSTIC_r1_e1_y3_k0_ga_only_adaptive"
+        ],
+        [
+          "DIAGNOSTIC_r1_e2_y1_k0_ga_only_adaptive",
+          "DIAGNOSTIC_r1_e2_y2_k0_ga_only_adaptive",
+          "DIAGNOSTIC_r1_e2_y3_k0_ga_only_adaptive"
+        ],
+        6
+      ],
+      [
+        "DIAGNOSTIC_r1_e2_y4_k0_ga_only_frozen",
+        [],
+        [
+          "DIAGNOSTIC_r1_e2_y1_k0_ga_only_frozen",
+          "DIAGNOSTIC_r1_e2_y2_k0_ga_only_frozen",
+          "DIAGNOSTIC_r1_e2_y3_k0_ga_only_frozen"
+        ],
+        16
+      ],
+      [
+        "DIAGNOSTIC_r1_e2_y1_k0_ga_only_previous_history",
+        [],
+        [],
+        16
+      ],
+      [
+        "DIAGNOSTIC_r1_e2_y2_k0_ga_only_previous_history",
+        [],
+        [
+          "DIAGNOSTIC_r1_e2_y1_k0_ga_only_previous_history"
+        ],
+        16
+      ],
+      [
+        "DIAGNOSTIC_r1_e2_y3_k0_ga_only_previous_history",
+        [],
+        [
+          "DIAGNOSTIC_r1_e2_y1_k0_ga_only_previous_history",
+          "DIAGNOSTIC_r1_e2_y2_k0_ga_only_previous_history"
+        ],
+        16
+      ],
+      [
+        "DIAGNOSTIC_r1_e2_y4_k0_ga_only_previous_history",
+        [],
+        [
+          "DIAGNOSTIC_r1_e2_y1_k0_ga_only_previous_history",
+          "DIAGNOSTIC_r1_e2_y2_k0_ga_only_previous_history",
+          "DIAGNOSTIC_r1_e2_y3_k0_ga_only_previous_history"
+        ],
+        16
+      ],
+      [
+        null,
+        [
+          "DIAGNOSTIC_r1_e1_y1_k0_ga_only_adaptive",
+          "DIAGNOSTIC_r1_e1_y2_k0_ga_only_adaptive",
+          "DIAGNOSTIC_r1_e1_y3_k0_ga_only_adaptive"
+        ],
+        [
+          "DIAGNOSTIC_r1_e2_y1_k0_ga_only_previous_history",
+          "DIAGNOSTIC_r1_e2_y2_k0_ga_only_previous_history",
+          "DIAGNOSTIC_r1_e2_y3_k0_ga_only_previous_history",
+          "DIAGNOSTIC_r1_e2_y4_k0_ga_only_previous_history"
+        ],
+        16
+      ]
+    ],
+    "entries": [
+      "1",
+      "2",
+      "3"
+    ]
+  },
+  "high": [
+    [
+      14,
+      284,
+      [
+        {
+          "stage": "match",
+          "status": "retained",
+          "reason": "gain",
+          "extended": false,
+          "battles": 8,
+          "samples": 4,
+          "gain": 0
+        },
+        {
+          "stage": "match",
+          "status": "accepted",
+          "reason": "accepted",
+          "extended": true,
+          "battles": 8,
+          "samples": 6,
+          "gain": 0.010641748608185453
+        },
+        {
+          "stage": "persistent",
+          "status": "accepted",
+          "reason": "accepted",
+          "extended": false,
+          "battles": 16,
+          "samples": 8,
+          "gain": 0.1451740832643501
+        }
+      ]
+    ]
+  ]
+}

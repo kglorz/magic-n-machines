@@ -2391,6 +2391,8 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
     effectSeq: 0,
     retaliationProjectiles: [],
     projectileSeq: 0,
+    mageChains: [],
+    chainSeq: 0,
     initialPlayerMaxHp,
     initialAiMaxHp,
     synergyRanks,

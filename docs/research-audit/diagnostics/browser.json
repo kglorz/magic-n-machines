@@ -1,0 +1,26 @@
+{
+  "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+  "db": [
+    "mnm-research-workbench",
+    "sprite_suite_asset_store_v1"
+  ],
+  "same": true,
+  "source": [
+    14,
+    5,
+    1
+  ],
+  "matches": 1,
+  "battles": 3,
+  "table": "Statistical Inference\n\nNon-parametric bootstrap CIs (95%), two-sided Mann–Whitney U tests, Holm–Bonferroni adjusted p-values, and Cliff's delta effect sizes.\n\nPer-Controller Run-Level Win Rate Summary\nController\tn Runs\tMean ± SD\tMedian (IQR)\tBootstrap CI\nRule-Based\t1\t0.00% ± 0.00%\t0.00% (0.00%)\t[0.00%, 0.00%]\nPairwise Comparisons (Mann–Whitney U + Holm–Bonferroni + Cliff's δ)\nPair (A vs B)\tΔ Mean\tU\tp (raw)\tp (Holm)\tCliff's δ\tSig.",
+  "inspector": "Battle Trace Inspector & Deterministic Replay\n\nInspect per-battle seeds, formations, tactical weights, combat logs, and step through hex-board snapshots.\n\nRule · R1 E1 Y3 · PLAYER (10.5s)\nRule · R1 E1 Y2 · PLAYER (9.3s)\nRule · R1 E1 Y1 · PLAYER (15.1s)\nSeed: 143232 · Tick: 0/210\nPrev\nNext\nBattle Outcome\nWinner\nPLAYER\nD",
+  "export": [
+    1,
+    1,
+    1,
+    "typescript-parity"
+  ],
+  "sameBattles": true,
+  "snapshotCount": 302,
+  "zipBytes": 86612
+}

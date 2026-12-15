@@ -4,17 +4,30 @@ import { copyFile, mkdir, readdir } from 'node:fs/promises';
 import { delimiter, join, resolve } from 'node:path';
 
 const windows = process.platform === 'win32';
+const requireWasm = process.argv.includes('--require-wasm');
 const localTools = resolve('build/framework-tools');
 const localSdk = join(localTools, 'emsdk');
 const sdk = process.env.EMSDK ?? (existsSync(localSdk) ? localSdk : undefined);
 const toolchain = sdk && join(sdk, 'upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake');
 if (!toolchain || !existsSync(toolchain)) {
-  throw new Error('Magic & Machines requires an active Emscripten SDK. Run emsdk_env before npm run dev or npm run build.');
+  if (requireWasm) {
+    throw new Error('Magic & Machines requires an active Emscripten SDK. Run emsdk_env before npm run dev or npm run build.');
+  }
+  console.log('[build-framework] Emscripten SDK not found — using TypeScript computation engine fallback.');
+  process.exit(0);
 }
 
 const env = { ...process.env, EMSDK: sdk };
 const localCmake = join(localTools, 'cmake-3.31.12-windows-x86_64/bin/cmake.exe');
 const cmake = process.env.MNM_CMAKE ?? (windows && existsSync(localCmake) ? localCmake : 'cmake');
+const cmakeProbe = spawnSync(cmake, ['--version'], { env, stdio: 'ignore' });
+if (cmakeProbe.error || cmakeProbe.status !== 0) {
+  if (requireWasm) {
+    throw new Error('CMake is required to build the WebAssembly computational framework.');
+  }
+  console.log('[build-framework] CMake not found — using TypeScript computation engine fallback.');
+  process.exit(0);
+}
 const emscripten = join(sdk, 'upstream/emscripten');
 env.PATH = [emscripten, env.PATH].join(delimiter);
 if (!env.EM_CONFIG && existsSync(join(sdk, '.emscripten'))) env.EM_CONFIG = join(sdk, '.emscripten');

@@ -1,0 +1,397 @@
+{
+  "rule_based": {
+    "all": {
+      "n": 10,
+      "rosters": 10,
+      "layouts": 10,
+      "reversedSame": true,
+      "meanHP": 0.19480999999999998,
+      "survivors": 21,
+      "damage": 5709.5,
+      "heal": 247,
+      "sudden": 0,
+      "kiteMoves": 0,
+      "classes": {
+        "barbarian": 8,
+        "assassin": 5,
+        "mage": 7,
+        "archer": 11,
+        "knight": 11
+      },
+      "synergies": {
+        "vanguard": 5,
+        "skirmisher": 4,
+        "precision": 5,
+        "artillery": 5,
+        "dominion": 4
+      },
+      "meanSpent": 2.6,
+      "medianPrep": 0.3282499999986612,
+      "meanGA": 0.15304999999924576,
+      "meanPSO": 0,
+      "meanTotal": 25.64584999999904
+    },
+    "post": {
+      "n": 7,
+      "rosters": 7,
+      "layouts": 7,
+      "reversedSame": true,
+      "meanHP": 0.2783,
+      "survivors": 21,
+      "damage": 4329,
+      "heal": 175,
+      "sudden": 0,
+      "kiteMoves": 0,
+      "classes": {
+        "assassin": 2,
+        "archer": 7,
+        "mage": 5,
+        "knight": 11,
+        "barbarian": 5
+      },
+      "synergies": {
+        "skirmisher": 2,
+        "precision": 3,
+        "artillery": 3,
+        "vanguard": 4,
+        "dominion": 4
+      },
+      "meanSpent": 2.5714285714285716,
+      "medianPrep": 0.28149999999732245,
+      "meanGA": 0.09325714285608099,
+      "meanPSO": 0,
+      "meanTotal": 26.29891428571292
+    },
+    "postY1": {
+      "n": 2,
+      "rosters": 2,
+      "layouts": 2,
+      "reversedSame": true,
+      "meanHP": 0.16169999999999998,
+      "survivors": 3,
+      "damage": 934,
+      "heal": 0,
+      "sudden": 0,
+      "kiteMoves": 0,
+      "classes": {
+        "assassin": 2,
+        "archer": 3,
+        "mage": 1
+      },
+      "synergies": {
+        "skirmisher": 1,
+        "precision": 2,
+        "artillery": 1
+      },
+      "meanSpent": 0,
+      "medianPrep": 0.25679999999920256,
+      "meanGA": 0.07924999999886495,
+      "meanPSO": 0,
+      "meanTotal": 9.614200000001802
+    },
+    "scores": {
+      "0-3": 1,
+      "3-1": 1,
+      "3-0": 1
+    },
+    "comebacks": 0,
+    "reverseSweeps": 0
+  },
+  "ga_only": {
+    "all": {
+      "n": 10,
+      "rosters": 7,
+      "layouts": 7,
+      "reversedSame": true,
+      "meanHP": 0.31089999999999995,
+      "survivors": 26,
+      "damage": 6456.6,
+      "heal": 108,
+      "sudden": 0,
+      "kiteMoves": 0,
+      "classes": {
+        "knight": 12,
+        "archer": 16,
+        "barbarian": 9,
+        "assassin": 5
+      },
+      "synergies": {
+        "precision": 10,
+        "artillery": 7,
+        "vanguard": 7,
+        "dominion": 4,
+        "skirmisher": 5
+      },
+      "meanSpent": 2.5,
+      "medianPrep": 517.7414500000032,
+      "meanGA": 568.1404099999993,
+      "meanPSO": 0,
+      "meanTotal": 578.818680000002
+    },
+    "post": {
+      "n": 6,
+      "rosters": 4,
+      "layouts": 4,
+      "reversedSame": true,
+      "meanHP": 0.38221666666666665,
+      "survivors": 17,
+      "damage": 3630,
+      "heal": 76,
+      "sudden": 0,
+      "kiteMoves": 0,
+      "classes": {
+        "knight": 4,
+        "archer": 8,
+        "assassin": 4,
+        "barbarian": 8
+      },
+      "synergies": {
+        "precision": 6,
+        "artillery": 4,
+        "vanguard": 4,
+        "dominion": 1,
+        "skirmisher": 4
+      },
+      "meanSpent": 2,
+      "medianPrep": 621.5103000000017,
+      "meanGA": 644.904283333332,
+      "meanPSO": 0,
+      "meanTotal": 654.1632166666701
+    },
+    "postY1": {
+      "n": 2,
+      "rosters": 1,
+      "layouts": 1,
+      "reversedSame": true,
+      "meanHP": 0.37625,
+      "survivors": 5,
+      "damage": 934,
+      "heal": 0,
+      "sudden": 0,
+      "kiteMoves": 0,
+      "classes": {
+        "knight": 2,
+        "archer": 4
+      },
+      "synergies": {
+        "precision": 2,
+        "artillery": 2
+      },
+      "meanSpent": 0,
+      "medianPrep": 415.1962500000027,
+      "meanGA": 415.07194999999774,
+      "meanPSO": 0,
+      "meanTotal": 423.54625000000306
+    },
+    "scores": {
+      "3-1": 1,
+      "3-0": 2
+    },
+    "comebacks": 0,
+    "reverseSweeps": 0
+  },
+  "pso_only": {
+    "all": {
+      "n": 12,
+      "rosters": 12,
+      "layouts": 12,
+      "reversedSame": true,
+      "meanHP": 0.18563333333333332,
+      "survivors": 25,
+      "damage": 8139.71,
+      "heal": 345.5,
+      "sudden": 1,
+      "kiteMoves": 61,
+      "classes": {
+        "barbarian": 11,
+        "assassin": 5,
+        "mage": 10,
+        "archer": 12,
+        "knight": 17
+      },
+      "synergies": {
+        "vanguard": 7,
+        "skirmisher": 5,
+        "precision": 5,
+        "artillery": 6,
+        "dominion": 6
+      },
+      "meanSpent": 3.5,
+      "medianPrep": 1409.5368999999992,
+      "meanGA": 0.1240583333331718,
+      "meanPSO": 1526.4518583333338,
+      "meanTotal": 1558.3016499999987
+    },
+    "post": {
+      "n": 7,
+      "rosters": 7,
+      "layouts": 7,
+      "reversedSame": true,
+      "meanHP": 0.22164285714285717,
+      "survivors": 14,
+      "damage": 4265.51,
+      "heal": 191,
+      "sudden": 1,
+      "kiteMoves": 39,
+      "classes": {
+        "assassin": 2,
+        "archer": 7,
+        "mage": 5,
+        "knight": 11,
+        "barbarian": 5
+      },
+      "synergies": {
+        "skirmisher": 2,
+        "precision": 3,
+        "artillery": 3,
+        "vanguard": 4,
+        "dominion": 4
+      },
+      "meanSpent": 2.5714285714285716,
+      "medianPrep": 969.4650000000038,
+      "meanGA": 0.08649999999969234,
+      "meanPSO": 1130.2505428571437,
+      "meanTotal": 1154.8589714285695
+    },
+    "postY1": {
+      "n": 2,
+      "rosters": 2,
+      "layouts": 2,
+      "reversedSame": true,
+      "meanHP": 0.07555,
+      "survivors": 2,
+      "damage": 820,
+      "heal": 0,
+      "sudden": 0,
+      "kiteMoves": 15,
+      "classes": {
+        "assassin": 2,
+        "archer": 3,
+        "mage": 1
+      },
+      "synergies": {
+        "skirmisher": 1,
+        "precision": 2,
+        "artillery": 1
+      },
+      "meanSpent": 0,
+      "medianPrep": 688.805849999997,
+      "meanGA": 0.07480000000214204,
+      "meanPSO": 688.3987000000034,
+      "meanTotal": 702.2987499999963
+    },
+    "scores": {
+      "3-2": 1,
+      "3-1": 1,
+      "3-0": 1
+    },
+    "comebacks": 2,
+    "reverseSweeps": 0
+  },
+  "ga_pso": {
+    "all": {
+      "n": 10,
+      "rosters": 7,
+      "layouts": 7,
+      "reversedSame": true,
+      "meanHP": 0.36129999999999995,
+      "survivors": 31,
+      "damage": 6372,
+      "heal": 32,
+      "sudden": 0,
+      "kiteMoves": 44,
+      "classes": {
+        "knight": 13,
+        "archer": 19,
+        "assassin": 4,
+        "mage": 4,
+        "barbarian": 2
+      },
+      "synergies": {
+        "precision": 9,
+        "artillery": 9,
+        "vanguard": 5,
+        "dominion": 5,
+        "skirmisher": 2
+      },
+      "meanSpent": 2.5,
+      "medianPrep": 1852.6843499999995,
+      "meanGA": 1015.6495399999991,
+      "meanPSO": 1208.1876299999983,
+      "meanTotal": 2242.70472
+    },
+    "post": {
+      "n": 6,
+      "rosters": 5,
+      "layouts": 5,
+      "reversedSame": true,
+      "meanHP": 0.5182,
+      "survivors": 24,
+      "damage": 3630,
+      "heal": 32,
+      "sudden": 0,
+      "kiteMoves": 25,
+      "classes": {
+        "knight": 7,
+        "archer": 10,
+        "barbarian": 2,
+        "mage": 3,
+        "assassin": 2
+      },
+      "synergies": {
+        "precision": 5,
+        "artillery": 5,
+        "vanguard": 3,
+        "skirmisher": 1,
+        "dominion": 3
+      },
+      "meanSpent": 2,
+      "medianPrep": 1702.1043500000014,
+      "meanGA": 947.0678833333319,
+      "meanPSO": 848.452399999997,
+      "meanTotal": 1810.6196833333343
+    },
+    "postY1": {
+      "n": 2,
+      "rosters": 1,
+      "layouts": 1,
+      "reversedSame": true,
+      "meanHP": 0.49165000000000003,
+      "survivors": 6,
+      "damage": 934,
+      "heal": 0,
+      "sudden": 0,
+      "kiteMoves": 8,
+      "classes": {
+        "knight": 2,
+        "archer": 4
+      },
+      "synergies": {
+        "precision": 2,
+        "artillery": 2
+      },
+      "meanSpent": 0,
+      "medianPrep": 1628.849000000002,
+      "meanGA": 616.9160500000035,
+      "meanPSO": 1011.7827500000021,
+      "meanTotal": 1637.4248000000007
+    },
+    "scores": {
+      "3-1": 1,
+      "3-0": 2
+    },
+    "comebacks": 0,
+    "reverseSweeps": 0
+  },
+  "checks": {
+    "attempts": 74,
+    "psoActualValidation": 968,
+    "psoRecordedValidation": 700,
+    "gaTraceBattles": 1216,
+    "psoTraceBattles": 728,
+    "psoParticleMeansOK": true,
+    "gaTopOK": true,
+    "incompleteLinks": 0,
+    "hash": "c8d2b6f0fa56f777"
+  }
+}

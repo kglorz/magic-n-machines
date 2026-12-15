@@ -1,4 +1,4 @@
-﻿#include "../src/magic_machines/search_internal.hpp"
+#include "../src/magic_machines/search_internal.hpp"
 
 #include <atomic>
 #include <iomanip>

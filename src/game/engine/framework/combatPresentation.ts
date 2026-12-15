@@ -313,6 +313,9 @@ function presentation(events: BattleEvent[], roster: UnitIdentity[], frames: Bat
 export type FrameworkBattleResult = BattleResult & { nativeFitness: RawBattle['nativeFitness'] };
 
 export function projectBattle(raw: RawBattle, recordLogs: boolean): FrameworkBattleResult {
+  if (raw.tsProjected) {
+    return recordLogs ? raw.tsProjected : { ...raw.tsProjected, logs: [] };
+  }
   const { roster, overclock, unitStride, eventStride, projectileStride, finalFrame, frames, events, ...result } = raw;
   if (unitStride !== UNIT_WIDTH || eventStride !== EVENT_WIDTH || projectileStride !== PROJECTILE_WIDTH) {
     throw new Error('Incompatible WebAssembly combat packet layout');

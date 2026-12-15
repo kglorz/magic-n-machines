@@ -1,0 +1,160 @@
+{
+  "actual": 459,
+  "calls": [
+    {
+      "type": "ga",
+      "n": 206,
+      "limit": 256,
+      "year": 1,
+      "epoch": 1,
+      "seed": 144041,
+      "sample": [
+        [
+          1892314298,
+          "985120d5897870ed",
+          "376e6e3d8fd5f351",
+          {
+            "player": "basic",
+            "ai": "advanced"
+          }
+        ],
+        [
+          1892315307,
+          "985120d5897870ed",
+          "376e6e3d8fd5f351",
+          {
+            "player": "basic",
+            "ai": "advanced"
+          }
+        ],
+        [
+          1892314298,
+          "985120d5897870ed",
+          "376e6e3d8fd5f351",
+          {
+            "player": "basic",
+            "ai": "advanced"
+          }
+        ],
+        [
+          1892315307,
+          "985120d5897870ed",
+          "376e6e3d8fd5f351",
+          {
+            "player": "basic",
+            "ai": "advanced"
+          }
+        ]
+      ],
+      "history": [],
+      "current": [],
+      "weights": "376e6e3d8fd5f351",
+      "sizes": {
+        "3/3/1": 206
+      },
+      "reported": 206,
+      "fitness": [
+        0.9577892383301486,
+        0.9577892383301486,
+        0.9577892383301486,
+        0.9577892383301486,
+        0.9577892383301486
+      ],
+      "candidates": 24,
+      "id": "DIAGNOSTIC_r1_e1_y1_k0_ga_pso_adaptive"
+    },
+    {
+      "type": "pso",
+      "n": 252,
+      "limit": 288,
+      "year": 1,
+      "epoch": 1,
+      "seed": 143345,
+      "sample": [
+        [
+          1834591426,
+          "376e6e3d8fd5f351",
+          "376e6e3d8fd5f351",
+          null
+        ],
+        [
+          1834591426,
+          "376e6e3d8fd5f351",
+          "376e6e3d8fd5f351",
+          null
+        ],
+        [
+          1834591426,
+          "376e6e3d8fd5f351",
+          "db781dd01847489a",
+          null
+        ],
+        [
+          1834591426,
+          "db781dd01847489a",
+          "376e6e3d8fd5f351",
+          null
+        ]
+      ],
+      "history": [],
+      "opponent": "0475dade78395a58",
+      "memory": "d30d099659ae9922",
+      "sizes": {
+        "3/3/1": 252
+      },
+      "reported": 252,
+      "validation": [
+        {
+          "stage": "match",
+          "status": "retained",
+          "reason": "gain",
+          "extended": false,
+          "battles": 8,
+          "samples": 4,
+          "gain": 0
+        },
+        {
+          "stage": "match",
+          "status": "retained",
+          "reason": "gain",
+          "extended": false,
+          "battles": 4,
+          "samples": 4,
+          "gain": -0.017444016152716568
+        }
+      ],
+      "stop": "stagnation",
+      "recoveries": 1,
+      "iterations": 7,
+      "candidates": 76,
+      "initial": 0.5,
+      "best": 1.1125642021003679,
+      "id": "DIAGNOSTIC_r1_e1_y1_k0_ga_pso_adaptive"
+    }
+  ],
+  "reported": {
+    "status": "completed",
+    "activeExperimentId": "DIAGNOSTIC",
+    "activeExperimentName": "Experiment C — Year-Specific Performance",
+    "currentRun": 1,
+    "totalRuns": 1,
+    "currentEpoch": 1,
+    "totalEpochs": 1,
+    "currentYear": 1,
+    "currentController": null,
+    "completedRuns": 1,
+    "completedEpochs": 1,
+    "completedMatches": 0,
+    "completedYearBattles": 1,
+    "gaTrainingSimulations": 206,
+    "psoTrainingSimulations": 248,
+    "validationSimulations": 4,
+    "observationSimulations": 1,
+    "evaluationSimulations": 0,
+    "failedSimulations": 0,
+    "totalSimulatedBattles": 459,
+    "elapsedMs": 13045,
+    "estimatedRemainingMs": 0,
+    "simulationsPerSecond": 35.18608351914433
+  }
+}

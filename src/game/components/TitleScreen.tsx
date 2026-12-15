@@ -74,6 +74,7 @@ interface TitleScreenProps {
   onOpenSettings: () => void;
   onOpenHelp: () => void;
   onWatchPrologue?: () => void;
+  onOpenResearch?: () => void;
   onChangeDifficulty: (difficulty: Difficulty) => void;
 }
 
@@ -87,6 +88,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onOpenSettings,
   onOpenHelp,
   onWatchPrologue,
+  onOpenResearch,
   onChangeDifficulty,
 }) => {
   const [setupStep, setSetupStep] = useState<'menu' | 'slots' | 'faction'>('menu');
@@ -278,6 +280,11 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               <button onClick={onOpenSettings} className="btn-secondary game-action title-menu-action justify-start gap-2.5">
                 <PixelUiIcon name="settings" size={12} /> Settings
               </button>
+              {onOpenResearch && (
+                <button onClick={onOpenResearch} className="btn-secondary game-action title-menu-action justify-start gap-2.5">
+                  <PixelUiIcon name="chart" size={12} /> Research Lab
+                </button>
+              )}
             </nav>
           </section>
         </main>

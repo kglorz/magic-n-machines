@@ -1,0 +1,1921 @@
+{
+  "forced": {
+    "WWW": [
+      "3-0",
+      "ai",
+      3,
+      3,
+      3,
+      [
+        "ai",
+        "ai",
+        "ai",
+        null,
+        null
+      ]
+    ],
+    "LWWW": [
+      "3-1",
+      "ai",
+      4,
+      4,
+      4,
+      [
+        "player",
+        "ai",
+        "ai",
+        "ai",
+        null
+      ]
+    ],
+    "WLWLW": [
+      "3-2",
+      "ai",
+      5,
+      5,
+      5,
+      [
+        "ai",
+        "player",
+        "ai",
+        "player",
+        "ai"
+      ]
+    ],
+    "LWLWL": [
+      "2-3",
+      "player",
+      5,
+      5,
+      5,
+      [
+        "player",
+        "ai",
+        "player",
+        "ai",
+        "player"
+      ]
+    ],
+    "WLLL": [
+      "1-3",
+      "player",
+      4,
+      4,
+      4,
+      [
+        "ai",
+        "player",
+        "player",
+        "player",
+        null
+      ]
+    ],
+    "LLL": [
+      "0-3",
+      "player",
+      3,
+      3,
+      3,
+      [
+        "player",
+        "player",
+        "player",
+        null,
+        null
+      ]
+    ]
+  },
+  "known": {
+    "matches": 4,
+    "wins": 3,
+    "years": 15,
+    "yearWins": 9,
+    "y5": [
+      "ai"
+    ],
+    "hub": [
+      0.75
+    ]
+  },
+  "resume": {
+    "normal": "a0d0a245c700e157",
+    "paused": "a0d0a245c700e157",
+    "resumedSuffix": "a0d0a245c700e157",
+    "interrupted": {
+      "id": "DIAGNOSTIC_m_r1_e1_rule_based_adaptive",
+      "experimentId": "DIAGNOSTIC",
+      "runIndex": 1,
+      "epoch": 1,
+      "controllerId": "rule_based",
+      "branchId": "adaptive",
+      "opponentStrategyId": "balanced",
+      "complete": false,
+      "aiWins": 0,
+      "playerWins": 1,
+      "winner": "player",
+      "aiWonMatch": false,
+      "scoreCode": "2-3",
+      "yearsPlayed": 1,
+      "yearResults": [
+        "player",
+        null,
+        null,
+        null,
+        null
+      ],
+      "yearBattleIds": [
+        "DIAGNOSTIC_r1_e1_y1_k0_rule_based_adaptive",
+        null,
+        null,
+        null,
+        null
+      ],
+      "totalGaBattles": 0,
+      "totalPsoBattles": 0,
+      "totalValidationBattles": 0,
+      "totalPreparationMs": 0.17849999999998545,
+      "totalCombatMs": 17.377700000000004,
+      "totalGaMs": 0.0682000000001608,
+      "totalPsoMs": 0,
+      "createdAt": 1797329535034
+    },
+    "stats": {
+      "status": "completed",
+      "activeExperimentId": "DIAGNOSTIC",
+      "activeExperimentName": "Experiment A — Competitive Effectiveness",
+      "currentRun": 1,
+      "totalRuns": 1,
+      "currentEpoch": 1,
+      "totalEpochs": 1,
+      "currentYear": 3,
+      "currentController": null,
+      "completedRuns": 1,
+      "completedEpochs": 2,
+      "completedMatches": 2,
+      "completedYearBattles": 4,
+      "gaTrainingSimulations": 0,
+      "psoTrainingSimulations": 0,
+      "validationSimulations": 0,
+      "observationSimulations": 0,
+      "evaluationSimulations": 4,
+      "failedSimulations": 0,
+      "totalSimulatedBattles": 4,
+      "elapsedMs": 119,
+      "estimatedRemainingMs": -59,
+      "simulationsPerSecond": 33.737537142919784
+    },
+    "matchIds": [
+      "DIAGNOSTIC_m_r1_e1_rule_based_adaptive",
+      "DIAGNOSTIC_m_r1_e1_rule_based_adaptive"
+    ],
+    "hub": [
+      0
+    ],
+    "historyAtStop": 1
+  },
+  "strategies": [
+    {
+      "strategyId": "tank_heavy",
+      "year": 1,
+      "units": [
+        [
+          "knight",
+          1,
+          1,
+          3
+        ],
+        [
+          "knight",
+          1,
+          0,
+          4
+        ],
+        [
+          "archer",
+          1,
+          -1,
+          3
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "strategyId": "tank_heavy",
+      "year": 2,
+      "units": [
+        [
+          "knight",
+          2,
+          1,
+          3
+        ],
+        [
+          "knight",
+          1,
+          0,
+          4
+        ],
+        [
+          "archer",
+          1,
+          -1,
+          3
+        ],
+        [
+          "knight",
+          1,
+          1,
+          2
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "strategyId": "tank_heavy",
+      "year": 3,
+      "units": [
+        [
+          "knight",
+          2,
+          1,
+          3
+        ],
+        [
+          "knight",
+          2,
+          0,
+          4
+        ],
+        [
+          "archer",
+          1,
+          -1,
+          3
+        ],
+        [
+          "knight",
+          1,
+          1,
+          2
+        ],
+        [
+          "mage",
+          1,
+          0,
+          3
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "strategyId": "tank_heavy",
+      "year": 4,
+      "units": [
+        [
+          "knight",
+          2,
+          1,
+          3
+        ],
+        [
+          "knight",
+          2,
+          0,
+          4
+        ],
+        [
+          "archer",
+          1,
+          -1,
+          3
+        ],
+        [
+          "knight",
+          2,
+          1,
+          2
+        ],
+        [
+          "mage",
+          1,
+          0,
+          3
+        ],
+        [
+          "knight",
+          1,
+          -1,
+          4
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "strategyId": "tank_heavy",
+      "year": 5,
+      "units": [
+        [
+          "knight",
+          2,
+          1,
+          3
+        ],
+        [
+          "knight",
+          2,
+          0,
+          4
+        ],
+        [
+          "archer",
+          1,
+          -1,
+          3
+        ],
+        [
+          "knight",
+          2,
+          1,
+          2
+        ],
+        [
+          "mage",
+          1,
+          0,
+          3
+        ],
+        [
+          "knight",
+          2,
+          -1,
+          4
+        ],
+        [
+          "barbarian",
+          1,
+          0,
+          5
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "strategyId": "ranged_heavy",
+      "year": 1,
+      "units": [
+        [
+          "knight",
+          1,
+          1,
+          3
+        ],
+        [
+          "archer",
+          1,
+          -2,
+          5
+        ],
+        [
+          "archer",
+          1,
+          0,
+          1
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "strategyId": "ranged_heavy",
+      "year": 2,
+      "units": [
+        [
+          "knight",
+          1,
+          1,
+          3
+        ],
+        [
+          "archer",
+          2,
+          -2,
+          5
+        ],
+        [
+          "archer",
+          1,
+          0,
+          1
+        ],
+        [
+          "archer",
+          1,
+          -1,
+          3
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "strategyId": "ranged_heavy",
+      "year": 3,
+      "units": [
+        [
+          "knight",
+          1,
+          1,
+          3
+        ],
+        [
+          "archer",
+          2,
+          -2,
+          5
+        ],
+        [
+          "archer",
+          2,
+          0,
+          1
+        ],
+        [
+          "archer",
+          1,
+          -1,
+          3
+        ],
+        [
+          "mage",
+          1,
+          -1,
+          4
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "strategyId": "ranged_heavy",
+      "year": 4,
+      "units": [
+        [
+          "knight",
+          1,
+          1,
+          3
+        ],
+        [
+          "archer",
+          2,
+          -2,
+          5
+        ],
+        [
+          "archer",
+          2,
+          0,
+          1
+        ],
+        [
+          "archer",
+          2,
+          -1,
+          3
+        ],
+        [
+          "mage",
+          1,
+          -1,
+          4
+        ],
+        [
+          "archer",
+          1,
+          -3,
+          6
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "strategyId": "ranged_heavy",
+      "year": 5,
+      "units": [
+        [
+          "knight",
+          1,
+          1,
+          3
+        ],
+        [
+          "archer",
+          2,
+          -2,
+          5
+        ],
+        [
+          "archer",
+          2,
+          0,
+          1
+        ],
+        [
+          "archer",
+          2,
+          -1,
+          3
+        ],
+        [
+          "mage",
+          1,
+          -1,
+          4
+        ],
+        [
+          "archer",
+          2,
+          -3,
+          6
+        ],
+        [
+          "knight",
+          1,
+          0,
+          4
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "strategyId": "assassin_heavy",
+      "year": 1,
+      "units": [
+        [
+          "assassin",
+          1,
+          -1,
+          6
+        ],
+        [
+          "assassin",
+          1,
+          2,
+          0
+        ],
+        [
+          "knight",
+          1,
+          1,
+          3
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "strategyId": "assassin_heavy",
+      "year": 2,
+      "units": [
+        [
+          "assassin",
+          2,
+          -1,
+          6
+        ],
+        [
+          "assassin",
+          1,
+          2,
+          0
+        ],
+        [
+          "knight",
+          1,
+          1,
+          3
+        ],
+        [
+          "assassin",
+          1,
+          -1,
+          5
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "strategyId": "assassin_heavy",
+      "year": 3,
+      "units": [
+        [
+          "assassin",
+          2,
+          -1,
+          6
+        ],
+        [
+          "assassin",
+          2,
+          2,
+          0
+        ],
+        [
+          "knight",
+          1,
+          1,
+          3
+        ],
+        [
+          "assassin",
+          1,
+          -1,
+          5
+        ],
+        [
+          "mage",
+          1,
+          -1,
+          3
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "strategyId": "assassin_heavy",
+      "year": 4,
+      "units": [
+        [
+          "assassin",
+          2,
+          -1,
+          6
+        ],
+        [
+          "assassin",
+          2,
+          2,
+          0
+        ],
+        [
+          "knight",
+          1,
+          1,
+          3
+        ],
+        [
+          "assassin",
+          2,
+          -1,
+          5
+        ],
+        [
+          "mage",
+          1,
+          -1,
+          3
+        ],
+        [
+          "assassin",
+          1,
+          1,
+          1
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "strategyId": "assassin_heavy",
+      "year": 5,
+      "units": [
+        [
+          "assassin",
+          2,
+          -1,
+          6
+        ],
+        [
+          "assassin",
+          2,
+          2,
+          0
+        ],
+        [
+          "knight",
+          1,
+          1,
+          3
+        ],
+        [
+          "assassin",
+          2,
+          -1,
+          5
+        ],
+        [
+          "mage",
+          1,
+          -1,
+          3
+        ],
+        [
+          "assassin",
+          2,
+          1,
+          1
+        ],
+        [
+          "archer",
+          1,
+          -1,
+          2
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "strategyId": "dispersed",
+      "year": 1,
+      "units": [
+        [
+          "archer",
+          1,
+          -3,
+          6
+        ],
+        [
+          "knight",
+          1,
+          1,
+          3
+        ],
+        [
+          "mage",
+          1,
+          0,
+          0
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "strategyId": "dispersed",
+      "year": 2,
+      "units": [
+        [
+          "archer",
+          2,
+          -3,
+          6
+        ],
+        [
+          "knight",
+          1,
+          1,
+          3
+        ],
+        [
+          "mage",
+          1,
+          0,
+          0
+        ],
+        [
+          "assassin",
+          1,
+          -1,
+          6
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "strategyId": "dispersed",
+      "year": 3,
+      "units": [
+        [
+          "archer",
+          2,
+          -3,
+          6
+        ],
+        [
+          "knight",
+          1,
+          1,
+          3
+        ],
+        [
+          "mage",
+          2,
+          0,
+          0
+        ],
+        [
+          "assassin",
+          1,
+          -1,
+          6
+        ],
+        [
+          "barbarian",
+          1,
+          2,
+          0
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "strategyId": "dispersed",
+      "year": 4,
+      "units": [
+        [
+          "archer",
+          2,
+          -3,
+          6
+        ],
+        [
+          "knight",
+          1,
+          1,
+          3
+        ],
+        [
+          "mage",
+          2,
+          0,
+          0
+        ],
+        [
+          "assassin",
+          1,
+          -1,
+          6
+        ],
+        [
+          "barbarian",
+          1,
+          2,
+          0
+        ],
+        [
+          "archer",
+          2,
+          -2,
+          4
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "strategyId": "dispersed",
+      "year": 5,
+      "units": [
+        [
+          "archer",
+          2,
+          -3,
+          6
+        ],
+        [
+          "knight",
+          1,
+          1,
+          3
+        ],
+        [
+          "mage",
+          2,
+          0,
+          0
+        ],
+        [
+          "assassin",
+          1,
+          -1,
+          6
+        ],
+        [
+          "barbarian",
+          1,
+          2,
+          0
+        ],
+        [
+          "archer",
+          2,
+          -2,
+          4
+        ],
+        [
+          "mage",
+          2,
+          0,
+          2
+        ]
+      ],
+      "errors": []
+    }
+  ],
+  "parity": [
+    {
+      "seed": 145078,
+      "result": [
+        "player",
+        10400,
+        0.3319,
+        0,
+        2,
+        0,
+        [
+          [
+            "ai_u_1",
+            0,
+            false
+          ],
+          [
+            "ai_u_2",
+            0,
+            false
+          ],
+          [
+            "ai_u_3",
+            0,
+            false
+          ],
+          [
+            "player_opp_1",
+            0,
+            false
+          ],
+          [
+            "player_opp_2",
+            95,
+            true
+          ],
+          [
+            "player_opp_3",
+            60,
+            true
+          ]
+        ]
+      ],
+      "sameLive": true,
+      "sameBare": true,
+      "sameEvents": true,
+      "eventCount": 96,
+      "events": "888261ab077f760d",
+      "sameFrames": true,
+      "firstDifferentFrame": -1,
+      "n": 18
+    },
+    {
+      "seed": 145155,
+      "result": [
+        "player",
+        21650,
+        0.4362,
+        0,
+        3,
+        0,
+        [
+          [
+            "ai_u_1",
+            0,
+            false
+          ],
+          [
+            "ai_u_2",
+            0,
+            false
+          ],
+          [
+            "ai_u_3",
+            0,
+            false
+          ],
+          [
+            "ai_u_4",
+            0,
+            false
+          ],
+          [
+            "player_opp_1",
+            0,
+            false
+          ],
+          [
+            "player_opp_2",
+            105.8,
+            true
+          ],
+          [
+            "player_opp_3",
+            116.4,
+            true
+          ],
+          [
+            "player_opp_4",
+            64.8,
+            true
+          ]
+        ]
+      ],
+      "sameLive": true,
+      "sameBare": true,
+      "sameEvents": true,
+      "eventCount": 234,
+      "events": "c243ca130e0a3ee5",
+      "sameFrames": true,
+      "firstDifferentFrame": -1,
+      "n": 39
+    },
+    {
+      "seed": 145232,
+      "result": [
+        "player",
+        18500,
+        0.4719,
+        0,
+        4,
+        0,
+        [
+          [
+            "ai_u_1",
+            0,
+            false
+          ],
+          [
+            "ai_u_2",
+            0,
+            false
+          ],
+          [
+            "ai_u_3",
+            0,
+            false
+          ],
+          [
+            "ai_u_4",
+            0,
+            false
+          ],
+          [
+            "ai_u_5",
+            0,
+            false
+          ],
+          [
+            "player_opp_1",
+            0,
+            false
+          ],
+          [
+            "player_opp_2",
+            100.4,
+            true
+          ],
+          [
+            "player_opp_3",
+            127.9,
+            true
+          ],
+          [
+            "player_opp_4",
+            101,
+            true
+          ],
+          [
+            "player_opp_5",
+            44,
+            true
+          ]
+        ]
+      ],
+      "sameLive": true,
+      "sameBare": true,
+      "sameEvents": true,
+      "eventCount": 255,
+      "events": "f437a1e15582efa0",
+      "sameFrames": true,
+      "firstDifferentFrame": -1,
+      "n": 33
+    },
+    {
+      "seed": 145309,
+      "result": [
+        "ai",
+        13700,
+        0,
+        0.0113,
+        0,
+        1,
+        [
+          [
+            "ai_u_1",
+            0,
+            false
+          ],
+          [
+            "ai_u_2",
+            0,
+            false
+          ],
+          [
+            "ai_u_3",
+            0,
+            false
+          ],
+          [
+            "ai_u_4",
+            0,
+            false
+          ],
+          [
+            "ai_u_5",
+            0,
+            false
+          ],
+          [
+            "ai_u_6",
+            11,
+            true
+          ],
+          [
+            "player_opp_1",
+            0,
+            false
+          ],
+          [
+            "player_opp_2",
+            0,
+            false
+          ],
+          [
+            "player_opp_3",
+            0,
+            false
+          ],
+          [
+            "player_opp_4",
+            0,
+            false
+          ],
+          [
+            "player_opp_5",
+            0,
+            false
+          ],
+          [
+            "player_opp_6",
+            0,
+            false
+          ]
+        ]
+      ],
+      "sameLive": true,
+      "sameBare": true,
+      "sameEvents": true,
+      "eventCount": 244,
+      "events": "90d989464fb884a2",
+      "sameFrames": true,
+      "firstDifferentFrame": -1,
+      "n": 24
+    },
+    {
+      "seed": 145386,
+      "result": [
+        "player",
+        9150,
+        0.3824,
+        0,
+        4,
+        0,
+        [
+          [
+            "ai_u_1",
+            0,
+            false
+          ],
+          [
+            "ai_u_2",
+            0,
+            false
+          ],
+          [
+            "ai_u_3",
+            0,
+            false
+          ],
+          [
+            "ai_u_4",
+            0,
+            false
+          ],
+          [
+            "ai_u_5",
+            0,
+            false
+          ],
+          [
+            "ai_u_6",
+            0,
+            false
+          ],
+          [
+            "ai_u_7",
+            0,
+            false
+          ],
+          [
+            "player_opp_1",
+            0,
+            false
+          ],
+          [
+            "player_opp_2",
+            58,
+            true
+          ],
+          [
+            "player_opp_3",
+            92,
+            true
+          ],
+          [
+            "player_opp_4",
+            0,
+            false
+          ],
+          [
+            "player_opp_5",
+            0,
+            false
+          ],
+          [
+            "player_opp_6",
+            101,
+            true
+          ],
+          [
+            "player_opp_7",
+            197.5,
+            true
+          ]
+        ]
+      ],
+      "sameLive": true,
+      "sameBare": true,
+      "sameEvents": true,
+      "eventCount": 204,
+      "events": "08a00014da7c2c6c",
+      "sameFrames": true,
+      "firstDifferentFrame": -1,
+      "n": 16
+    },
+    {
+      "seed": 1,
+      "result": [
+        "player",
+        33800,
+        0.08,
+        0,
+        1,
+        0,
+        [
+          [
+            "a_k",
+            0,
+            false
+          ],
+          [
+            "p_k",
+            24,
+            true
+          ]
+        ]
+      ],
+      "sameLive": true,
+      "sameBare": true,
+      "sameEvents": true,
+      "eventCount": 58,
+      "events": "516ff7b2c3522b05",
+      "sameFrames": true,
+      "firstDifferentFrame": -1,
+      "n": 61
+    }
+  ],
+  "tie": {
+    "frames": [
+      [
+        600,
+        [
+          [
+            226,
+            90,
+            4,
+            3
+          ],
+          [
+            252,
+            90,
+            3,
+            3
+          ]
+        ]
+      ],
+      [
+        601,
+        [
+          [
+            223,
+            90,
+            4,
+            3
+          ],
+          [
+            249,
+            90,
+            3,
+            3
+          ]
+        ]
+      ],
+      [
+        602,
+        [
+          [
+            220,
+            90,
+            4,
+            3
+          ],
+          [
+            246,
+            90,
+            3,
+            3
+          ]
+        ]
+      ],
+      [
+        676,
+        [
+          [
+            0,
+            90,
+            4,
+            3
+          ],
+          [
+            24,
+            90,
+            3,
+            3
+          ]
+        ]
+      ]
+    ],
+    "after600": [
+      "overclock",
+      "kill"
+    ],
+    "fitnessSnapshot": {
+      "player": {
+        "initialHp": 300,
+        "remainingHp": 252,
+        "maxInitialUnitHp": 300,
+        "maxRemainingUnitHp": 252,
+        "initialCount": 1,
+        "aliveCount": 1
+      },
+      "ai": {
+        "initialHp": 300,
+        "remainingHp": 226,
+        "maxInitialUnitHp": 300,
+        "maxRemainingUnitHp": 226,
+        "initialCount": 1,
+        "aliveCount": 1
+      }
+    },
+    "winner": "player"
+  },
+  "fitness": {
+    "expected": 1.175,
+    "actual": {
+      "fitness": 1.15,
+      "hpMargin": 0.5,
+      "survivalMargin": 0.25,
+      "unitMargin": 1,
+      "won": true
+    }
+  },
+  "recovery": [
+    {
+      "input": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "hub": {
+        "controllerId": "rule_based",
+        "meanAdaptationGain": 0,
+        "meanNewInfoGain": 0,
+        "immediateSwitchDrop": 0,
+        "recoveryEpochs": 3,
+        "postSwitchMeanAdaptive": 0,
+        "postSwitchMeanFrozen": 0,
+        "postSwitchMeanPrevHistory": 0
+      }
+    },
+    {
+      "input": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1
+      ],
+      "hub": {
+        "controllerId": "rule_based",
+        "meanAdaptationGain": 0.75,
+        "meanNewInfoGain": 0.75,
+        "immediateSwitchDrop": 0.5,
+        "recoveryEpochs": null,
+        "postSwitchMeanAdaptive": 0.75,
+        "postSwitchMeanFrozen": 0,
+        "postSwitchMeanPrevHistory": 0
+      }
+    },
+    {
+      "input": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0
+      ],
+      "hub": {
+        "controllerId": "rule_based",
+        "meanAdaptationGain": 0,
+        "meanNewInfoGain": 0,
+        "immediateSwitchDrop": 1,
+        "recoveryEpochs": null,
+        "postSwitchMeanAdaptive": 0,
+        "postSwitchMeanFrozen": 0,
+        "postSwitchMeanPrevHistory": 0
+      }
+    }
+  ],
+  "fallback": {
+    "count": 400,
+    "first": "1",
+    "quotaResolved": true
+  },
+  "validator": [
+    {
+      "id": "sim_determinism",
+      "name": "Combat simulation seed determinism",
+      "category": "Simulation",
+      "status": "Passed",
+      "details": "Winner=ai, Duration=25300ms, AI_HP=30.3%",
+      "durationMs": 422.7536
+    },
+    {
+      "id": "formation_legality",
+      "name": "Opponent generator legality across Years 1–5",
+      "category": "Constraints",
+      "status": "Passed",
+      "details": "25 strategy × year deployments passed hex, capacity, and Valor bounds.",
+      "durationMs": 4.514200000000528
+    },
+    {
+      "id": "ga_trace_budget",
+      "name": "GA generation trace, overrides, and maxBattles cap",
+      "category": "Optimization",
+      "status": "Passed",
+      "details": "Generations=3, Battles=23/48, Legal=true",
+      "durationMs": 2086.5653999999995
+    },
+    {
+      "id": "pso_trace_budget",
+      "name": "PSO ring-swarm trace, hyperparameters, and budget enforcement",
+      "category": "Optimization",
+      "status": "Passed",
+      "details": "Iterations=3, Battles=30/36, Source=searched",
+      "durationMs": 2426.7780999999995
+    },
+    {
+      "id": "stats_inference",
+      "name": "Bootstrap CI, Mann-Whitney U, Holm-Bonferroni, and Cliff delta",
+      "category": "Statistics",
+      "status": "Passed",
+      "details": "CI=[0.850, 0.889], U=0, p=9.39e-4, delta=1.00",
+      "durationMs": 4.020199999999022
+    }
+  ],
+  "repeat": {
+    "hashes": [
+      "b614256b638fed59",
+      "b614256b638fed59"
+    ],
+    "actual": [
+      246,
+      246
+    ],
+    "ids": [
+      [
+        "DIAGNOSTIC_r1_e1_y1_k0_rule_based_adaptive",
+        "observation",
+        143032
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y1_k1_rule_based_adaptive",
+        "heldout_eval",
+        143225
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y1_k0_ga_only_adaptive",
+        "observation",
+        143032
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y1_k1_ga_only_adaptive",
+        "heldout_eval",
+        143225
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y1_k0_pso_only_adaptive",
+        "observation",
+        143032
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y1_k1_pso_only_adaptive",
+        "heldout_eval",
+        143225
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y1_k0_ga_pso_adaptive",
+        "observation",
+        143032
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y1_k1_ga_pso_adaptive",
+        "heldout_eval",
+        143225
+      ]
+    ],
+    "calls": [
+      [
+        "DIAGNOSTIC_r1_e1_y1_k0_ga_only_adaptive",
+        "ga",
+        [],
+        null,
+        null,
+        16
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y1_k1_ga_only_adaptive",
+        "ga",
+        [],
+        null,
+        null,
+        16
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y1_k0_pso_only_adaptive",
+        "pso",
+        [],
+        "d30d099659ae9922",
+        "0475dade78395a58",
+        46
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y1_k1_pso_only_adaptive",
+        "pso",
+        [
+          "DIAGNOSTIC_r1_e1_y1_k0_pso_only_adaptive"
+        ],
+        "d30d099659ae9922",
+        "0475dade78395a58",
+        40
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y1_k0_ga_pso_adaptive",
+        "ga",
+        [],
+        null,
+        null,
+        16
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y1_k0_ga_pso_adaptive",
+        "pso",
+        [],
+        "d30d099659ae9922",
+        "0475dade78395a58",
+        48
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y1_k1_ga_pso_adaptive",
+        "ga",
+        [],
+        null,
+        null,
+        16
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y1_k1_ga_pso_adaptive",
+        "pso",
+        [
+          "DIAGNOSTIC_r1_e1_y1_k0_ga_pso_adaptive"
+        ],
+        "d30d099659ae9922",
+        "0475dade78395a58",
+        40
+      ]
+    ],
+    "traceDuplicates": [
+      [
+        "gaGenerations",
+        0,
+        0
+      ],
+      [
+        "psoIterations",
+        12,
+        6
+      ]
+    ]
+  },
+  "isolation": {
+    "rule_based": [
+      [
+        "5b274451d027ea2e",
+        "651713a3d2e63646",
+        "ef69bb2a9efd57d9",
+        "a542d4bc87169854"
+      ],
+      [
+        "5b274451d027ea2e",
+        "651713a3d2e63646",
+        "ef69bb2a9efd57d9",
+        "a542d4bc87169854"
+      ]
+    ],
+    "ga_only": [
+      [
+        "5b274451d027ea2e",
+        "58e264f1a1ebebd6",
+        "539d357b83feed18",
+        "7b82ee8bb58264b4"
+      ],
+      [
+        "5b274451d027ea2e",
+        "d8105ccef85dbe3c",
+        "539d357b83feed18",
+        "7b82ee8bb58264b4"
+      ]
+    ],
+    "pso_only": [
+      [
+        "d30d099659ae9922",
+        "651713a3d2e63646",
+        "ef69bb2a9efd57d9",
+        "41c72831757b9a72"
+      ],
+      [
+        "d30d099659ae9922",
+        "651713a3d2e63646",
+        "ef69bb2a9efd57d9",
+        "41c72831757b9a72"
+      ]
+    ],
+    "ga_pso": [
+      [
+        "d30d099659ae9922",
+        "1742e4e1225c5e25",
+        "539d357b83feed18",
+        "19e3a9e7d8c55e5d"
+      ],
+      [
+        "d30d099659ae9922",
+        "d8105ccef85dbe3c",
+        "539d357b83feed18",
+        "19e3a9e7d8c55e5d"
+      ]
+    ]
+  },
+  "boundary": {
+    "fresh": [],
+    "resumed": [
+      "DIAGNOSTIC_r1_e1_y1_k0_pso_only_adaptive"
+    ]
+  },
+  "scale": {
+    "matches": 0,
+    "hub": [
+      0.3333333333333333
+    ],
+    "rows": [
+      [
+        "rule_based",
+        5,
+        3,
+        3,
+        3,
+        1,
+        0,
+        "scalability",
+        0.42170000000623986,
+        50.346700000001874,
+        "player"
+      ],
+      [
+        "rule_based",
+        5,
+        5,
+        5,
+        5,
+        1,
+        0,
+        "scalability",
+        0.7732000000032713,
+        77.04929999999877,
+        "ai"
+      ],
+      [
+        "rule_based",
+        5,
+        7,
+        7,
+        7,
+        1,
+        0,
+        "scalability",
+        1.005700000001525,
+        77.4351999999999,
+        "player"
+      ],
+      [
+        "pso_only",
+        5,
+        3,
+        3,
+        3,
+        1,
+        0,
+        "scalability",
+        5381.465000000004,
+        98.95790000000125,
+        "player"
+      ],
+      [
+        "pso_only",
+        5,
+        5,
+        5,
+        5,
+        1,
+        0,
+        "scalability",
+        5645.6437000000005,
+        206.13759999999456,
+        "ai"
+      ],
+      [
+        "pso_only",
+        5,
+        7,
+        7,
+        7,
+        1,
+        0,
+        "scalability",
+        9859.742199999993,
+        148.60580000000482,
+        "ai"
+      ],
+      [
+        "ga_pso",
+        5,
+        3,
+        3,
+        3,
+        1,
+        0,
+        "scalability",
+        2784.503700000001,
+        35.174299999998766,
+        "player"
+      ],
+      [
+        "ga_pso",
+        5,
+        5,
+        5,
+        5,
+        1,
+        0,
+        "scalability",
+        5877.848800000007,
+        52.18319999999949,
+        "ai"
+      ],
+      [
+        "ga_pso",
+        5,
+        7,
+        7,
+        7,
+        1,
+        0,
+        "scalability",
+        14279.768800000005,
+        157.38180000000284,
+        "player"
+      ]
+    ],
+    "calls": [
+      [
+        "DIAGNOSTIC_r1_e1_y5_k3_pso_only_adaptive",
+        "d30d099659ae9922",
+        {
+          "3/3/1": 44,
+          "7/7/3": 18
+        }
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y5_k5_pso_only_adaptive",
+        "d30d099659ae9922",
+        {
+          "5/5/1": 30,
+          "7/7/3": 6
+        }
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y5_k7_pso_only_adaptive",
+        "d30d099659ae9922",
+        {
+          "7/7/1": 34,
+          "7/7/3": 6
+        }
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y5_k3_ga_pso_adaptive",
+        null,
+        {
+          "3/3/1": 16
+        }
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y5_k3_ga_pso_adaptive",
+        "d30d099659ae9922",
+        {
+          "3/3/1": 30,
+          "7/7/3": 6
+        }
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y5_k5_ga_pso_adaptive",
+        null,
+        {
+          "5/5/1": 16
+        }
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y5_k5_ga_pso_adaptive",
+        "d30d099659ae9922",
+        {
+          "5/5/1": 36,
+          "7/7/3": 6
+        }
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y5_k7_ga_pso_adaptive",
+        null,
+        {
+          "7/7/1": 16
+        }
+      ],
+      [
+        "DIAGNOSTIC_r1_e1_y5_k7_ga_pso_adaptive",
+        "d30d099659ae9922",
+        {
+          "7/7/1": 44,
+          "7/7/3": 18
+        }
+      ]
+    ]
+  }
+}

@@ -1,9 +1,25 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { GameApp } from './game/GameApp';
+import { preloadScreenAssets } from './game/components/unitSprites';
 import {
   describeFrameworkError, FRAMEWORK_DIAGNOSTICS_EVENT, FRAMEWORK_ERROR_EVENT, initializeFramework,
   runtimeDiagnostics, type FrameworkDiagnostics,
 } from './game/engine/framework/runtime';
+
+const ResearchWorkbench = lazy(async () => {
+  try {
+    const { ResearchWorkbench } = await import('./research/ui/ResearchWorkbench');
+    return { default: ResearchWorkbench };
+  } catch (firstError) {
+    if (import.meta.env.DEV) {
+      const mod = (await import(
+        /* @vite-ignore */ `/src/research/ui/ResearchWorkbench.tsx?retry=${Date.now()}`
+      )) as typeof import('./research/ui/ResearchWorkbench');
+      return { default: mod.ResearchWorkbench };
+    }
+    throw firstError;
+  }
+});
 
 interface Diagnostics {
   local?: FrameworkDiagnostics;
@@ -14,6 +30,16 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string>();
   const [diagnostics, setDiagnostics] = useState<Diagnostics>({});
+  const [researchMode, setResearchMode] = useState<boolean>(
+    () => new URLSearchParams(window.location.search).get('mode') === 'research'
+  );
+
+  useEffect(() => {
+    if (researchMode) {
+      void preloadScreenAssets('BATTLE');
+    }
+  }, [researchMode]);
+
   useEffect(() => {
     let mounted = true;
     const failed = (event: Event) => setError((event as CustomEvent<string>).detail);
@@ -56,7 +82,17 @@ export default function App() {
         <summary>Runtime diagnostics</summary>
         <pre className="max-h-[50vh] overflow-auto">{JSON.stringify(diagnostics, null, 2)}</pre>
       </details>}
-      {ready ? <GameApp /> : !error && <p role="status" className="p-4">Initializing WebAssembly…</p>}
+      {ready ? (
+        researchMode ? (
+          <Suspense fallback={<p role="status" className="p-4 text-slate-300">Loading Research Workbench…</p>}>
+            <ResearchWorkbench onExit={() => setResearchMode(false)} />
+          </Suspense>
+        ) : (
+          <GameApp onOpenResearch={() => setResearchMode(true)} />
+        )
+      ) : (
+        !error && <p role="status" className="p-4">Initializing Magic &amp; Machines…</p>
+      )}
     </div>
   );
 }

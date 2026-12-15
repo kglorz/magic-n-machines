@@ -1,0 +1,260 @@
+{
+  "mismatchRows": 0,
+  "nonReviewMismatchByColumn": [
+    0,
+    0,
+    0,
+    0,
+    32,
+    0,
+    14,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "reviewBattles": [
+    60,
+    148
+  ],
+  "mismatchedOpponents": 0,
+  "overs": 18,
+  "repair": {
+    "before": [
+      "OVER_SPACE",
+      "OVER_VALOR",
+      "DUPLICATE_ID",
+      "INVALID_ZONE",
+      "SHARED_HEX"
+    ],
+    "after": [],
+    "repaired": [
+      {
+        "classId": "knight",
+        "id": "ai_u_1",
+        "tier": 2,
+        "q": 6,
+        "r": 2
+      },
+      {
+        "classId": "knight",
+        "id": "ai_u_2",
+        "tier": 1,
+        "q": 7,
+        "r": 0
+      },
+      {
+        "classId": "knight",
+        "id": "ai_u_3",
+        "tier": 1,
+        "q": 7,
+        "r": 1
+      },
+      {
+        "classId": "knight",
+        "id": "ai_u_4",
+        "tier": 1,
+        "q": 8,
+        "r": 0
+      }
+    ]
+  },
+  "swarm": {
+    "draws": 10,
+    "positions": [
+      0.8,
+      0.6000000000000001,
+      0.7,
+      0.5,
+      0.1
+    ],
+    "velocities": [
+      -0.2,
+      0.2,
+      0,
+      0.2,
+      0
+    ]
+  },
+  "gaOverrides": [
+    {
+      "calls": [
+        68,
+        78
+      ],
+      "rows": [
+        [
+          "DIAGNOSTIC_ga_r1_e1_y1_ga_only_adaptive_g1",
+          0.7,
+          0.75,
+          0.8250566105730898,
+          "68e3a13d7a386215"
+        ],
+        [
+          "DIAGNOSTIC_ga_r1_e1_y1_ga_only_adaptive_g2",
+          0.7,
+          0.75,
+          0.8250566105730898,
+          "ffc3876ea6cff720"
+        ],
+        [
+          "DIAGNOSTIC_ga_r1_e1_y1_ga_only_adaptive_g1",
+          0.7,
+          0.75,
+          0.8268062647009866,
+          "b0fd427d4980b5c4"
+        ],
+        [
+          "DIAGNOSTIC_ga_r1_e1_y1_ga_only_adaptive_g2",
+          0.7,
+          0.75,
+          1.0283890494357255,
+          "9814a91f1c87f759"
+        ]
+      ]
+    },
+    {
+      "calls": [
+        68,
+        76
+      ],
+      "rows": [
+        [
+          "DIAGNOSTIC_ga_r1_e1_y1_ga_only_adaptive_g1",
+          0.05,
+          0.05,
+          0.8250566105730898,
+          "68e3a13d7a386215"
+        ],
+        [
+          "DIAGNOSTIC_ga_r1_e1_y1_ga_only_adaptive_g2",
+          0.95,
+          0.05,
+          0.8250566105730898,
+          "86bbe0c06a729ed4"
+        ],
+        [
+          "DIAGNOSTIC_ga_r1_e1_y1_ga_only_adaptive_g1",
+          0.05,
+          0.05,
+          0.8268062647009866,
+          "b0fd427d4980b5c4"
+        ],
+        [
+          "DIAGNOSTIC_ga_r1_e1_y1_ga_only_adaptive_g2",
+          0.05,
+          0.05,
+          0.9260468764327684,
+          "4a2e6ad41492f313"
+        ]
+      ]
+    }
+  ],
+  "rulePostStrategy": "tank_heavy",
+  "rule": [
+    [
+      1,
+      0,
+      0,
+      0
+    ],
+    [
+      2,
+      0,
+      0,
+      0
+    ],
+    [
+      3,
+      0,
+      0,
+      0
+    ],
+    [
+      4,
+      1,
+      0,
+      1
+    ],
+    [
+      5,
+      1,
+      0,
+      1
+    ],
+    [
+      6,
+      0,
+      0,
+      0
+    ]
+  ],
+  "zeroConf": {
+    "n": 0,
+    "mean": 0,
+    "sd": 0,
+    "median": 0,
+    "q1": 0,
+    "q3": 0,
+    "iqr": 0,
+    "min": 0,
+    "max": 0,
+    "ciLow": 0,
+    "ciHigh": 0
+  },
+  "unpaired": [
+    {
+      "pairedDifferences": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "hub": [
+        {
+          "a": "rule_based",
+          "b": "ga_only",
+          "meanDiff": -0.25,
+          "uStatistic": 4.5,
+          "pValueRaw": 0.3778215654672197,
+          "pValueHolm": 0.3778215654672197,
+          "significant": false,
+          "cliffsDelta": -0.4375,
+          "effectMagnitude": "medium"
+        }
+      ]
+    },
+    {
+      "pairedDifferences": [
+        1,
+        0.5,
+        0,
+        -0.5
+      ],
+      "hub": [
+        {
+          "a": "rule_based",
+          "b": "ga_only",
+          "meanDiff": -0.25,
+          "uStatistic": 4.5,
+          "pValueRaw": 0.3778215654672197,
+          "pValueHolm": 0.3778215654672197,
+          "significant": false,
+          "cliffsDelta": -0.4375,
+          "effectMagnitude": "medium"
+        }
+      ]
+    }
+  ],
+  "workload": {
+    "totalMatches": 12,
+    "minGameplayBattles": 36,
+    "maxGameplayBattles": 60,
+    "estimatedOptimizationBattles": 1478,
+    "estimatedTotalSimulations": 1526,
+    "estimatedStorageKb": 199
+  }
+}

@@ -18,7 +18,7 @@ export interface FrameworkDiagnostics {
   rulesVersion: number;
   battlefieldVersion: number;
   mode: 'threads' | 'single';
-  backends: Record<'ga' | 'pso' | 'combat' | 'fitness' | 'epoch', 'cpp-wasm'>;
+  backends: Record<'ga' | 'pso' | 'combat' | 'fitness' | 'epoch', 'cpp-wasm' | 'ts-fallback'>;
   calls: Record<string, number>;
   compatibilityReason?: string;
 }
@@ -36,6 +36,7 @@ export interface RawBattle extends Omit<BattleResult, 'logs' | 'snapshots' | 'fi
   frames?: Float64Array;
   events?: Float64Array;
   nativeFitness: Record<Team, BattleFitnessScore>;
+  tsProjected?: BattleResult & { nativeFitness: Record<Team, BattleFitnessScore> };
 }
 
 export interface FrameBatch {
@@ -101,9 +102,24 @@ function moduleBase(mode: FrameworkDiagnostics['mode'], root?: URL) {
   return new URL(`framework/${mode}/`, base);
 }
 
+async function hasModuleEntry(entry: string): Promise<boolean> {
+  if (entry.startsWith('file:')) return true;
+  if (typeof fetch !== 'function') return true;
+  try {
+    const res = await fetch(entry, { method: 'HEAD' });
+    const ct = res.headers.get('content-type') ?? '';
+    return res.ok && !ct.includes('text/html');
+  } catch {
+    return false;
+  }
+}
+
 async function load(mode: FrameworkDiagnostics['mode'], root?: URL): Promise<NativeFramework> {
   const base = moduleBase(mode, root);
   const entry = new URL('mnm_browser.mjs', base).href;
+  if (!(await hasModuleEntry(entry))) {
+    throw new FrameworkError(`WebAssembly module not present at ${entry}`);
+  }
   const { default: factory } = await import(/* @vite-ignore */ entry) as { default: Factory };
   const loaded = await factory({ locateFile: file => new URL(file, base).href, mainScriptUrlOrBlob: entry });
   const info = loaded.diagnostics();
@@ -129,9 +145,13 @@ export function initializeFramework(preferThreads = false, root?: URL): Promise<
       engine = await load('single', root);
       return engine;
     } catch (error) {
-      const threadError = compatibilityReason ? ` ${compatibilityReason}` : '';
-      throw new FrameworkError(`WebAssembly initialization failed for Magic & Machines.${threadError} ${describeFrameworkError(error)}`,
-        { cause: error });
+      const wasmNote = describeFrameworkError(error);
+      compatibilityReason = compatibilityReason
+        ? `${compatibilityReason} Using TypeScript engine fallback.`
+        : `${wasmNote} Using TypeScript engine fallback.`;
+      const { createTsFramework } = await import('./tsFramework');
+      engine = createTsFramework();
+      return engine;
     }
   })();
   return initialization;

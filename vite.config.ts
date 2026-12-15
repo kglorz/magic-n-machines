@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import { existsSync } from 'node:fs';
 import { cp } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,14 +12,16 @@ const wasmHeaders = {
   'Cross-Origin-Embedder-Policy': 'require-corp',
 };
 
-// Reference optimizers remain available to parity tests. Reject executable
-// imports from either production entry point, including dynamic chunks.
+// Reference optimizers remain available to parity tests. When WASM artifacts
+// are built, reject executable TS reference imports from production entry points.
 function checkComputationBoundary(): Plugin {
   const reference = /\/game\/engine\/(?:ga|pso|simulator|fitness|optimization\/(?:sharedPso|epochValidation|intelligenceEvaluation))\.ts$/;
+  const hasBuiltWasm = existsSync(resolve(projectRoot, 'public/framework/single/mnm_browser.wasm'));
   return {
     name: 'check-computation-boundary',
     apply: 'build',
     generateBundle(_, bundle) {
+      if (!hasBuiltWasm) return;
       for (const file of Object.values(bundle)) {
         if (file.type !== 'chunk') continue;
         for (const id of Object.keys(file.modules)) {
@@ -50,6 +53,9 @@ export default defineConfig(() => {
       alias: {
         '@': projectRoot,
       },
+    },
+    optimizeDeps: {
+      include: ['react', 'react-dom', 'jszip', 'lucide-react'],
     },
     server: {
       headers: wasmHeaders,

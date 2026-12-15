@@ -107,7 +107,7 @@ function dropDifficultyTier(d: Difficulty): Difficulty {
   return 'easy';
 }
 
-export function GameApp() {
+export function GameApp({ onOpenResearch }: { onOpenResearch?: () => void } = {}) {
   const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
   const [saveSlots, setSaveSlots] = useState<Record<SaveSlotId, SaveSlotSummary>>(() => loadSaveSlots());
   const [savedSnapshot, setSavedSnapshot] = useState<CampaignState | null>(() => loadCampaignState());
@@ -1400,6 +1400,7 @@ export function GameApp() {
             onOpenSettings={() => setSettingsOpen(true)}
             onOpenHelp={() => setHelpOpen(true)}
             onWatchPrologue={() => setPrologueSession({ mode: 'manual' })}
+            onOpenResearch={onOpenResearch}
             onChangeDifficulty={(difficulty) => updateSettings({ difficulty })}
           />
         </div>

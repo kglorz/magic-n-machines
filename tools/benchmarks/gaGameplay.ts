@@ -1,4 +1,4 @@
-﻿import { resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { initializeFramework } from '../../src/game/engine/framework/runtime';
 import { benchmarkScenario } from '../../src/game/engine/optimization/benchmarkScenarios';

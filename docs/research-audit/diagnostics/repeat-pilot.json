@@ -1,0 +1,563 @@
+{
+  "hardware": [
+    "11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz",
+    8,
+    8362713088,
+    "10.0.26300",
+    "v24.16.0"
+  ],
+  "cfg": {
+    "id": "DIAGNOSTIC",
+    "name": "Pilot Pipeline Verification",
+    "description": "Small rapid end-to-end pilot preset (2 runs × 8 epochs across all 4 controllers with adaptive switch at epoch 5) to verify telemetry, checkpoints, and throughput before full runs.",
+    "researchObjective": "Validate complete pipeline integrity and calibrate runtime estimates using real measured simulation throughput.",
+    "experimentType": "pilot",
+    "controllers": [
+      "rule_based",
+      "ga_only",
+      "pso_only",
+      "ga_pso"
+    ],
+    "independentRuns": 1,
+    "epochsPerRun": 3,
+    "evaluationMatchesPerEpoch": 4,
+    "baseSeed": 42001,
+    "difficulty": "normal",
+    "opponentStrategy": "balanced",
+    "opponentController": "basic",
+    "switchingSchedule": [
+      {
+        "startEpoch": 1,
+        "endEpoch": 1,
+        "strategyId": "balanced"
+      },
+      {
+        "startEpoch": 2,
+        "endEpoch": 3,
+        "strategyId": "assassin_heavy"
+      }
+    ],
+    "yearConditions": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "scalabilityArmySizes": [
+      3,
+      5,
+      7
+    ],
+    "gaParams": {
+      "mutationRate": 0.7,
+      "crossoverRate": 0.75,
+      "deterministicSearch": true,
+      "populationSizeOverride": 8
+    },
+    "psoParams": {
+      "inertiaStart": 0.86,
+      "inertiaEnd": 0.44,
+      "cognitiveCoeff": 1.5,
+      "socialCoeff": 1.5,
+      "deterministicSearch": true,
+      "swarmSizeOverride": 8
+    },
+    "budget": {
+      "design": "equal_component",
+      "ruleBasedTotal": 0,
+      "gaOnlyGa": 48,
+      "psoOnlyPso": 48,
+      "gaPsoGa": 48,
+      "gaPsoPso": 48,
+      "validationReserve": 16
+    },
+    "concurrency": 1,
+    "loggingLevel": "DETAILED",
+    "checkpointFrequencyRuns": 1,
+    "confidenceLevel": 0.95,
+    "bootstrapResamples": 2000,
+    "recoveryThreshold": {
+      "targetFractionOfPreSwitch": 0.9,
+      "consecutiveWindows": 3,
+      "rollingWindowSize": 5
+    },
+    "executionMode": "headless",
+    "visualPlaybackSpeed": 2,
+    "createdAt": 1797329849168
+  },
+  "elapsed": 77592.2813,
+  "actual": 3524,
+  "simsPerSecond": 45.41688865126846,
+  "preExport": {
+    "rss": 152498176,
+    "heapTotal": 98975744,
+    "heapUsed": 34910232,
+    "external": 3290248,
+    "arrayBuffers": 1078525
+  },
+  "maxRSSKiB": 184828,
+  "compactBytes": 2226316,
+  "zipBytes": 3832931,
+  "jsonBytes": 3789478,
+  "hashes": [
+    "8029d6b1229bc8b6",
+    "8029d6b1229bc8b6",
+    "8029d6b1229bc8b6"
+  ],
+  "csv": {
+    "matches": {
+      "rows": 28,
+      "fields": 19,
+      "widthErrors": 0,
+      "duplicates": 0,
+      "mismatchedRows": 0
+    },
+    "battles": {
+      "rows": 100,
+      "fields": 36,
+      "widthErrors": 0,
+      "duplicates": 0,
+      "mismatchedRows": 0
+    },
+    "adaptation_snapshots": {
+      "rows": 12,
+      "fields": 14,
+      "widthErrors": 0,
+      "duplicates": 0,
+      "mismatchedRows": 0
+    },
+    "ga_generations": {
+      "rows": 32,
+      "fields": 23,
+      "widthErrors": 0,
+      "duplicates": 0,
+      "mismatchedRows": 0
+    },
+    "pso_iterations": {
+      "rows": 72,
+      "fields": 18,
+      "widthErrors": 0,
+      "duplicates": 0,
+      "mismatchedRows": 0
+    }
+  },
+  "metrics": {
+    "rule_based": {
+      "wins": 2,
+      "n": 3,
+      "hub": [
+        0.6666666666666666
+      ],
+      "year": [
+        [
+          2,
+          3
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "gainsPP": [
+        0,
+        0
+      ],
+      "summary": {
+        "controllerId": "rule_based",
+        "meanAdaptationGain": 0,
+        "meanNewInfoGain": 0,
+        "immediateSwitchDrop": -1,
+        "recoveryEpochs": null,
+        "postSwitchMeanAdaptive": 1,
+        "postSwitchMeanFrozen": 1,
+        "postSwitchMeanPrevHistory": 1
+      }
+    },
+    "ga_only": {
+      "wins": 3,
+      "n": 3,
+      "hub": [
+        1
+      ],
+      "year": [
+        [
+          3,
+          3
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "gainsPP": [
+        0,
+        0
+      ],
+      "summary": {
+        "controllerId": "ga_only",
+        "meanAdaptationGain": 0,
+        "meanNewInfoGain": 0,
+        "immediateSwitchDrop": 0,
+        "recoveryEpochs": null,
+        "postSwitchMeanAdaptive": 1,
+        "postSwitchMeanFrozen": 1,
+        "postSwitchMeanPrevHistory": 1
+      }
+    },
+    "pso_only": {
+      "wins": 3,
+      "n": 3,
+      "hub": [
+        1
+      ],
+      "year": [
+        [
+          1,
+          3
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "gainsPP": [
+        0,
+        0
+      ],
+      "summary": {
+        "controllerId": "pso_only",
+        "meanAdaptationGain": 0,
+        "meanNewInfoGain": 0,
+        "immediateSwitchDrop": 0,
+        "recoveryEpochs": null,
+        "postSwitchMeanAdaptive": 1,
+        "postSwitchMeanFrozen": 1,
+        "postSwitchMeanPrevHistory": 1
+      }
+    },
+    "ga_pso": {
+      "wins": 3,
+      "n": 3,
+      "hub": [
+        1
+      ],
+      "year": [
+        [
+          3,
+          3
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "gainsPP": [
+        0,
+        0
+      ],
+      "summary": {
+        "controllerId": "ga_pso",
+        "meanAdaptationGain": 0,
+        "meanNewInfoGain": 0,
+        "immediateSwitchDrop": 0,
+        "recoveryEpochs": null,
+        "postSwitchMeanAdaptive": 1,
+        "postSwitchMeanFrozen": 1,
+        "postSwitchMeanPrevHistory": 1
+      }
+    }
+  },
+  "invalid": [
+    [
+      "DIAGNOSTIC_r1_e2_y3_k0_rule_based_frozen",
+      "ai",
+      "OVER_VALOR"
+    ],
+    [
+      "DIAGNOSTIC_r1_e2_y4_k0_pso_only_frozen",
+      "ai",
+      "OVER_VALOR"
+    ],
+    [
+      "DIAGNOSTIC_r1_e3_y3_k0_rule_based_frozen",
+      "ai",
+      "OVER_VALOR"
+    ],
+    [
+      "DIAGNOSTIC_r1_e3_y4_k0_pso_only_frozen",
+      "ai",
+      "OVER_VALOR"
+    ]
+  ],
+  "stats": {
+    "status": "completed",
+    "activeExperimentId": "DIAGNOSTIC",
+    "activeExperimentName": "Pilot Pipeline Verification",
+    "currentRun": 1,
+    "totalRuns": 1,
+    "currentEpoch": 3,
+    "totalEpochs": 3,
+    "currentYear": 3,
+    "currentController": null,
+    "completedRuns": 1,
+    "completedEpochs": 3,
+    "completedMatches": 28,
+    "completedYearBattles": 100,
+    "gaTrainingSimulations": 1536,
+    "psoTrainingSimulations": 1040,
+    "validationSimulations": 848,
+    "observationSimulations": 0,
+    "evaluationSimulations": 100,
+    "failedSimulations": 0,
+    "totalSimulatedBattles": 3524,
+    "elapsedMs": 77591,
+    "estimatedRemainingMs": 0,
+    "simulationsPerSecond": 45.41765954054524
+  },
+  "matches": {
+    "adaptive": 12,
+    "frozen": 8,
+    "previous_history": 8
+  },
+  "kinds": {
+    "gameplay": 100
+  },
+  "counts": {
+    "ga": 32,
+    "review": 10,
+    "pso": 36
+  },
+  "mismatchedCalls": 0,
+  "reviews": [
+    [
+      16,
+      16,
+      "deadline"
+    ],
+    [
+      16,
+      16,
+      "deadline"
+    ],
+    [
+      16,
+      16,
+      "deadline"
+    ],
+    [
+      15,
+      15,
+      "deadline"
+    ],
+    [
+      14,
+      14,
+      "deadline"
+    ],
+    [
+      13,
+      13,
+      "deadline"
+    ],
+    [
+      16,
+      16,
+      "deadline"
+    ],
+    [
+      15,
+      15,
+      "deadline"
+    ],
+    [
+      13,
+      13,
+      "deadline"
+    ],
+    [
+      14,
+      14,
+      "deadline"
+    ]
+  ],
+  "wrongSize": 0,
+  "branches": {
+    "1_rule_based": {
+      "frozen": {
+        "history": [
+          1,
+          1,
+          1
+        ],
+        "intel": "ef69bb2a9efd57d9",
+        "tactics": "d30d099659ae9922",
+        "previous": "ee523a78804f9d48",
+        "frozen": [
+          "1",
+          "2",
+          "3"
+        ]
+      },
+      "previous_history": {
+        "history": [
+          1,
+          1,
+          1
+        ],
+        "intel": "ef69bb2a9efd57d9",
+        "tactics": "d30d099659ae9922",
+        "previous": "4be72e3c97a2a3ae",
+        "frozen": []
+      }
+    },
+    "1_ga_only": {
+      "frozen": {
+        "history": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "intel": "539d357b83feed18",
+        "tactics": "d30d099659ae9922",
+        "previous": "99da8f98870f6798",
+        "frozen": [
+          "1",
+          "2",
+          "3",
+          "4"
+        ]
+      },
+      "previous_history": {
+        "history": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "intel": "539d357b83feed18",
+        "tactics": "d30d099659ae9922",
+        "previous": "c6de55f411eaed8a",
+        "frozen": []
+      }
+    },
+    "1_pso_only": {
+      "frozen": {
+        "history": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "intel": "ef69bb2a9efd57d9",
+        "tactics": "d30d099659ae9922",
+        "previous": "a573e7c8a8d1cfdf",
+        "frozen": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "previous_history": {
+        "history": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "intel": "ef69bb2a9efd57d9",
+        "tactics": "d30d099659ae9922",
+        "previous": "b94a9c8d36aaab0d",
+        "frozen": []
+      }
+    },
+    "1_ga_pso": {
+      "frozen": {
+        "history": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "intel": "539d357b83feed18",
+        "tactics": "e1ac3c21f4c5ec5f",
+        "previous": "5a022069276f4d1b",
+        "frozen": [
+          "1",
+          "2",
+          "3",
+          "4"
+        ]
+      },
+      "previous_history": {
+        "history": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "intel": "539d357b83feed18",
+        "tactics": "527763849a1647f2",
+        "previous": "1936f7a681c9e556",
+        "frozen": []
+      }
+    }
+  },
+  "gaRows": 32,
+  "psoRows": 72,
+  "psoUpdates": 18,
+  "gaChanged": 22
+}

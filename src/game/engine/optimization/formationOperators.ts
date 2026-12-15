@@ -22,9 +22,10 @@ function nearestFree(origin: AxialCoord, occupied: Set<string>): AxialCoord | un
   return free[0];
 }
 
-export function repairFormation(raw: readonly PlacedUnit[], spaceCap: number, valorCap: number, rng: SeededRNG): PlacedUnit[] {
+export function repairFormation(raw: readonly PlacedUnit[], spaceCap: number, valorCap: number, rng: SeededRNG, onRepaired?: () => void): PlacedUnit[] {
   const cap = Math.max(0, Math.min(spaceCap, aiHexes.length));
   const units = raw.slice(0, cap).map(u=>({...u}));
+  let repaired = units.length !== raw.length;
   const used = new Set<string>();
   const relocate: PlacedUnit[] = [];
   for (const u of units) {
@@ -41,6 +42,7 @@ export function repairFormation(raw: readonly PlacedUnit[], spaceCap: number, va
     u.q = spot.q;
     u.r = spot.r;
     used.add(hexKey(u.q, u.r));
+    repaired = true;
   }
   while(units.length<cap) {
     const spot=nearestFree(aiDeploymentCenter,used); if(!spot) break;
@@ -48,6 +50,7 @@ export function repairFormation(raw: readonly PlacedUnit[], spaceCap: number, va
     const affinity = units.length && rng.chance(0.45) ? CLASS_DEFS[units[units.length-1].classId].tags : [];
     const matches=UNIT_CLASS_IDS.filter(c=>affinity.some(t=>CLASS_DEFS[c].tags.includes(t)));
     units.push({id:'',classId:matches.length?rng.pick(matches):rng.pick(UNIT_CLASS_IDS),tier:1,q:spot.q,r:spot.r});
+    repaired = true;
   }
   while(getInvestedValor(units)>valorCap) {
     const upgraded=units.filter(u=>u.tier>1);
@@ -55,7 +58,9 @@ export function repairFormation(raw: readonly PlacedUnit[], spaceCap: number, va
     // Downgrade least-supported units first; deterministic tie by ID/position.
     upgraded.sort((a,b)=>a.tier-b.tier || a.r-b.r || a.q-b.q);
     upgraded[0].tier=(upgraded[0].tier-1) as Tier;
+    repaired = true;
   }
+  if (repaired) onRepaired?.();
   return units.sort(compareFormationUnits)
     .map((u,i)=>({...u,id:`ai_u_${i+1}`}));
 }
@@ -145,7 +150,7 @@ export function syntheticPlayerFormation(classes:UnitClassId[],spaceCap:number,v
   return canonicalPlayerFormation(placeTemplate(roster, 'player', spaceCap, valorCap, rng, variant));
 }
 
-export function crossoverFormations(a:PlacedUnit[],b:PlacedUnit[],space:number,valor:number,rng:SeededRNG):PlacedUnit[] {
+export function crossoverFormations(a:PlacedUnit[],b:PlacedUnit[],space:number,valor:number,rng:SeededRNG,onRepaired?:()=>void):PlacedUnit[] {
   const mode=rng.next(); let units:PlacedUnit[];
   if(mode<0.4) {
     const split = rng.int(0, 2);
@@ -161,10 +166,10 @@ export function crossoverFormations(a:PlacedUnit[],b:PlacedUnit[],space:number,v
   }
   const unique=new Map<string,PlacedUnit>();
   units.forEach(u=>{const k=`${u.classId}:${u.q},${u.r}`;if(!unique.has(k))unique.set(k,{...u});});
-  return repairFormation([...unique.values()],space,valor,rng);
+  return repairFormation([...unique.values()],space,valor,rng,onRepaired);
 }
 
-export function mutateFormation(input:PlacedUnit[],space:number,valor:number,rng:SeededRNG):PlacedUnit[] {
+export function mutateFormation(input:PlacedUnit[],space:number,valor:number,rng:SeededRNG,onRepaired?:()=>void):PlacedUnit[] {
   const a=input.map(u=>({...u})); if(!a.length)return randomFormation(space,valor,rng);
   const roll=rng.next(); const target=rng.pick(a);
   if(roll<.20) {
@@ -192,5 +197,5 @@ export function mutateFormation(input:PlacedUnit[],space:number,valor:number,rng
     const canMove=group.every(unit=>isHexInTeamZone(unit.q+dq,unit.r+dr,'ai')&&!occupied.has(hexKey(unit.q+dq,unit.r+dr)));
     if(canMove)group.forEach(unit=>{unit.q+=dq;unit.r+=dr;});
   } else target.tier=(target.tier===3?1:target.tier+1) as Tier;
-  return repairFormation(a,space,valor,rng);
+  return repairFormation(a,space,valor,rng,onRepaired);
 }

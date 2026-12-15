@@ -4,7 +4,7 @@ import { BATTLEFIELD_CONFIG, deploymentDepth, deploymentHex, hexDistance } from 
 import { advanceRingSwarm } from './particleSwarm';
 import { SeededRNG, makeSeedList } from '../rng';
 import { runBattleSimulation } from '../simulator';
-import type { ClassPSOProfile, Difficulty, PlacedUnit, PSOProgress, PSOResultPayload, Team, YearLog } from '../types';
+import type { ClassPSOProfile, Difficulty, PlacedUnit, PSOProgress, PSOResultPayload, Team, UnitClassId, YearLog } from '../types';
 import { benchmarkScenario } from './benchmarkScenarios';
 import { alternativeProfile, clamp01, getDeployedClasses, profileToVector, vectorToProfile } from './tacticalProfile';
 import {
@@ -38,6 +38,31 @@ export const SHARED_PROMOTION_THRESHOLDS: SharedPromotionThresholds = {
   minimumSamples: 8, fitnessGain: 0.02, maxSideFitnessLoss: 0.16, maxContextFitnessLoss: 0.28,
 };
 
+export interface PSOResearchIterationTrace {
+  iteration: number;
+  swarmSize: number;
+  inertiaWeight: number;
+  cognitiveCoeff: number;
+  socialCoeff: number;
+  globalBestFitness: number;
+  meanSwarmFitness: number;
+  swarmDiversity: number;
+  activeClasses: UnitClassId[];
+  bestProfile: ClassPSOProfile;
+  previousProfile: ClassPSOProfile;
+  particles: Array<{
+    index: number;
+    position: number[];
+    velocity: number[];
+    pBestPosition: number[];
+    pBestFitness: number;
+    pBestWins: number;
+    currentFitness: number;
+  }>;
+  executionMs: number;
+  battlesSimulated: number;
+}
+
 export interface SharedPSOOptions extends Omit<SharedScenario, 'id'> {
   seed: number;
   difficulty: Difficulty;
@@ -56,6 +81,17 @@ export interface SharedPSOOptions extends Omit<SharedScenario, 'id'> {
   promotion?: Partial<SharedPromotionThresholds>;
   shouldCancel?: () => boolean;
   onProgress?: (progress: PSOProgress) => void;
+  researchOverrides?: {
+    swarmSize?: number;
+    iterations?: number;
+    inertiaStart?: number;
+    inertiaEnd?: number;
+    cognitiveCoeff?: number;
+    socialCoeff?: number;
+  };
+  researchTrace?: {
+    onIteration?: (trace: PSOResearchIterationTrace) => void;
+  };
 }
 
 type StopReason = 'completed' | 'deadline' | 'evaluation_budget' | 'stagnation' | 'insufficient' | 'disabled' | 'cancelled';
@@ -429,8 +465,9 @@ export function runSharedPSO(options: SharedPSOOptions): PSOResultPayload {
     3 * (match.length + match.length / 2)) : 2 * match.length;
   const trainingLimit = Math.max(diagnostics.battles, maxBattles - reserveMatch - (reserveReview ? persistentCost : 0));
   const beforeTraining = diagnostics.battles;
-  const swarmSize = Math.max(2, Math.min(options.difficulty === 'hard' ? 5 : 4,
-    Math.floor((trainingLimit - beforeTraining) / (2 * training.length))));
+  const swarmSize = options.researchOverrides?.swarmSize != null
+    ? Math.max(2, Math.min(options.researchOverrides.swarmSize, Math.max(2, Math.floor((trainingLimit - beforeTraining) / (2 * training.length)))))
+    : Math.max(2, Math.min(options.difficulty === 'hard' ? 5 : 4, Math.floor((trainingLimit - beforeTraining) / (2 * training.length))));
   add(base);
   if (warm) add(profileToVector(warm.profile, activeClasses));
   add(profileToVector(fixed, activeClasses));
@@ -441,7 +478,13 @@ export function runSharedPSO(options: SharedPSOOptions): PSOResultPayload {
     pos: [...pos], vel: pos.map(() => (rng.next() - 0.5) * 0.28),
     pBestPos: [...pos], pBestFit: -Infinity, pBestWins: -1,
   }));
-  const iterations = options.compactSearch ? 3 : options.difficulty === 'hard' ? 7 : 5;
+  const iterations = options.researchOverrides?.iterations != null
+    ? Math.max(1, Math.floor(options.researchOverrides.iterations))
+    : (options.compactSearch ? 3 : options.difficulty === 'hard' ? 7 : 5);
+  const inertiaStart = options.researchOverrides?.inertiaStart ?? 0.86;
+  const inertiaEnd = options.researchOverrides?.inertiaEnd ?? 0.44;
+  const cognitiveCoeff = options.researchOverrides?.cognitiveCoeff ?? 1.5;
+  const socialCoeff = options.researchOverrides?.socialCoeff ?? 1.5;
   const decode = (position: number[]) => {
     const profile = vectorToProfile(position, activeClasses, incumbent);
     const limit = 0.6;
@@ -469,10 +512,14 @@ export function runSharedPSO(options: SharedPSOOptions): PSOResultPayload {
     return diagnostics.battles + cost <= trainingLimit && performance.now() + average * cost < trainingTime;
   };
   let globalBest: SharedTacticalScore | undefined;
+  let globalBestProfile: ClassPSOProfile = incumbent;
   for (let iteration = 0; iteration < iterations; iteration++) {
+    const iterStarted = performance.now();
+    const iterBattlesBefore = diagnostics.battles;
     let evaluated = 0;
     let improved = false;
     let scoreSum = 0;
+    const currentFitnesses = new Array<number>(swarm.length).fill(0);
     const priorUpdates = diagnostics.evaluatedUpdates;
     for (let i = 0; i < swarm.length; ++i) {
       if (!iteration && i === 2) {
@@ -491,6 +538,7 @@ export function runSharedPSO(options: SharedPSOOptions): PSOResultPayload {
           entry === warm ? { ...entry, uses: (entry.uses ?? 0) + 1 } : entry) };
       }
       evaluated++;
+      currentFitnesses[i] = score.fitness;
       scoreSum += score.fitness;
       if (!iteration) diagnostics.initialEvaluations++;
       else if (particle.pBestWins < 0) diagnostics.recoveryEvaluations++;
@@ -503,6 +551,7 @@ export function runSharedPSO(options: SharedPSOOptions): PSOResultPayload {
       }
       if (!globalBest || compare(score, globalBest) < 0) {
         globalBest = score;
+        globalBestProfile = candidate;
         improved = true;
       }
       const key = tacticalProfileIdentity(candidate);
@@ -517,6 +566,31 @@ export function runSharedPSO(options: SharedPSOOptions): PSOResultPayload {
     const center = base.map((_, d) => swarm.reduce((sum, particle) => sum + particle.pos[d], 0) / swarm.length);
     diagnostics.diversity = swarm.reduce((sum, particle) =>
       sum + particle.pos.reduce((total, value, d) => total + Math.abs(value - center[d]), 0) / base.length, 0) / swarm.length;
+    const inertiaWeight = inertiaStart - (inertiaStart - inertiaEnd) * iteration / Math.max(1, iterations - 1);
+    options.researchTrace?.onIteration?.({
+      iteration,
+      swarmSize: swarm.length,
+      inertiaWeight,
+      cognitiveCoeff,
+      socialCoeff,
+      globalBestFitness: globalBest!.fitness,
+      meanSwarmFitness: diagnostics.meanFitness,
+      swarmDiversity: diagnostics.diversity,
+      activeClasses: [...activeClasses],
+      bestProfile: globalBestProfile,
+      previousProfile: incumbent,
+      particles: swarm.slice(0, evaluated).map((p, idx) => ({
+        index: idx,
+        position: [...p.pos],
+        velocity: [...p.vel],
+        pBestPosition: [...p.pBestPos],
+        pBestFitness: p.pBestFit,
+        pBestWins: p.pBestWins,
+        currentFitness: currentFitnesses[idx] ?? 0,
+      })),
+      executionMs: performance.now() - iterStarted,
+      battlesSimulated: diagnostics.battles - iterBattlesBefore,
+    });
     if (iteration > 0) options.onProgress?.({
       iteration: diagnostics.completedIterations, totalIterations: iterations - 1,
       bestFitness: globalBest!.fitness, fitnessHistory: [], battlesSimulated: diagnostics.battles,
@@ -546,14 +620,17 @@ export function runSharedPSO(options: SharedPSOOptions): PSOResultPayload {
             const { candidate, score } = rescored[i];
             swarm[i].pBestFit = score!.fitness;
             swarm[i].pBestWins = score!.wins;
-            if (!globalBest || compare(score!, globalBest) < 0) globalBest = score!;
+            if (!globalBest || compare(score!, globalBest) < 0) {
+              globalBest = score!;
+              globalBestProfile = candidate;
+            }
             const key = tacticalProfileIdentity(candidate);
             if (key !== incumbentKey) shortlist.set(key, { profile: candidate, score: score! });
           }
         } else break;
       }
     }
-    if (iteration + 1 < iterations) advanceRingSwarm(swarm, 0.86 - 0.42 * iteration / (iterations - 1), rng);
+    if (iteration + 1 < iterations) advanceRingSwarm(swarm, inertiaWeight, rng, cognitiveCoeff, socialCoeff);
     if (recover) {
       const ranked = [...swarm].sort((a, b) => b.pBestWins - a.pBestWins || b.pBestFit - a.pBestFit);
       const weak = ranked[ranked.length - 1];
