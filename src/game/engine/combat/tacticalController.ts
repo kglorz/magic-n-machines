@@ -33,7 +33,28 @@ interface AssistanceScore {
   duplicationCost: number;
 }
 
+export interface TargetOption {
+  targetId: string;
+  score: number;
+  distance: number;
+  opportunityCost: number;
+  features?: ReturnType<typeof import('./abilityUtility').offensiveOpportunity>;
+}
+
 export interface TacticalDecision {
+  weights?: PSOWeights;
+  alternatives?: TargetOption[];
+  comparison?: {
+    basicUtility: number;
+    superUtility: number;
+    threshold: number;
+    castCost: number;
+    castTargets: string[];
+    waitLimitReached: boolean;
+  };
+  committed?: boolean;
+  executed?: 'move' | 'attack' | 'super' | 'hold';
+  destination?: AxialCoord;
   tick: number;
   unitId: string;
   action: 'engage' | 'assist' | 'prepare_taunt';
@@ -48,7 +69,7 @@ export interface AssistanceIntent extends KnightProtection {
 }
 
 export function spacingHex(unit: BattleUnitState, target: BattleUnitState, neighbors: readonly AxialCoord[],
-  enemies: readonly BattleUnitState[], limitExposure: boolean,
+  enemies: readonly BattleUnitState[], limitExposure: boolean, requireImprovement = false,
 ): AxialCoord | null {
   const closest = enemies.reduce((nearest, enemy) =>
     hexDistance(unit, enemy) < hexDistance(unit, nearest) ? enemy : nearest, target);
@@ -67,7 +88,7 @@ export function spacingHex(unit: BattleUnitState, target: BattleUnitState, neigh
     const targetDistance = hexDistance(cell, target);
     if (enemyDistance <= nearestDistance || targetDistance > unit.range) continue;
     const danger = limitExposure ? dangerAt(cell) : 0;
-    if (danger > currentDanger) continue;
+    if (danger > currentDanger || (requireImprovement && danger === currentDanger)) continue;
     const score = enemyDistance * 10 - targetDistance - danger * 12;
     if (score > bestScore) {
       best = cell;
@@ -114,6 +135,9 @@ function assistCandidates(
 }
 
 interface AssistanceOptions {
+  costs?: boolean;
+  previous?: AxialCoord;
+  coordinated?: boolean;
   units: readonly BattleUnitState[];
   unit: BattleUnitState;
   ordinary: BattleUnitState | null;
@@ -146,14 +170,17 @@ export function chooseAssistance(options: AssistanceOptions): AssistanceIntent |
     const damage = Math.max(1, unit.atk - target.def);
     const contribution = Math.min(1, damage / Math.max(1, target.hp + target.shield)) * 0.22 +
       (tauntCoverage ? 0.28 : 0) + (unit.classId === 'mage' && unit.energy >= unit.maxEnergy ? 0.10 : 0);
-    const interventionCost = steps * 0.085 + (steps && inRange && unit.actionCooldownTicks <= 0 &&
-      candidate.step && hexDistance(candidate.step, ordinary) > unit.range ? 0.18 : 0);
+    const interventionCost = steps * (options.costs ? 0.13 : 0.085) + (steps && inRange && unit.actionCooldownTicks <= 0 &&
+      candidate.step && hexDistance(candidate.step, ordinary) > unit.range ? (options.costs ? 0.42 : 0.18) : 0);
     const coverage = units.filter((other) => other.alive && other !== unit && other !== ally &&
       other.team === unit.team && other.stunTicks <= 0 && other.freezeTicks <= 0 &&
       !other.activeCast?.locksBasicAttack &&
       (other.protectionTargetId === target.id && hexDistance(other, target) <= other.range + CLASS_BALANCE.knightInterceptionSteps ||
         other.targetId === target.id && hexDistance(other, target) <= other.range)).length;
-    const duplicationCost = coverage ? 0.54 + (coverage - 1) * 0.44 : 0;
+    const reversed = candidate.step && options.previous && hexDistance(candidate.step, options.previous) === 0;
+    const redundant = options.coordinated && steps && coverage && !tauntCoverage;
+    const duplicationCost = (coverage ? 0.54 + (coverage - 1) * 0.44 : 0) +
+      (redundant ? 0.25 : 0) + (reversed && candidate.urgency !== 0 ? 0.28 : 0);
     const commitment = unit.protectionTargetId === target.id && unit.protectionAllyId === ally.id ? 0.07 : 0;
     const weightScore = assistWeight * 1.04;
     const score = weightScore + urgency + vulnerability + contribution + commitment - interventionCost - duplicationCost;

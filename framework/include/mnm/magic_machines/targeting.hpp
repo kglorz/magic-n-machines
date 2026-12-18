@@ -38,6 +38,8 @@ struct TargetingUnit {
     std::size_t id_order;
     std::optional<std::size_t> target;
     std::optional<std::size_t> active_taunter;
+    int cooldown{}, disabled_ticks{}, interval{1}, kill_stealth{};
+    double sustain{};
 };
 
 struct TargetingRules {
@@ -50,6 +52,7 @@ struct TargetingRules {
     bool improved_tactics;
     bool frontline_knight = false;
     bool hide_unobserved = false;
+    bool ability_aware = false;
 };
 
 struct TargetPreferences {

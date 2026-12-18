@@ -220,6 +220,8 @@ export interface BattleObservationReport {
 
   psoContext: {
     ran: boolean;
+    retainedAfterComparison?: boolean;
+    recoveredSpecialist?: boolean;
   };
 }
 

@@ -60,7 +60,7 @@ struct Deployment {
 
 struct BaseCombatStats {
     double hp, attack, defense, attack_speed, move_speed;
-    int range;
+    int range, energy;
 };
 
 [[nodiscard]] BaseCombatStats base_combat_stats(UnitClass unit_class, int tier);
@@ -130,6 +130,8 @@ struct CombatUnit {
     double damage_dealt{}, damage_taken{};
     bool alive{true}, ambush{}, frenzy_used{};
     int move_lock_until{};
+    domain::Hex previous_step{};
+    int commitment_until{-1}, attacks_at_step{};
     std::optional<CombatCast> cast, pending_passive;
     UnitCombatTelemetry telemetry{};
 };

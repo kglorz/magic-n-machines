@@ -50,6 +50,7 @@ import {
   predictHitOutcome,
   type PredictedBasicDamage,
 } from './combat/damage';
+import { offensiveOpportunity, focusValue, prevention, freezeOpportunity, castTimeCost } from './combat/abilityUtility';
 import { findAdvanceHex, findReachableAlternatives } from './combat/pathfinding';
 import { knightSelfShield, knightTauntRadius, planKnightGuard, planKnightProtection, selectKnightBubble } from './combat/knight';
 import { CAMPAIGN_CONTROLLERS, combatPolicyIdentity, type CombatController, type CombatControllers } from './combat/controllerPolicy';
@@ -76,7 +77,6 @@ import {
   RetaliationProjectileState,
   ShadowSlashTier3Event,
   Team,
-  UnitClassId,
 } from './types';
 
 export {
@@ -109,6 +109,14 @@ function getEffectiveUnitMoveSpeed(ctx: TargetingContext, unit: BattleUnitState)
     openingMobilityMult: ctx.assassinExperiment === 'opening-mobility' && unit.initialVanishTicks > 0 ? 1.25 : 1,
     stealthMoveBonusOverride: stealthOverride,
   });
+}
+
+function coordinated(ctx: TargetingContext) {
+  return !ctx.tacticalStage || ctx.tacticalStage === 'coordinated' || ctx.tacticalStage === 'mana';
+}
+
+function costsEnabled(ctx: TargetingContext, controller: CombatController) {
+  return controller === 'advanced' && ctx.tacticalStage !== 'original' && ctx.tacticalStage !== 'ability';
 }
 
 function getMoveTicks(ctx: TargetingContext, unit: BattleUnitState): number {
@@ -453,6 +461,7 @@ function scoreTargetPool(
   let candidates = pool;
   const invisible = isUnitInvisible(unit);
   const improvedTactics = controller === 'advanced' || hasGameplayChange('tactics');
+  const costs = costsEnabled(ctx, controller);
   if (unit.attackCount === 0 && candidates.length > 1 && !invisible) {
     let minFirstDist = Infinity;
     for (const e of candidates) {
@@ -500,9 +509,24 @@ function scoreTargetPool(
     const lowNorm = maxHpRatio === minHpRatio ? 1 : 1 - (item.hpRatio - minHpRatio) / hpSpan;
     const threatNorm = maxThreat === minThreat ? 0.5 : (item.threat - minThreat) / threatSpan;
 
+    let features: ReturnType<typeof offensiveOpportunity> | undefined;
+    let projectedHit: PredictedBasicDamage | undefined;
+    let opportunityCost = 0;
     const nearestWeight = invisible ? 0.05 : 0.2;
     let score = nearestWeight * nearNorm + 0.1 * lowNorm + 0.1 * threatNorm;
     if (improvedTactics && item.e.id === unit.targetId && item.dist <= unit.range) score += 0.08;
+    if (controller === 'advanced' && ctx.tacticalStage !== 'original' && item.dist <= unit.range) {
+      projectedHit = getBasicDamageOutcomes(ctx, unit, item.e);
+      const f = features = offensiveOpportunity(ctx, unit, item.e, 0, projectedHit);
+      const finishing = unit.classId === 'assassin' ? preference(weights, 'w_execute') :
+        unit.classId === 'archer' ? preference(weights, 'w_effectiveDamage') : 0.5;
+      score += (0.24 + 0.42 * finishing) * f.execution + 0.08 * f.threat + 0.25 * f.direct;
+      if (coordinated(ctx) && unit.actionCooldownTicks <= 0 && f.execution < 1) {
+        score += 0.16 * focusValue(ctx, unit, item.e, f.direct);
+      }
+      score += f.healing + 0.08 * f.ramp + 0.12 * f.frenzy + finishing * f.reset * 0.2;
+      if (unit.classId === 'assassin') score += f.stealth * preference(weights, 'w_backline') * 0.18;
+    }
     switch (unit.classId) {
       case 'knight': {
         const tauntRadius = knightTauntRadius(unit, ctx.balanceOverrides?.knightProvocationRadiusT1);
@@ -541,7 +565,8 @@ function scoreTargetPool(
         break;
       }
       case 'assassin': {
-        const { normal, critical, critChance } = getBasicDamageOutcomes(ctx, unit, item.e);
+        const hit = projectedHit ?? getBasicDamageOutcomes(ctx, unit, item.e);
+        const { normal, critical, critChance } = hit;
         let execution = critChance * Number(critical >= item.e.hp) + (1 - critChance) * Number(normal >= item.e.hp);
         const missingRatio = Math.max(0, item.e.maxHp - item.e.hp) / Math.max(1, item.e.maxHp);
         const weakenedScore = Math.min(1, missingRatio * 1.15);
@@ -563,6 +588,12 @@ function scoreTargetPool(
           const moveTicks = getMoveTicks(ctx, unit);
           const etaTicks = Math.max(0, item.dist - unit.range) * moveTicks;
           backline *= etaTicks <= unit.vanishTicks ? 1 : 0.72;
+          if (costs && etaTicks > unit.vanishTicks) {
+            const f = offensiveOpportunity(ctx, unit, item.e, etaTicks, hit);
+            features = f;
+            opportunityCost = (1 - f.uptime) * (0.15 + 0.1 * f.readiness) * (1 - f.execution);
+            score -= opportunityCost;
+          }
         }
         score += (0.2 + 0.6 * preference(weights, 'w_execute')) * execution;
         score += (0.2 + 0.6 * preference(weights, 'w_backline')) * backline;
@@ -573,7 +604,7 @@ function scoreTargetPool(
         break;
       }
       case 'archer': {
-        const { normal, critical, normalHit, criticalHit, critChance } = getBasicDamageOutcomes(ctx, unit, item.e);
+        const { normal, critical, normalHit, criticalHit, critChance } = projectedHit ?? getBasicDamageOutcomes(ctx, unit, item.e);
         const maxHp = Math.max(1, item.e.maxHp);
         const effectiveDamage = Math.min(1, (normal / maxHp) * (1 - critChance) + (critical / maxHp) * critChance);
         const reflectRisk = predictExpectedReflectionRisk(unit, item.e, normalHit, criticalHit, critChance);
@@ -582,7 +613,7 @@ function scoreTargetPool(
         break;
       }
       case 'mage': {
-        const { normalHit, criticalHit, critChance } = getBasicDamageOutcomes(ctx, unit, item.e);
+        const { normalHit, criticalHit, critChance } = projectedHit ?? getBasicDamageOutcomes(ctx, unit, item.e);
         const directReflectRisk = predictExpectedReflectionRisk(unit, item.e, normalHit, criticalHit, critChance);
         const ratio = unit.tier >= 2 ? CLASS_BALANCE.mageSplashPctT2 : CLASS_BALANCE.mageSplashPctT1;
         const raw = getEffectiveAtk(unit) * ratio;
@@ -597,6 +628,7 @@ function scoreTargetPool(
       }
     }
 
+    ctx.targetOptions?.push({ targetId: item.e.id, distance: item.dist, score, features, opportunityCost });
     if (
       score > bestScore + 1e-6 ||
       (Math.abs(score - bestScore) <= 1e-6 &&
@@ -1351,6 +1383,22 @@ function planTier3ShadowSlash(ctx: SimContext, unit: BattleUnitState, origin: Ax
   };
 }
 
+function barrageValue(unit: BattleUnitState, plan: { rayHits: BattleUnitState[][] }, raw: number, pierce: number) {
+  const residual = new Map<string, { hp: number; def: number; shield: number }>();
+  let damage = 0, kills = 0, risk = 0;
+  for (const ray of plan.rayHits) for (const enemy of ray) {
+    if (isUnitInvisible(enemy)) continue;
+    const victim = residual.get(enemy.id) ?? enemy;
+    if (victim.hp <= 0) continue;
+    const hit = predictHitOutcome(victim, raw, pierce);
+    damage += (hit.actualHpLost + hit.shieldAbsorbed) / enemy.maxHp;
+    kills += Number(hit.actualHpLost >= victim.hp);
+    if (hit.shieldAbsorbed) risk += predictExpectedReflectionRisk(unit, enemy, hit.totalHitValue, hit.totalHitValue, 0);
+    residual.set(enemy.id, { hp: victim.hp - hit.actualHpLost, def: victim.def, shield: victim.shield - hit.shieldAbsorbed });
+  }
+  return { damage, kills, risk };
+}
+
 function planArcherBarrage(ctx: TargetingContext, unit: BattleUnitState, preferred: BattleUnitState | null, weights: PSOWeights,
   controller: CombatController,
 ) {
@@ -1373,6 +1421,23 @@ function planArcherBarrage(ctx: TargetingContext, unit: BattleUnitState, preferr
     return { origin: { q: unit.q, r: unit.r }, target, rays, rayHits, potentialHits };
   };
 
+  if (controller === 'advanced' && ctx.tacticalStage !== 'original' && !visibleTaunter(ctx.units, unit)) {
+    const { rawDamage, ignoreDef } = getArcherSuper(unit.tier);
+    let best: ReturnType<typeof aimAt> = null;
+    let bestScore = -Infinity;
+    for (const target of legalTargets) {
+      const plan = aimAt(target);
+      if (!plan) continue;
+      const opportunity = barrageValue(unit, plan, rawDamage, ignoreDef);
+      const score = opportunity.damage + preference(weights, 'w_effectiveDamage') * opportunity.kills -
+        opportunity.risk + Number(target === preferred) * 0.04;
+      if (score > bestScore) {
+        best = plan;
+        bestScore = score;
+      }
+    }
+    return best;
+  }
   if (preferred && legalTargets.includes(preferred)) {
     const plan = aimAt(preferred);
     if (plan) return plan;
@@ -1426,7 +1491,9 @@ function prepareArcherBarragePlan(ctx: SimContext, unit: BattleUnitState, target
   const { rawDamage, ignoreDef } = getArcherSuper(unit.tier);
   let reflectRisk = 0;
   let visibleHits = 0;
-  for (const enemies of plan.rayHits) {
+  const value = controller === 'advanced' && ctx.tacticalStage !== 'original'
+    ? barrageValue(unit, plan, rawDamage, ignoreDef) : undefined;
+  if (!value) for (const enemies of plan.rayHits) {
     for (const enemy of enemies) {
       if (controller === 'advanced' && isUnitInvisible(enemy)) continue;
       visibleHits++;
@@ -1435,9 +1502,14 @@ function prepareArcherBarragePlan(ctx: SimContext, unit: BattleUnitState, target
       reflectRisk += predictExpectedReflectionRisk(unit, enemy, total, total, 0) * 0.14;
     }
   }
-  const utility = Math.max(0, Math.min(1, visibleHits * 0.12 - reflectRisk));
+  const utility = Math.max(0, Math.min(1, value
+    ? value.damage * (0.7 + preference(weights, 'w_effectiveDamage') * 0.6) - value.risk * 0.14
+    : visibleHits * 0.12 - reflectRisk));
   const basicUtility = hexDistance(unit, target) <= unit.range ? getBasicActionUtility(ctx, unit, target, controller) : 0;
-  if (utility - basicUtility < getSuperThreshold(weights, 'archer') && unit.superWaitTicks < SUPER_WAIT_TICKS) return null;
+  const threshold = getSuperThreshold(weights, unit, ctx, controller);
+  if (ctx.targetOptions) ctx.comparison = { basicUtility, superUtility: utility, threshold, castCost: 0,
+    castTargets: [plan.target.id], waitLimitReached: unit.superWaitTicks >= SUPER_WAIT_TICKS };
+  if (utility - basicUtility < threshold && unit.superWaitTicks < SUPER_WAIT_TICKS) return null;
   return plan;
 }
 
@@ -1516,11 +1588,14 @@ function getSuperUtility(ctx: SimContext, unit: BattleUnitState, target: BattleU
     case 'knight': {
       const modern = hasGameplayChange('protection');
       const selfCap = Math.max(1, knightSelfShield(unit));
-      const selfNeed = Math.max(0, 1 - unit.shield / selfCap);
+      const aware = controller === 'advanced' && ctx.tacticalStage !== 'original';
+      let selfNeed = Math.max(0, 1 - unit.shield / selfCap);
       let allyNeed = 0;
       if (modern) {
         const bubble = selectKnightBubble(ctx.units, unit);
-        if (bubble) allyNeed = bubble.granted / bubble.amount;
+        if (bubble) allyNeed = bubble.granted / bubble.amount *
+          (aware ? prevention(ctx, bubble.recipient, bubble.granted) : 1);
+        if (aware) selfNeed *= 0.8 + 0.2 * prevention(ctx, unit, selfCap * selfNeed);
         if (selfNeed <= 0 && allyNeed <= 0) return 0;
       } else if (unit.tier === 3) {
         const allies = ctx.units.filter((ally) => ally.alive && ally.team === unit.team && ally.id !== unit.id && hexDistance(unit, ally) === 1);
@@ -1595,7 +1670,9 @@ function getSuperUtility(ctx: SimContext, unit: BattleUnitState, target: BattleU
         const hit = predictHitOutcome(enemy, raw);
         return sum + (hit.actualHpLost + hit.shieldAbsorbed) / Math.max(1, enemy.maxHp);
       }, 0);
-      const controlValue = affected.filter((enemy) => enemy.freezeTicks <= 0 && enemy.stunTicks <= 0).length * 0.08;
+      const controlValue = controller === 'advanced' && ctx.tacticalStage !== 'original'
+        ? affected.reduce((sum, enemy) => sum + 0.19 * freezeOpportunity(ctx, unit, enemy, raw), 0)
+        : affected.filter((enemy) => enemy.freezeTicks <= 0 && enemy.stunTicks <= 0).length * 0.08;
       const uncovered = affected.filter((enemy) => !ctx.frostFields.some((field) =>
         field.ticks > 0 && field.hexes.some((hex) => hex.q === enemy.q && hex.r === enemy.r)
       )).length;
@@ -1605,12 +1682,16 @@ function getSuperUtility(ctx: SimContext, unit: BattleUnitState, target: BattleU
   }
 }
 
-function getSuperThreshold(weights: PSOWeights, classId: UnitClassId): number {
+function getSuperThreshold(weights: PSOWeights, actor: BattleUnitState, ctx: SimContext, controller: CombatController): number {
+  const { classId } = actor;
   const key: keyof PSOWeights = classId === 'knight' ? 'p_shield'
     : classId === 'barbarian' ? 'p_cleave'
       : classId === 'assassin' ? 'p_shadowSlash'
         : classId === 'archer' ? 'p_volley' : 'p_freeze';
-  return 0.03 + preference(weights, key) * 0.15;
+  const patience = preference(weights, key);
+  const wasted = (!ctx.tacticalStage || ctx.tacticalStage === 'mana') && controller === 'advanced' && actor.energy >= actor.maxEnergy
+    ? CLASS_BALANCE.basicAttackEnergyGain / Math.max(1, actor.maxEnergy) : 0;
+  return 0.03 + patience * 0.15 - (1 - patience) * wasted;
 }
 
 function tryCastTier3ShadowSlash(ctx: SimContext, unit: BattleUnitState, target: BattleUnitState, weights: PSOWeights,
@@ -1634,7 +1715,10 @@ function tryCastTier3ShadowSlash(ctx: SimContext, unit: BattleUnitState, target:
     if (victim.range > 1) utility += backlineWeight * expectedDamage / victim.hp;
   }
   const basicUtility = hexDistance(unit, target) <= unit.range ? getBasicActionUtility(ctx, unit, target) : 0;
-  const meetsThreshold = Math.min(1, utility) - basicUtility >= getSuperThreshold(weights, unit.classId);
+  const threshold = getSuperThreshold(weights, unit, ctx, ctx.controllers?.[unit.team] ?? 'advanced');
+  if (ctx.targetOptions) ctx.comparison = { basicUtility, superUtility: Math.min(1, utility), threshold, castCost: 0,
+    castTargets: plan.clones.map(c => c.target.id), waitLimitReached: unit.superWaitTicks >= SUPER_WAIT_TICKS };
+  const meetsThreshold = Math.min(1, utility) - basicUtility >= threshold;
   if (!fixed && !meetsThreshold && unit.superWaitTicks < SUPER_WAIT_TICKS) return false;
 
   // The plan is fixed before any strike can change HP, occupancy, or visibility.
@@ -1721,10 +1805,11 @@ function tryCastTier3ShadowSlash(ctx: SimContext, unit: BattleUnitState, target:
     finishOpeningReveal(ctx, unit, revealInterval);
   }
   // Occupancy and pathfinding read current unit coordinates. Refresh any targets displaced by the blink.
-  unit.targetId = selectTarget(ctx, unit, weights)?.id ?? null;
+  const refresh = ctx.tacticalStage === 'original' ? undefined : ctx.controllers;
+  unit.targetId = selectTarget(ctx, unit, weights, refresh?.[unit.team])?.id ?? null;
   for (const enemy of ctx.units) {
     if (enemy.alive && enemy.team !== unit.team && enemy.targetId === unit.id) {
-      enemy.targetId = selectTarget(ctx, enemy, getWeightsForUnit(ctx, enemy))?.id ?? null;
+      enemy.targetId = selectTarget(ctx, enemy, getWeightsForUnit(ctx, enemy), refresh?.[enemy.team])?.id ?? null;
     }
   }
 
@@ -2286,7 +2371,7 @@ function moveUnit(ctx: SimContext, unit: BattleUnitState, target: BattleUnitStat
         const blocker = getUnitAtHex(ctx, cell.q, cell.r);
         return !blocker || (blocker.team !== unit.team && isUnitInvisible(blocker));
       }) : neighbors;
-      const bestKite = spacingHex(unit, target, observedNeighbors, enemies, improvedTactics);
+      const bestKite = spacingHex(unit, target, observedNeighbors, enemies, improvedTactics, costsEnabled(ctx, controller) && unit.energy >= unit.maxEnergy && unit.actionCooldownTicks <= 0);
       if (bestKite && !occupied.has(hexKey(bestKite.q, bestKite.r))) {
         if (ctx.recordTelemetry) {
           ctx.tactical.byTeam[unit.team].rangedKiteMoves += 1;
@@ -2342,6 +2427,7 @@ function moveUnit(ctx: SimContext, unit: BattleUnitState, target: BattleUnitStat
 export function runBattleSimulation(options: SimulationOptions): BattleResult {
   const rng = new SeededRNG(options.seed);
   const controllers = options.controllers ?? CAMPAIGN_CONTROLLERS;
+  const previousSteps = new Map<BattleUnitState, { q: number; r: number; until: number; attacks: number }>();
   const tacticalDecisions: TacticalDecision[] | undefined = options.recordTacticalDecisions ? [] : undefined;
   const playerWeights = options.playerWeights ?? getDefaultPSOProfile();
   const aiWeights = options.aiWeights ?? getDefaultPSOProfile();
@@ -2372,6 +2458,8 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
   const recordTelemetry = options.recordTelemetry !== false;
   const ctx: SimContext = {
     tick: 0,
+    controllers,
+    tacticalStage: options.tacticalStage,
     units,
     playerWeights,
     aiWeights,
@@ -2718,6 +2806,16 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
         continue;
       }
 
+      const priorStep = previousSteps.get(u);
+      const recent = priorStep && priorStep.until >= ctx.tick && priorStep.attacks === u.attackCount ? priorStep : undefined;
+      const priorTarget = u.targetId;
+      const tracing = tacticalDecisions && controller === 'advanced';
+      const traceStart = tacticalDecisions?.length;
+      const attacksBefore = u.attackCount;
+      const energyBefore = u.energy;
+      const originQ = u.q, originR = u.r;
+      ctx.targetOptions = tracing ? [] : undefined;
+      if (tracing) ctx.comparison = undefined;
       const observe = u.team === 'ai' ? options.onMachineDecisionMs : undefined;
       const decisionStart = observe ? performance.now() : 0;
       try {
@@ -2727,6 +2825,8 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
       const ordinary = guard || response ? null : selectTarget(ctx, u, weights, controller);
       if (controller === 'advanced') {
         response = !taunted ? chooseAssistance({
+          coordinated: coordinated(ctx), previous: coordinated(ctx) ? recent : undefined,
+          costs: costsEnabled(ctx, controller) && u.actionCooldownTicks <= 0 && !!ordinary && hexDistance(u, ordinary) <= u.range,
           units: ctx.units, unit: u, ordinary, weights, tick: ctx.tick, trace: tacticalDecisions,
           canMove: !moveLockedByCast && unitDemoCfg?.allowMove !== false,
           canAttack: !attackLockedByCast && unitDemoCfg?.allowBasicAttack !== false,
@@ -2788,7 +2888,9 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
             (ctx.tactical.byTeam[u.team].moveBlockedByCooldown ?? 0) + 1;
         }
       }
-      if (response && hexDistance(u, response.target) > u.range) {
+      const blocked = costsEnabled(ctx, controller) && !taunted && u.range > 1 &&
+        u.actionCooldownTicks <= 0 && u.moveCooldownTicks <= 0;
+      if ((response || blocked) && target && hexDistance(u, target) > u.range) {
         const melee = ctx.units.filter((enemy) => enemy.alive && enemy.team !== u.team &&
           !isUnitInvisible(enemy) && hexDistance(u, enemy) <= u.range);
         if (melee.length) target = scoreTargetPool(ctx, u, melee, weights, controller);
@@ -2796,6 +2898,18 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
       u.targetId = target?.id ?? null;
       const movedVoluntarilyThisTick = u.q !== preMoveQ || u.r !== preMoveR;
       const research = ctx.recordResearch ? ctx.telemetryMap.get(u.id) : undefined;
+      if (movedVoluntarilyThisTick && (research || controller === 'advanced' && coordinated(ctx))) {
+        previousSteps.set(u, { q: preMoveQ, r: preMoveR, until: ctx.tick + 2 * u.moveCooldownTicks, attacks: u.attackCount });
+      }
+      if (research) {
+        if (priorTarget && target && priorTarget !== target.id) research.switches = (research.switches ?? 0) + 1;
+        if (recent && movedVoluntarilyThisTick && hexDistance(recent, u) === 0) research.reversals = (research.reversals ?? 0) + 1;
+        if (u.actionCooldownTicks <= 0 && !attackLockedByCast) {
+          research.readyTicks = (research.readyTicks ?? 0) + 1;
+          if (target && hexDistance(u, target) <= u.range) research.inRangeTicks = (research.inRangeTicks ?? 0) + 1;
+          if (u.energy >= u.maxEnergy) research.superReadyTicks = (research.superReadyTicks ?? 0) + 1;
+        }
+      }
       if (research && movedVoluntarilyThisTick) {
         research.voluntaryMoves = (research.voluntaryMoves ?? 0) + 1;
         research.idleMs! -= CLASS_BALANCE.tickMs;
@@ -2860,9 +2974,14 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
                 }
               }
             }
-            const normalUtility = target && (!defensiveKnight || distAfterMove <= u.range)
+            const castCost = costsEnabled(ctx, controller) ? castTimeCost(ctx, u) * 0.1 : 0;
+            superUtility -= castCost;
+            const normalUtility = target && ((!defensiveKnight && !costsEnabled(ctx, controller)) || distAfterMove <= u.range)
               ? getBasicActionUtility(ctx, u, target, controller) : 0;
-            const canCastNow = prefersSuper(superUtility, normalUtility, getSuperThreshold(weights, u.classId),
+            const threshold = getSuperThreshold(weights, u, ctx, controller);
+            if (tracing) ctx.comparison = { basicUtility: normalUtility, superUtility, threshold, castCost,
+              castTargets: castTarget ? [castTarget.id] : [], waitLimitReached: u.superWaitTicks >= SUPER_WAIT_TICKS };
+            const canCastNow = prefersSuper(superUtility, normalUtility, threshold,
               u.superWaitTicks >= SUPER_WAIT_TICKS, controller === 'basic');
             if (canCastNow && (u.classId === 'knight' || u.classId === 'assassin' || (castTarget && hexDistance(u, castTarget) <= u.range))) {
               if (movedDuringWindup && !improvedTactics) continue;
@@ -2883,6 +3002,20 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
       }
       } finally {
         if (observe) observe(performance.now() - decisionStart);
+        if (tracing && tacticalDecisions) {
+          if (tacticalDecisions.length === traceStart) tacticalDecisions.push({
+            tick: ctx.tick, unitId: u.id, targetId: u.targetId, action: 'engage', assistance: [],
+            engagementScore: ctx.targetOptions?.find(x => x.targetId === u.targetId)?.score ?? 0,
+          });
+          const decision = tacticalDecisions.at(-1)!;
+          decision.weights = getWeightsForUnit(ctx, u);
+          decision.committed = Boolean(recent || priorTarget && u.targetId === priorTarget);
+          decision.alternatives = ctx.targetOptions;
+          if (ctx.comparison) decision.comparison = ctx.comparison;
+          if (originQ !== u.q || originR !== u.r) decision.destination = { q: u.q, r: u.r };
+          decision.executed = u.attackCount > attacksBefore ? 'attack' :
+            u.energy < energyBefore ? 'super' : decision.destination ? 'move' : 'hold';
+        }
       }
     }
 

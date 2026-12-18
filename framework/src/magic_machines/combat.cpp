@@ -150,6 +150,19 @@ struct ShadowStrike {
     Hex assigned{};
 };
 struct BarragePlan { Combatant aim; std::vector<std::vector<Combatant>> hits; std::vector<BarrageRay> rays; };
+constexpr int heal_interval = 3, ramp_interval = 2, basic_energy = 1;
+double super_threshold(const CombatUnit& unit, double weight, CombatController controller) {
+    const auto patience = preference(weight);
+    const double wasted = controller == CombatController::advanced && unit.energy >= unit.max_energy ?
+        static_cast<double>(basic_energy) / std::max(1, unit.max_energy) : 0;
+    return 0.03 + patience * 0.15 - (1 - patience) * wasted;
+}
+double healing(const CombatUnit& unit) { return std::ceil(unit.max_hp * 0.04); }
+int ramp_cap(const CombatUnit& unit) { return unit.tier >= 2 ? 5 : 3; }
+double freeze_seconds(const CombatUnit& unit) { return unit.tier == 3 ? 2 : 1.5; }
+struct BarrageValue { double damage{}, risk{}; int kills{}; };
+double barrage_damage(const CombatUnit& unit) { return unit.tier == 3 ? 18 : 21; }
+double barrage_pierce(const CombatUnit& unit) { return unit.tier == 3 ? 2 : 0; }
 
 } // namespace
 
@@ -157,7 +170,7 @@ BaseCombatStats base_combat_stats(UnitClass unit_class, int tier) {
     const auto& stats = class_stats.at(index(unit_class));
     const auto scale = tier_multiplier.at(static_cast<std::size_t>(tier - 1));
     return {std::round(stats.hp * scale), std::round(stats.attack * scale), std::round(stats.defense * scale),
-        stats.attack_speed, stats.move_speed, stats.range};
+        stats.attack_speed, stats.move_speed, stats.range, stats.energy};
 }
 
 struct MageChain {
@@ -262,6 +275,7 @@ struct CombatBattle::State {
     void cast_super(Combatant id, Combatant target);
     bool cast_clones(Combatant id, Combatant target, CombatController controller);
     std::optional<BarragePlan> barrage_plan(Combatant id, Combatant preferred, CombatController controller);
+    BarrageValue barrage_value(const CombatUnit& unit, const BarragePlan& plan) const;
     bool cast_barrage(Combatant id, Combatant preferred, CombatController controller, bool moved);
 };
 
@@ -810,7 +824,8 @@ void CombatBattle::State::advance_sudden_death() {
 TargetingRules CombatBattle::State::targeting_rules(const CombatUnit& unit, CombatController controller) const {
     return {taunt_radius(unit), crit_multiplier, ambush_multiplier, shadow_base(unit.tier == 3),
         options.balance_overrides.shadow_slash_missing_hp_fraction.value_or(missing_hp_fraction),
-        unit.tier == 3 ? 3.0 : 0.0, true, true, controller == CombatController::advanced};
+        unit.tier == 3 ? 3.0 : 0.0, true, true, controller == CombatController::advanced,
+        controller == CombatController::advanced};
 }
 
 void CombatBattle::State::update_targeting() {
@@ -822,7 +837,18 @@ void CombatBattle::State::update_targeting() {
             unit.crit_rate, critical_rate(unit) - unit.crit_rate, unit.reflective_shield, unit.reflect_pct,
             static_cast<double>(unit.energy), static_cast<double>(unit.max_energy), unit.attacks, unit.facing,
             vanish_ticks(unit), move_interval(unit), unit.alive, unit.ambush,
-            id_order[id], optional_id(unit.target), optional_id(active_taunter(unit))});
+            id_order[id], optional_id(unit.target), optional_id(active_taunter(unit)),
+            unit.action_cooldown, std::max({unit.freeze_ticks, unit.stun_ticks, int(attack_locked(unit))}),
+            action_interval(id), kill_stealth_ticks(unit)});
+        auto& view = targeting.back();
+        if (is_class(unit, UnitClass::barbarian)) {
+            if ((unit.attacks + 1) % heal_interval == 0)
+                view.sustain = std::min(unit.max_hp - unit.hp, healing(unit)) / unit.max_hp;
+            view.sustain += 0.12 * clamp01(static_cast<double>(unit.frenzy_ticks) / view.interval);
+        } else if (is_class(unit, UnitClass::archer)) {
+            view.sustain = 0.08 * clamp01(static_cast<double>(unit.speed_stacks +
+                ((unit.attacks + 1) % ramp_interval == 0)) / ramp_cap(unit));
+        }
     }
 }
 
@@ -1007,15 +1033,19 @@ std::optional<Intervention> CombatBattle::State::intervene(Combatant id, Combata
         const double contribution = std::min(1.0, std::max(1.0, unit.attack - target.defense) /
             std::max(1.0, target.hp + target.shield)) * 0.22 + (plan.taunt_coverage ? 0.28 : 0) +
             (is_class(unit, UnitClass::mage) && unit.energy >= unit.max_energy ? 0.10 : 0);
-        const double cost = plan.steps * 0.085 + (plan.steps && in_range && unit.action_cooldown <= 0 &&
-            plan.step && hex_distance(*plan.step, units[ordinary].position) > unit.range ? 0.18 : 0);
+        const bool ready = in_range && unit.action_cooldown <= 0;
+        const double cost = plan.steps * (ready ? 0.13 : 0.085) + (plan.steps && ready &&
+            plan.step && hex_distance(*plan.step, units[ordinary].position) > unit.range ? 0.42 : 0);
         const auto coverage = std::ranges::count_if(units, [&](const CombatUnit& other) {
             return other.alive && &other != &unit && &other != &ally && other.side == unit.side &&
                 !disabled(other) && !attack_locked(other) &&
                 ((other.protection_target == plan.target && distance(other, target) <= other.range + interception_steps) ||
                  (other.target == plan.target && distance(other, target) <= other.range));
         });
-        const double duplication = coverage ? 0.54 + static_cast<double>(coverage - 1) * 0.44 : 0;
+        const bool reversing = plan.step && *plan.step == unit.previous_step && tick <= unit.commitment_until &&
+            unit.attacks == unit.attacks_at_step && plan.urgency != 0;
+        const double duplication = (coverage ? 0.54 + static_cast<double>(coverage - 1) * 0.44 +
+            (plan.steps && !plan.taunt_coverage ? 0.25 : 0) : 0) + (reversing ? 0.28 : 0);
         const double commitment = unit.protection_target == plan.target && unit.protection_ally == plan.ally ? 0.07 : 0;
         const auto urgency_score = urgency[static_cast<std::size_t>(plan.urgency)];
         const auto score = preference_score + urgency_score + vulnerability + contribution + commitment - cost - duplication;
@@ -1039,10 +1069,13 @@ std::optional<Intervention> CombatBattle::State::intervene(Combatant id, Combata
 
 void CombatBattle::State::relocate(Combatant id, Hex location, Combatant target) {
     auto& unit = units[id];
+    unit.previous_step = unit.position;
+    unit.attacks_at_step = unit.attacks;
     if (target == no_combatant) unit.facing = facing_toward(unit.position, location, unit.facing);
     unit.position = location;
     if (target != no_combatant) unit.facing = facing_toward(location, units[target].position, unit.facing);
     unit.move_cooldown = move_interval(unit);
+    unit.commitment_until = tick + 2 * unit.move_cooldown;
     ++unit.telemetry.moves;
     emit(CombatEventKind::move, id, target, location);
 }
@@ -1087,7 +1120,8 @@ void CombatBattle::State::move(Combatant id, Combatant target_id, CombatControll
             const auto target_distance = hex_distance(cell, target.position);
             if (enemy_distance <= distance(unit, units[nearest]) || target_distance > unit.range) continue;
             const auto risk = danger(cell);
-            if (risk > current) continue;
+            if (risk > current || (controller == CombatController::advanced && risk == current &&
+                unit.energy >= unit.max_energy && unit.action_cooldown <= 0)) continue;
             const auto score = enemy_distance * 10 - target_distance - risk * 12;
             if (score > best) {
                 best = score;
@@ -1226,14 +1260,14 @@ void CombatBattle::State::basic_attack(Combatant id, Combatant target) {
         chains.push_back({++chain_sequence, id, {target}, unit.position, raw,
             attack * mage_chain_rules(unit.tier).fraction, critical, tick + mage_flight_ticks(0)});
         chain_event(CombatEventKind::mage_launch, chains.back());
-        gain(unit, 1);
+        gain(unit, basic_energy);
         return;
     }
     damage(id, target, raw, 0, ranged(unit), critical, false, false, 1);
     if (is_class(unit, UnitClass::assassin)) reveal_opening(id);
-    gain(unit, 1);
-    if (is_class(unit, UnitClass::barbarian) && unit.attacks % 3 == 0 && unit.alive) {
-        const auto heal = std::ceil(unit.max_hp * 0.04);
+    gain(unit, basic_energy);
+    if (is_class(unit, UnitClass::barbarian) && unit.attacks % heal_interval == 0 && unit.alive) {
+        const auto heal = healing(unit);
         const auto restored = std::min(unit.max_hp - unit.hp, heal);
         unit.telemetry.healing += restored;
         unit.telemetry.overhealing += positive(heal - restored);
@@ -1243,8 +1277,8 @@ void CombatBattle::State::basic_attack(Combatant id, Combatant target) {
             emit(CombatEventKind::heal, id, id, unit.position, restored);
         }
     }
-    if (is_class(unit, UnitClass::archer) && unit.attacks % 2 == 0 &&
-        unit.speed_stacks < (unit.tier >= 2 ? 5 : 3)) {
+    if (is_class(unit, UnitClass::archer) && unit.attacks % ramp_interval == 0 &&
+        unit.speed_stacks < ramp_cap(unit)) {
         ++unit.speed_stacks;
         ++unit.telemetry.passives;
         emit(CombatEventKind::passive, id, no_combatant, unit.position, unit.speed_stacks);
@@ -1305,11 +1339,23 @@ double CombatBattle::State::super_utility(Combatant id, Combatant target, Combat
     switch (unit.unit_class) {
     case UnitClass::knight: {
         const auto capacity = std::max(1.0, self_shield(unit));
-        const auto need = positive(1 - unit.shield / capacity);
+        const auto prevention = [&](Combatant target_id, double grant) {
+            const auto& recipient = units[target_id];
+            double total = 0;
+            for (const auto other : visible) {
+                const auto& enemy = units[other];
+                if (!disabled(enemy) && distance(enemy, recipient) <= enemy.range)
+                    total += predicted_attack(enemy, recipient).expected_hp_damage * (enemy.target == target_id ? 1 : 0.25);
+            }
+            return clamp01(total / std::max(1.0, grant));
+        };
+        auto need = positive(1 - unit.shield / capacity);
+        if (controller == CombatController::advanced) need *= 0.8 + 0.2 * prevention(id, need * capacity);
         double ally_need = 0;
         if (const auto ally = bubble_recipient(id); ally != no_combatant) {
             const auto amount = std::round(unit.max_hp * 0.2);
             ally_need = (amount - units[ally].shield) / amount;
+            if (controller == CombatController::advanced) ally_need *= prevention(ally, ally_need * amount);
         }
         if (need <= 0 && ally_need <= 0) return 0;
         double threats = 0, incoming = 0;
@@ -1361,18 +1407,24 @@ double CombatBattle::State::super_utility(Combatant id, Combatant target, Combat
     case UnitClass::mage: {
         if (target == no_combatant) return 0;
         double damage = 0;
-        int controllable = 0, uncovered = 0;
+        double control = 0;
+        int uncovered = 0;
         for (const auto enemy_id : visible) {
             const auto& enemy = units[enemy_id];
             if (distance(enemy, units[target]) > 1) continue;
             const auto hit = domain::predict_hit(defender(enemy), master ? 36 : 30);
             damage += (hit.actual_hp_lost + hit.shield_absorbed) / std::max(1.0, enemy.max_hp);
-            if (!disabled(enemy)) ++controllable;
+            if (controller == CombatController::advanced) {
+                const auto free = dominion_duration(unit, freeze_seconds(unit)) -
+                    std::max({enemy.freeze_ticks, enemy.stun_ticks, enemy.action_cooldown});
+                if (hit.actual_hp_lost < enemy.hp) control += 0.19 * clamp01(free / (2.0 * action_interval(enemy_id))) *
+                    (0.7 + 0.3 * enemy.energy / std::max(1, enemy.max_energy));
+            } else if (!disabled(enemy)) control += 0.08;
             if (master && std::ranges::none_of(frost, [&](const FrostField& field) {
                 return field.ticks > 0 && hex_distance(field.center, enemy.position) <= 1;
             })) ++uncovered;
         }
-        return clamp01(damage * 0.25 + controllable * 0.08 + uncovered * 0.025);
+        return clamp01(damage * 0.25 + control + uncovered * 0.025);
     }
     }
     return 0;
@@ -1472,7 +1524,7 @@ void CombatBattle::State::cast_super(Combatant id, Combatant target) {
     case UnitClass::mage: {
         const auto center = units[target].position;
         if (master) frost.push_back({unit.side, center, 4 * ticks_per_second});
-        const auto duration = dominion_duration(unit, master ? 2 : 1.5);
+        const auto duration = dominion_duration(unit, freeze_seconds(unit));
         const auto living = enemies(unit, false);
         int hits = 0;
         for (const auto enemy_id : living) {
@@ -1562,7 +1614,7 @@ bool CombatBattle::State::cast_clones(Combatant id, Combatant target, CombatCont
     }
     const auto basic = distance(unit, units[target]) <= unit.range ? basic_utility(id, target, CombatController::advanced) : 0;
     if (controller != CombatController::basic && unit.super_wait < patience_ticks &&
-        std::min(1.0, utility) - basic < 0.03 + preference(profile.super_patience) * 0.15) return false;
+        std::min(1.0, utility) - basic < super_threshold(unit, profile.super_patience, controller)) return false;
 
     spend_super(id);
     const auto origin = unit.position;
@@ -1604,12 +1656,34 @@ bool CombatBattle::State::cast_clones(Combatant id, Combatant target, CombatCont
     } else if (reveal_interval) {
         rescale(unit, reveal_interval);
     }
-    unit.target = select(id, CombatController::advanced);
+    unit.target = select(id, options.controllers[index(unit.side)]);
     for (Combatant other = 0; other < units.size(); ++other) {
         auto& enemy = units[other];
-        if (enemy.alive && enemy.side != unit.side && enemy.target == id) enemy.target = select(other, CombatController::advanced);
+        if (enemy.alive && enemy.side != unit.side && enemy.target == id) enemy.target = select(other, options.controllers[index(enemy.side)]);
     }
     return true;
+}
+
+BarrageValue CombatBattle::State::barrage_value(const CombatUnit& unit, const BarragePlan& plan) const {
+    BarrageValue result;
+    std::vector<domain::Defender> remaining;
+    remaining.reserve(units.size());
+    for (const auto& target : units) remaining.push_back(defender(target));
+    for (const auto& ray : plan.hits) for (const auto target : ray) {
+        const auto& enemy = units[target];
+        auto& victim = remaining[target];
+        if (invisible(enemy) || victim.hp <= 0) continue;
+        const auto hit = domain::predict_hit(victim, barrage_damage(unit), barrage_pierce(unit));
+        result.damage += (hit.actual_hp_lost + hit.shield_absorbed) / enemy.max_hp;
+        result.kills += hit.actual_hp_lost >= victim.hp;
+        const auto ordinary = positive(victim.shield - enemy.reflective_shield);
+        const auto shield = std::clamp(hit.shield_absorbed - ordinary, 0.0, enemy.reflective_shield);
+        result.risk += clamp01(positive(domain::reflection_damage_budget(shield, enemy.reflect_pct) - unit.shield) /
+            std::max(1.0, unit.hp));
+        victim.hp -= hit.actual_hp_lost;
+        victim.shield -= hit.shield_absorbed;
+    }
+    return result;
 }
 
 std::optional<BarragePlan> CombatBattle::State::barrage_plan(Combatant id, Combatant preferred, CombatController controller) {
@@ -1633,6 +1707,23 @@ std::optional<BarragePlan> CombatBattle::State::barrage_plan(Combatant id, Comba
         plan.rays = std::move(rays);
         return plan;
     };
+    if (controller == CombatController::advanced && active_taunter(unit) == no_combatant) {
+        std::optional<BarragePlan> best;
+        double highest = -std::numeric_limits<double>::infinity();
+        for (const auto target : candidates) {
+            if (invisible(units[target])) continue;
+            auto plan = aim(target);
+            if (!plan) continue;
+            const auto value = barrage_value(unit, *plan);
+            const auto score = value.damage + preference(weights(unit).targeting.primary) * value.kills - value.risk +
+                (target == preferred ? 0.04 : 0);
+            if (score > highest) {
+                best = std::move(plan);
+                highest = score;
+            }
+        }
+        return best;
+    }
     if (std::ranges::find(candidates, preferred) != candidates.end() && !invisible(units[preferred])) {
         if (auto plan = aim(preferred)) return plan;
     }
@@ -1652,13 +1743,12 @@ bool CombatBattle::State::cast_barrage(Combatant id, Combatant preferred, Combat
     auto& unit = units[id];
     const auto plan = barrage_plan(id, preferred, controller);
     if (!plan) return false;
-    const bool master = unit.tier == 3;
-    const double raw = master ? 18 : 21;
-    const double pierce = master ? 2 : 0;
+    const double raw = barrage_damage(unit);
+    const double pierce = barrage_pierce(unit);
     if (controller != CombatController::basic && unit.super_wait < patience_ticks) {
         double risk = 0;
         int visible_hits = 0;
-        for (const auto& ray : plan->hits) {
+        if (controller == CombatController::legacy) for (const auto& ray : plan->hits) {
             for (const auto target : ray) {
                 const auto& enemy = units[target];
                 if (controller == CombatController::advanced && invisible(enemy)) continue;
@@ -1671,7 +1761,12 @@ bool CombatBattle::State::cast_barrage(Combatant id, Combatant preferred, Combat
             }
         }
         const auto basic = distance(unit, units[preferred]) <= unit.range ? basic_utility(id, preferred, controller) : 0;
-        if (clamp01(visible_hits * 0.12 - risk) - basic < 0.03 + preference(weights(unit).super_patience) * 0.15) return false;
+        auto utility = visible_hits * 0.12 - risk;
+        if (controller == CombatController::advanced) {
+            const auto value = barrage_value(unit, *plan);
+            utility = value.damage * (0.7 + preference(weights(unit).targeting.primary) * 0.6) - value.risk * 0.14;
+        }
+        if (clamp01(utility) - basic < super_threshold(unit, weights(unit).super_patience, controller)) return false;
     }
     if (options.record_events) {
         emit(CombatEventKind::super, id, plan->aim, units[plan->aim].position);
@@ -1765,7 +1860,9 @@ void CombatBattle::State::action(Combatant id) {
             ++tactical.move_blocked_by_cooldown;
         }
     }
-    if (response && distance(unit, units[response->target]) > unit.range) {
+    const bool blocked = controller == CombatController::advanced && !taunted && ranged(unit) &&
+        unit.action_cooldown <= 0 && unit.move_cooldown <= 0;
+    if ((response || blocked) && target != no_combatant && distance(unit, units[target]) > unit.range) {
         auto melee = enemies(unit, true);
         std::erase_if(melee, [&](Combatant enemy) { return distance(unit, units[enemy]) > unit.range; });
         if (!melee.empty()) target = score_pool(id, std::move(melee), controller);
@@ -1802,8 +1899,11 @@ void CombatBattle::State::action(Combatant id) {
                     }
                 }
             }
-            const auto basic = target != no_combatant && (!knight || in_range) ? basic_utility(id, target, controller) : 0;
-            const auto threshold = 0.03 + preference(weights(unit).super_patience) * 0.15;
+            if (controller == CombatController::advanced) utility -= 0.1 * clamp01(
+                static_cast<double>(super_casts[index(unit.unit_class)].duration_ticks) / action_interval(id) - 1);
+            const auto basic = target != no_combatant && ((!knight && controller != CombatController::advanced) ||
+                in_range) ? basic_utility(id, target, controller) : 0;
+            const auto threshold = super_threshold(unit, weights(unit).super_patience, controller);
             if ((controller == CombatController::basic || (utility > 0.02 && (unit.super_wait >= patience_ticks ||
                 utility - basic >= threshold))) && (knight || is_class(unit, UnitClass::assassin) ||
                 (aim != no_combatant && distance(unit, units[aim]) <= unit.range)) &&

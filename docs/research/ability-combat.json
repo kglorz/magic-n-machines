@@ -1,0 +1,517 @@
+{
+  "baseline": "1431e0a621e65c6ceb4371d5ddcaced1966cd185",
+  "before": {
+    "records": [
+      {
+        "seed": 101,
+        "case": 1,
+        "winner": "ai",
+        "durationMs": 16750,
+        "survivors": [
+          0,
+          4
+        ],
+        "events": 233,
+        "suddenDeath": false,
+        "resultSha256": "9eb99911f681b778d3d522d4e4896548bd4108aeecf2c6f744b3892ad63b8024"
+      },
+      {
+        "seed": 239,
+        "case": 1,
+        "winner": "ai",
+        "durationMs": 14250,
+        "survivors": [
+          0,
+          3
+        ],
+        "events": 169,
+        "suddenDeath": false,
+        "resultSha256": "bc181e9862ba23f99255f8f4a8d68c3c9c1fc145f997ddc3cd6087c6bfc0dc9d"
+      },
+      {
+        "seed": 449,
+        "case": 1,
+        "winner": "player",
+        "durationMs": 25450,
+        "survivors": [
+          3,
+          0
+        ],
+        "events": 274,
+        "suddenDeath": false,
+        "resultSha256": "4177f266dfbfa2f7e5cf3ccb6a2b916b70218440d03be2f9d3186d2002fb216b"
+      },
+      {
+        "seed": 823,
+        "case": 1,
+        "winner": "ai",
+        "durationMs": 16500,
+        "survivors": [
+          0,
+          3
+        ],
+        "events": 238,
+        "suddenDeath": false,
+        "resultSha256": "65c0c9de37785387bc1a5ca550b3299f530d80bb8733012148e430b232519c0b"
+      },
+      {
+        "seed": 101,
+        "case": 2,
+        "winner": "ai",
+        "durationMs": 34700,
+        "survivors": [
+          0,
+          2
+        ],
+        "events": 321,
+        "suddenDeath": true,
+        "resultSha256": "f8141a18775bf0ac32c90c86730b189ae502b1523283c4d8f64226f3de9191c0"
+      },
+      {
+        "seed": 239,
+        "case": 2,
+        "winner": "player",
+        "durationMs": 26750,
+        "survivors": [
+          4,
+          0
+        ],
+        "events": 364,
+        "suddenDeath": false,
+        "resultSha256": "bab0303de33e265ba790592969281a5afec3940c28e75d9aa2f8391b01a0a72a"
+      },
+      {
+        "seed": 449,
+        "case": 2,
+        "winner": "ai",
+        "durationMs": 17950,
+        "survivors": [
+          0,
+          4
+        ],
+        "events": 249,
+        "suddenDeath": false,
+        "resultSha256": "eb59b624a9e3e8e3bc40666efc4d9e4ea3b8026c68ecd0414ceac5507c3bf6bd"
+      },
+      {
+        "seed": 823,
+        "case": 2,
+        "winner": "player",
+        "durationMs": 30600,
+        "survivors": [
+          2,
+          0
+        ],
+        "events": 430,
+        "suddenDeath": true,
+        "resultSha256": "47b846be44450cfcd670cb82979858ebb50c57f8ebd99c32a26118697a7cb4c7"
+      },
+      {
+        "seed": 101,
+        "case": 3,
+        "winner": "player",
+        "durationMs": 16150,
+        "survivors": [
+          2,
+          0
+        ],
+        "events": 168,
+        "suddenDeath": false,
+        "resultSha256": "3cf672a6e1419a7e289ba360f90a1063cf3ed7842db88fdf26480dfc51cc6fd6"
+      },
+      {
+        "seed": 239,
+        "case": 3,
+        "winner": "ai",
+        "durationMs": 12850,
+        "survivors": [
+          0,
+          1
+        ],
+        "events": 166,
+        "suddenDeath": false,
+        "resultSha256": "4d9d287977381f4c47c7cc7d59f92b51f0c45d7762180590cb51adc38aa0c934"
+      },
+      {
+        "seed": 449,
+        "case": 3,
+        "winner": "ai",
+        "durationMs": 10300,
+        "survivors": [
+          0,
+          4
+        ],
+        "events": 132,
+        "suddenDeath": false,
+        "resultSha256": "daee3b248bc6adfb72ec3712b8097f7b87b370a04050f40176227f1d518d13f5"
+      },
+      {
+        "seed": 823,
+        "case": 3,
+        "winner": "player",
+        "durationMs": 14100,
+        "survivors": [
+          3,
+          0
+        ],
+        "events": 155,
+        "suddenDeath": false,
+        "resultSha256": "bcef605dab1b94436acf51e7e2d2ef7c85acd128a09512f8720815460ea4256f"
+      },
+      {
+        "seed": 101,
+        "case": 4,
+        "winner": "ai",
+        "durationMs": 38300,
+        "survivors": [
+          0,
+          1
+        ],
+        "events": 58,
+        "suddenDeath": true,
+        "resultSha256": "c7d51a55771345b89331048bf02693b6de0ecff62d33ae7d5fa01270417703c0"
+      },
+      {
+        "seed": 239,
+        "case": 4,
+        "winner": "ai",
+        "durationMs": 41450,
+        "survivors": [
+          0,
+          1
+        ],
+        "events": 71,
+        "suddenDeath": true,
+        "resultSha256": "13d49d5e9e34e3f89e851f77cd24345e9ee43fc3f20639d974b3421e2b10832e"
+      },
+      {
+        "seed": 449,
+        "case": 4,
+        "winner": "player",
+        "durationMs": 37750,
+        "survivors": [
+          1,
+          0
+        ],
+        "events": 58,
+        "suddenDeath": true,
+        "resultSha256": "c31f21b3fdb77914c7085997d0396b4ea0a405636ab48c48e3ecb58058055e1e"
+      },
+      {
+        "seed": 823,
+        "case": 4,
+        "winner": "ai",
+        "durationMs": 40600,
+        "survivors": [
+          0,
+          1
+        ],
+        "events": 71,
+        "suddenDeath": true,
+        "resultSha256": "8ad9b0f02c2fd62f8e501fc4d4e7a1ce839bd543fb2b8f9a57049388a0a1df6d"
+      }
+    ],
+    "aggregateSha256": "036bcca9efb785be769f3242549c880af9ca72ced9a9b6cef56d8624bdcf8b4e",
+    "simulationMsPerBattle": [
+      14.228280000000007,
+      14.473217499999999,
+      15.1956575,
+      15.882913749999995,
+      15.942861249999998
+    ],
+    "medianMsPerBattle": 15.1956575,
+    "ga": {
+      "sha256": "a0abf067b8654b1f36780d7e5681b6ee0dcd1c81ef4d5a4536cfed541eb4ee5b",
+      "battles": 38,
+      "generations": 4,
+      "cutoff": "completed"
+    },
+    "pso": {
+      "sha256": "51936a3eb11f8825b29801c2f32ac3133008fb428998128783e1c4b2c97b4d64",
+      "battles": 84,
+      "cutoff": "completed",
+      "updatedIterations": 4
+    }
+  },
+  "after": {
+    "records": [
+      {
+        "seed": 101,
+        "case": 1,
+        "winner": "ai",
+        "durationMs": 17500,
+        "survivors": [
+          0,
+          4
+        ],
+        "events": 230,
+        "suddenDeath": false,
+        "resultSha256": "0939225b9ce1992c9b3e95d6d04796ddbc17c05511bd81783508c242547a1c8b"
+      },
+      {
+        "seed": 239,
+        "case": 1,
+        "winner": "player",
+        "durationMs": 15450,
+        "survivors": [
+          2,
+          0
+        ],
+        "events": 213,
+        "suddenDeath": false,
+        "resultSha256": "161e6f5d213187cdf3ff96c025f89be3db1957327ac743bdebab03d8bda381a8"
+      },
+      {
+        "seed": 449,
+        "case": 1,
+        "winner": "player",
+        "durationMs": 20000,
+        "survivors": [
+          4,
+          0
+        ],
+        "events": 213,
+        "suddenDeath": false,
+        "resultSha256": "d424f77b7b080b01b3189dcede2c805a8dda5a7e9df086f3a59e840f13d185ce"
+      },
+      {
+        "seed": 823,
+        "case": 1,
+        "winner": "ai",
+        "durationMs": 11700,
+        "survivors": [
+          0,
+          4
+        ],
+        "events": 165,
+        "suddenDeath": false,
+        "resultSha256": "125ed69ac5093c146b5096786fd51a998e5e31573e718adda3bf87b4b069cb2c"
+      },
+      {
+        "seed": 101,
+        "case": 2,
+        "winner": "player",
+        "durationMs": 24050,
+        "survivors": [
+          3,
+          0
+        ],
+        "events": 325,
+        "suddenDeath": false,
+        "resultSha256": "0c420e0219b997a71783157269135e5f42e4c4672d017c277e9deeacd62e3a81"
+      },
+      {
+        "seed": 239,
+        "case": 2,
+        "winner": "player",
+        "durationMs": 18700,
+        "survivors": [
+          4,
+          0
+        ],
+        "events": 289,
+        "suddenDeath": false,
+        "resultSha256": "d0aaf49a6c33f680ed7eedde6e646eb1ed368da30faf67969cf72d0c2e7a79b6"
+      },
+      {
+        "seed": 449,
+        "case": 2,
+        "winner": "ai",
+        "durationMs": 16750,
+        "survivors": [
+          0,
+          4
+        ],
+        "events": 208,
+        "suddenDeath": false,
+        "resultSha256": "18a08306ad230e2a0772f8041828212afb9be9643c15ec1f9ccba05ba966cd93"
+      },
+      {
+        "seed": 823,
+        "case": 2,
+        "winner": "player",
+        "durationMs": 27500,
+        "survivors": [
+          3,
+          0
+        ],
+        "events": 355,
+        "suddenDeath": false,
+        "resultSha256": "0d68af221db70b0fbe491931ab97a025c6905a4d06d2d8b865f904a263df630c"
+      },
+      {
+        "seed": 101,
+        "case": 3,
+        "winner": "player",
+        "durationMs": 19400,
+        "survivors": [
+          3,
+          0
+        ],
+        "events": 168,
+        "suddenDeath": false,
+        "resultSha256": "efce50c6254b2d70a9e58d6f917668f325c49ed72cdea56c63c912a6f92c4cc0"
+      },
+      {
+        "seed": 239,
+        "case": 3,
+        "winner": "ai",
+        "durationMs": 12850,
+        "survivors": [
+          0,
+          1
+        ],
+        "events": 165,
+        "suddenDeath": false,
+        "resultSha256": "fc1672b18035e8bd9a991366ac00f98fcbc2d08dce059aab2b8238f04d86e99f"
+      },
+      {
+        "seed": 449,
+        "case": 3,
+        "winner": "ai",
+        "durationMs": 10000,
+        "survivors": [
+          0,
+          4
+        ],
+        "events": 110,
+        "suddenDeath": false,
+        "resultSha256": "14d983e0fc0b9f7d5b62be2e7f03275a8cbf73b4273182ff0a6d4b06197bfa59"
+      },
+      {
+        "seed": 823,
+        "case": 3,
+        "winner": "player",
+        "durationMs": 14300,
+        "survivors": [
+          3,
+          0
+        ],
+        "events": 158,
+        "suddenDeath": false,
+        "resultSha256": "7ab68b1e9ea1824911cb913980483a2f01696e3ab5ba90fb58279b48e21a8a57"
+      },
+      {
+        "seed": 101,
+        "case": 4,
+        "winner": "ai",
+        "durationMs": 38300,
+        "survivors": [
+          0,
+          1
+        ],
+        "events": 58,
+        "suddenDeath": true,
+        "resultSha256": "c7d51a55771345b89331048bf02693b6de0ecff62d33ae7d5fa01270417703c0"
+      },
+      {
+        "seed": 239,
+        "case": 4,
+        "winner": "ai",
+        "durationMs": 41450,
+        "survivors": [
+          0,
+          1
+        ],
+        "events": 71,
+        "suddenDeath": true,
+        "resultSha256": "13d49d5e9e34e3f89e851f77cd24345e9ee43fc3f20639d974b3421e2b10832e"
+      },
+      {
+        "seed": 449,
+        "case": 4,
+        "winner": "player",
+        "durationMs": 37750,
+        "survivors": [
+          1,
+          0
+        ],
+        "events": 58,
+        "suddenDeath": true,
+        "resultSha256": "c31f21b3fdb77914c7085997d0396b4ea0a405636ab48c48e3ecb58058055e1e"
+      },
+      {
+        "seed": 823,
+        "case": 4,
+        "winner": "ai",
+        "durationMs": 40600,
+        "survivors": [
+          0,
+          1
+        ],
+        "events": 71,
+        "suddenDeath": true,
+        "resultSha256": "8ad9b0f02c2fd62f8e501fc4d4e7a1ce839bd543fb2b8f9a57049388a0a1df6d"
+      }
+    ],
+    "aggregateSha256": "a106cbc73b2e167ff5506d4c51bb641652eab822b737ed54304782cb74c86c0f",
+    "simulationMsPerBattle": [
+      18.2551,
+      19.47435875,
+      20.17416874999999,
+      20.93621750000001,
+      23.785846250000002
+    ],
+    "medianMsPerBattle": 20.17416874999999,
+    "ga": {
+      "sha256": "12568f1b55efc9ab08f17025351bf4bc86f9a861ff9b6bad4d1aec860e980f74",
+      "battles": 32,
+      "generations": 4,
+      "cutoff": "completed"
+    },
+    "pso": {
+      "sha256": "51936a3eb11f8825b29801c2f32ac3133008fb428998128783e1c4b2c97b4d64",
+      "battles": 84,
+      "cutoff": "completed",
+      "updatedIterations": 4
+    }
+  },
+  "repeat": {
+    "aggregateSha256": "a106cbc73b2e167ff5506d4c51bb641652eab822b737ed54304782cb74c86c0f",
+    "medianMsPerBattle": 18.31993124999999,
+    "ga": {
+      "sha256": "12568f1b55efc9ab08f17025351bf4bc86f9a861ff9b6bad4d1aec860e980f74",
+      "battles": 32,
+      "generations": 4,
+      "cutoff": "completed"
+    },
+    "pso": {
+      "sha256": "51936a3eb11f8825b29801c2f32ac3133008fb428998128783e1c4b2c97b4d64",
+      "battles": 84,
+      "cutoff": "completed",
+      "updatedIterations": 4
+    }
+  },
+  "reusePrediction": {
+    "aggregateSha256": "a106cbc73b2e167ff5506d4c51bb641652eab822b737ed54304782cb74c86c0f",
+    "medianMsPerBattle": 18.206748749999996,
+    "ga": {
+      "sha256": "b4bd0d415bb5336674a6cb19e560ece823dbaf116cb2a4b035a91fc4b02083e2",
+      "battles": 26,
+      "generations": 4,
+      "cutoff": "completed"
+    },
+    "pso": {
+      "sha256": "51936a3eb11f8825b29801c2f32ac3133008fb428998128783e1c4b2c97b4d64",
+      "battles": 84,
+      "cutoff": "completed",
+      "updatedIterations": 4
+    }
+  },
+  "finalRepeat": {
+    "aggregateSha256": "a106cbc73b2e167ff5506d4c51bb641652eab822b737ed54304782cb74c86c0f",
+    "medianMsPerBattle": 20.844634999999993,
+    "ga": {
+      "sha256": "b4bd0d415bb5336674a6cb19e560ece823dbaf116cb2a4b035a91fc4b02083e2",
+      "battles": 26,
+      "generations": 4,
+      "cutoff": "completed"
+    },
+    "pso": {
+      "sha256": "51936a3eb11f8825b29801c2f32ac3133008fb428998128783e1c4b2c97b4d64",
+      "battles": 84,
+      "cutoff": "completed",
+      "updatedIterations": 4
+    }
+  }
+}

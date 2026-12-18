@@ -1,0 +1,2927 @@
+{
+  "version": 3,
+  "partition": "replication",
+  "dimensions": {
+    "knight.w_allyProtection": {
+      "n": 44,
+      "actions": 3,
+      "flips": 0,
+      "meanAbsoluteEffect": 0.001969
+    },
+    "knight.w_engagement": {
+      "n": 44,
+      "actions": 4,
+      "flips": 0,
+      "meanAbsoluteEffect": 0.00173
+    },
+    "knight.p_shield": {
+      "n": 44,
+      "actions": 0,
+      "flips": 0,
+      "meanAbsoluteEffect": 0
+    },
+    "mage.w_splash": {
+      "n": 34,
+      "actions": 6,
+      "flips": 2,
+      "meanAbsoluteEffect": 0.040047
+    },
+    "mage.d_kite": {
+      "n": 34,
+      "actions": 26,
+      "flips": 3,
+      "meanAbsoluteEffect": 0.054419
+    },
+    "mage.p_freeze": {
+      "n": 34,
+      "actions": 30,
+      "flips": 6,
+      "meanAbsoluteEffect": 0.221256
+    },
+    "mage.w_assistance": {
+      "n": 34,
+      "actions": 13,
+      "flips": 3,
+      "meanAbsoluteEffect": 0.073988
+    },
+    "barbarian.w_cluster": {
+      "n": 22,
+      "actions": 8,
+      "flips": 3,
+      "meanAbsoluteEffect": 0.177415
+    },
+    "barbarian.w_nearest": {
+      "n": 22,
+      "actions": 5,
+      "flips": 1,
+      "meanAbsoluteEffect": 0.058773
+    },
+    "barbarian.p_cleave": {
+      "n": 22,
+      "actions": 21,
+      "flips": 2,
+      "meanAbsoluteEffect": 0.12804
+    },
+    "barbarian.w_assistance": {
+      "n": 22,
+      "actions": 0,
+      "flips": 0,
+      "meanAbsoluteEffect": 0
+    },
+    "archer.w_effectiveDamage": {
+      "n": 32,
+      "actions": 24,
+      "flips": 2,
+      "meanAbsoluteEffect": 0.078111
+    },
+    "archer.d_kite": {
+      "n": 32,
+      "actions": 24,
+      "flips": 5,
+      "meanAbsoluteEffect": 0.194576
+    },
+    "archer.p_volley": {
+      "n": 32,
+      "actions": 28,
+      "flips": 2,
+      "meanAbsoluteEffect": 0.086557
+    },
+    "archer.w_assistance": {
+      "n": 32,
+      "actions": 18,
+      "flips": 4,
+      "meanAbsoluteEffect": 0.088916
+    },
+    "assassin.w_execute": {
+      "n": 24,
+      "actions": 9,
+      "flips": 3,
+      "meanAbsoluteEffect": 0.112623
+    },
+    "assassin.w_backline": {
+      "n": 24,
+      "actions": 15,
+      "flips": 8,
+      "meanAbsoluteEffect": 0.371746
+    },
+    "assassin.p_shadowSlash": {
+      "n": 24,
+      "actions": 6,
+      "flips": 0,
+      "meanAbsoluteEffect": 0.004915
+    },
+    "assassin.w_assistance": {
+      "n": 24,
+      "actions": 6,
+      "flips": 1,
+      "meanAbsoluteEffect": 0.053754
+    }
+  },
+  "correlations": [
+    {
+      "a": "knight.w_engagement",
+      "b": "mage.w_splash",
+      "n": 28,
+      "r": 0.993764
+    },
+    {
+      "a": "barbarian.p_cleave",
+      "b": "mage.p_freeze",
+      "n": 12,
+      "r": 0.70277
+    },
+    {
+      "a": "archer.w_effectiveDamage",
+      "b": "assassin.w_assistance",
+      "n": 14,
+      "r": -0.716484
+    },
+    {
+      "a": "archer.w_assistance",
+      "b": "mage.w_assistance",
+      "n": 26,
+      "r": -0.704064
+    },
+    {
+      "a": "assassin.w_execute",
+      "b": "mage.d_kite",
+      "n": 14,
+      "r": -0.864797
+    },
+    {
+      "a": "assassin.w_execute",
+      "b": "mage.w_assistance",
+      "n": 14,
+      "r": 0.880351
+    }
+  ],
+  "factorial": {
+    "matchRate": [
+      {
+        "run": "0",
+        "standalone": 0.045455,
+        "hybrid": 0.159091,
+        "interaction": 0.113636
+      },
+      {
+        "run": "1",
+        "standalone": 0.022727,
+        "hybrid": 0.068182,
+        "interaction": 0.045455
+      }
+    ],
+    "sweepRate": [
+      {
+        "run": "0",
+        "standalone": 0.022727,
+        "hybrid": 0,
+        "interaction": -0.022727
+      },
+      {
+        "run": "1",
+        "standalone": 0.090909,
+        "hybrid": 0.045455,
+        "interaction": -0.045455
+      }
+    ]
+  },
+  "arms": {
+    "basic": {
+      "n": 88,
+      "wins": 75,
+      "sweeps": 47,
+      "matchRate": 0.852273,
+      "sweepRate": 0.534091,
+      "observed": {
+        "n": 317,
+        "wins": 240,
+        "fitness": 0.834856,
+        "hp": 0.210964,
+        "survivors": 1.760252,
+        "attacksPerSecond": 0.954522,
+        "inRangeWhenReady": 0.436078,
+        "utilization": 0.783637,
+        "idleFraction": 0.925536,
+        "moves": 21.059937,
+        "switches": 18.70347,
+        "reversals": 0.29653,
+        "seconds": 18.621293,
+        "machineMs": 19.277893
+      },
+      "atRisk": {
+        "1": [
+          88,
+          68
+        ],
+        "2": [
+          88,
+          71
+        ],
+        "3": [
+          88,
+          60
+        ],
+        "4": [
+          37,
+          31
+        ],
+        "5": [
+          16,
+          10
+        ]
+      },
+      "all": {
+        "n": 440,
+        "wins": 340,
+        "fitness": 0.855263,
+        "hp": 0.219974,
+        "survivors": 2.086364,
+        "attacksPerSecond": 0.951329,
+        "inRangeWhenReady": 0.413281,
+        "utilization": 0.773296,
+        "idleFraction": 0.922885,
+        "moves": 26.084091,
+        "switches": 25.290909,
+        "reversals": 0.493182,
+        "seconds": 18.001136,
+        "machineMs": 22.080417
+      },
+      "byYear": {
+        "1": [
+          88,
+          68,
+          0.849749
+        ],
+        "2": [
+          88,
+          71,
+          0.90049
+        ],
+        "3": [
+          88,
+          60,
+          0.745649
+        ],
+        "4": [
+          88,
+          77,
+          0.988463
+        ],
+        "5": [
+          88,
+          64,
+          0.791962
+        ]
+      },
+      "byOpponent": {
+        "balanced": [
+          40,
+          29,
+          0.780745
+        ],
+        "tank_heavy": [
+          40,
+          27,
+          0.725326
+        ],
+        "assassin_heavy": [
+          40,
+          39,
+          1.125708
+        ],
+        "ranged_heavy": [
+          40,
+          23,
+          0.598095
+        ],
+        "mage_heavy": [
+          40,
+          34,
+          0.960763
+        ],
+        "aggressive_melee": [
+          40,
+          36,
+          1.031456
+        ],
+        "frontline_heavy": [
+          40,
+          36,
+          1.036616
+        ],
+        "protected_backline": [
+          40,
+          16,
+          0.38098
+        ],
+        "clustered": [
+          40,
+          28,
+          0.737813
+        ],
+        "dispersed": [
+          40,
+          33,
+          0.917912
+        ],
+        "flank_oriented": [
+          40,
+          39,
+          1.112474
+        ]
+      },
+      "byRun": {
+        "0": [
+          220,
+          169,
+          0.849572
+        ],
+        "1": [
+          220,
+          171,
+          0.860953
+        ]
+      },
+      "byEpoch": {
+        "1": [
+          110,
+          83,
+          0.831871
+        ],
+        "2": [
+          110,
+          87,
+          0.878306
+        ],
+        "3": [
+          110,
+          85,
+          0.851952
+        ],
+        "4": [
+          110,
+          85,
+          0.858921
+        ]
+      },
+      "search": {
+        "count": 0,
+        "simulations": 0,
+        "advanced": 0,
+        "updates": 0,
+        "distinct": 0,
+        "diversity": null,
+        "recovered": 0,
+        "improved": 0,
+        "warm": 0,
+        "initial": null,
+        "promoted": 0,
+        "decisions": {},
+        "termination": {},
+        "timings": {}
+      },
+      "learning": {},
+      "classTotals": [
+        [
+          31720.01,
+          0,
+          63969.95,
+          11629,
+          12617200,
+          108,
+          9481150,
+          4394,
+          1578
+        ],
+        [
+          74463.94,
+          12401.4,
+          0,
+          0,
+          0,
+          368,
+          6446500,
+          1947,
+          1201
+        ],
+        [
+          36430.952,
+          0,
+          0,
+          0,
+          0,
+          103,
+          2021050,
+          367,
+          397
+        ],
+        [
+          155506.856,
+          0,
+          0,
+          0,
+          0,
+          987,
+          8902250,
+          2107,
+          2419
+        ],
+        [
+          62641.912,
+          0,
+          0,
+          0,
+          1665300,
+          364,
+          5729800,
+          1798,
+          770
+        ]
+      ]
+    },
+    "ga-basic": {
+      "n": 88,
+      "wins": 52,
+      "sweeps": 21,
+      "matchRate": 0.590909,
+      "sweepRate": 0.238636,
+      "observed": {
+        "n": 331,
+        "wins": 179,
+        "fitness": 0.560719,
+        "hp": 0.044442,
+        "survivors": 0.558912,
+        "attacksPerSecond": 0.838495,
+        "inRangeWhenReady": 0.354916,
+        "utilization": 0.791729,
+        "idleFraction": 0.922401,
+        "moves": 25.861027,
+        "switches": 18.386707,
+        "reversals": 0.36858,
+        "seconds": 16.906798,
+        "machineMs": 8.685362
+      },
+      "atRisk": {
+        "1": [
+          88,
+          34
+        ],
+        "2": [
+          88,
+          52
+        ],
+        "3": [
+          88,
+          50
+        ],
+        "4": [
+          50,
+          30
+        ],
+        "5": [
+          17,
+          13
+        ]
+      },
+      "all": {
+        "n": 440,
+        "wins": 249,
+        "fitness": 0.595154,
+        "hp": 0.071502,
+        "survivors": 0.861364,
+        "attacksPerSecond": 0.824106,
+        "inRangeWhenReady": 0.345882,
+        "utilization": 0.754109,
+        "idleFraction": 0.923301,
+        "moves": 29.884091,
+        "switches": 24.661364,
+        "reversals": 0.563636,
+        "seconds": 17.158295,
+        "machineMs": 10.548024
+      },
+      "byYear": {
+        "1": [
+          88,
+          34,
+          0.370696
+        ],
+        "2": [
+          88,
+          52,
+          0.622263
+        ],
+        "3": [
+          88,
+          50,
+          0.597018
+        ],
+        "4": [
+          88,
+          50,
+          0.59227
+        ],
+        "5": [
+          88,
+          63,
+          0.793524
+        ]
+      },
+      "byOpponent": {
+        "balanced": [
+          40,
+          16,
+          0.377618
+        ],
+        "tank_heavy": [
+          40,
+          22,
+          0.561887
+        ],
+        "assassin_heavy": [
+          40,
+          38,
+          1.121938
+        ],
+        "ranged_heavy": [
+          40,
+          15,
+          0.337096
+        ],
+        "mage_heavy": [
+          40,
+          20,
+          0.507028
+        ],
+        "aggressive_melee": [
+          40,
+          32,
+          0.884709
+        ],
+        "frontline_heavy": [
+          40,
+          28,
+          0.788953
+        ],
+        "protected_backline": [
+          40,
+          7,
+          0.091643
+        ],
+        "clustered": [
+          40,
+          15,
+          0.347013
+        ],
+        "dispersed": [
+          40,
+          19,
+          0.481685
+        ],
+        "flank_oriented": [
+          40,
+          37,
+          1.047125
+        ]
+      },
+      "byRun": {
+        "0": [
+          220,
+          116,
+          0.548923
+        ],
+        "1": [
+          220,
+          133,
+          0.641386
+        ]
+      },
+      "byEpoch": {
+        "1": [
+          110,
+          56,
+          0.527461
+        ],
+        "2": [
+          110,
+          78,
+          0.774588
+        ],
+        "3": [
+          110,
+          65,
+          0.630504
+        ],
+        "4": [
+          110,
+          50,
+          0.448064
+        ]
+      },
+      "search": {
+        "count": 0,
+        "simulations": 0,
+        "advanced": 0,
+        "updates": 0,
+        "distinct": 0,
+        "diversity": null,
+        "recovered": 0,
+        "improved": 0,
+        "warm": 0,
+        "initial": null,
+        "promoted": 0,
+        "decisions": {},
+        "termination": {},
+        "timings": {}
+      },
+      "learning": {},
+      "classTotals": [
+        [
+          32462.564,
+          0,
+          61253.26,
+          9416,
+          9763800,
+          122,
+          9468250,
+          3730,
+          1509
+        ],
+        [
+          111708.326,
+          15935,
+          1705.6,
+          0,
+          141050,
+          512,
+          9065550,
+          2675,
+          1753
+        ],
+        [
+          60533.87,
+          0,
+          918.25,
+          0,
+          0,
+          245,
+          3366700,
+          740,
+          642
+        ],
+        [
+          66013.105,
+          0,
+          180,
+          0,
+          0,
+          395,
+          3883550,
+          847,
+          1033
+        ],
+        [
+          61098.965,
+          0,
+          681.4,
+          0,
+          1393400,
+          332,
+          5295700,
+          1641,
+          798
+        ]
+      ]
+    },
+    "ga-improved": {
+      "n": 88,
+      "wins": 62,
+      "sweeps": 23,
+      "matchRate": 0.704545,
+      "sweepRate": 0.261364,
+      "observed": {
+        "n": 331,
+        "wins": 196,
+        "fitness": 0.619548,
+        "hp": 0.059598,
+        "survivors": 0.8429,
+        "attacksPerSecond": 0.852751,
+        "inRangeWhenReady": 0.345955,
+        "utilization": 0.523168,
+        "idleFraction": 0.916515,
+        "moves": 28.725076,
+        "switches": 21.595166,
+        "reversals": 0.586103,
+        "seconds": 17.069789,
+        "machineMs": 22.574446
+      },
+      "atRisk": {
+        "1": [
+          88,
+          38
+        ],
+        "2": [
+          88,
+          52
+        ],
+        "3": [
+          88,
+          54
+        ],
+        "4": [
+          47,
+          34
+        ],
+        "5": [
+          20,
+          18
+        ]
+      },
+      "all": {
+        "n": 440,
+        "wins": 281,
+        "fitness": 0.685707,
+        "hp": 0.117334,
+        "survivors": 1.427273,
+        "attacksPerSecond": 0.830696,
+        "inRangeWhenReady": 0.334833,
+        "utilization": 0.516229,
+        "idleFraction": 0.918293,
+        "moves": 33.702273,
+        "switches": 29.036364,
+        "reversals": 0.759091,
+        "seconds": 17.358068,
+        "machineMs": 28.251769
+      },
+      "byYear": {
+        "1": [
+          88,
+          38,
+          0.407699
+        ],
+        "2": [
+          88,
+          52,
+          0.618339
+        ],
+        "3": [
+          88,
+          54,
+          0.646806
+        ],
+        "4": [
+          88,
+          62,
+          0.780681
+        ],
+        "5": [
+          88,
+          75,
+          0.975012
+        ]
+      },
+      "byOpponent": {
+        "balanced": [
+          40,
+          18,
+          0.43097
+        ],
+        "tank_heavy": [
+          40,
+          22,
+          0.566925
+        ],
+        "assassin_heavy": [
+          40,
+          37,
+          1.087947
+        ],
+        "ranged_heavy": [
+          40,
+          13,
+          0.272938
+        ],
+        "mage_heavy": [
+          40,
+          26,
+          0.688387
+        ],
+        "aggressive_melee": [
+          40,
+          36,
+          1.034225
+        ],
+        "frontline_heavy": [
+          40,
+          37,
+          1.070668
+        ],
+        "protected_backline": [
+          40,
+          12,
+          0.223239
+        ],
+        "clustered": [
+          40,
+          24,
+          0.626109
+        ],
+        "dispersed": [
+          40,
+          20,
+          0.50513
+        ],
+        "flank_oriented": [
+          40,
+          36,
+          1.036242
+        ]
+      },
+      "byRun": {
+        "0": [
+          220,
+          139,
+          0.676871
+        ],
+        "1": [
+          220,
+          142,
+          0.694544
+        ]
+      },
+      "byEpoch": {
+        "1": [
+          110,
+          66,
+          0.631442
+        ],
+        "2": [
+          110,
+          84,
+          0.85159
+        ],
+        "3": [
+          110,
+          69,
+          0.676998
+        ],
+        "4": [
+          110,
+          62,
+          0.582798
+        ]
+      },
+      "search": {
+        "count": 40,
+        "simulations": 2014,
+        "advanced": 80,
+        "updates": 410,
+        "distinct": 570,
+        "diversity": 0.094499,
+        "recovered": 0,
+        "improved": 0,
+        "warm": 0,
+        "initial": 0.619568,
+        "promoted": 20,
+        "decisions": {
+          "match/gain": 36,
+          "match/accepted": 20,
+          "persistent/accepted": 4,
+          "persistent/gain": 7,
+          "persistent/side_wins": 9,
+          "match/side_wins": 7,
+          "context/gain": 2,
+          "context/accepted": 1,
+          "match/context_fitness": 2
+        },
+        "termination": {
+          "stagnation": 10,
+          "evaluation_budget": 30
+        },
+        "timings": {
+          "initial": 457.698903,
+          "update": 1145.120697,
+          "match": 642.144128,
+          "persistent": 478.60666,
+          "context": 80.945635
+        }
+      },
+      "learning": {
+        "1": {
+          "count": 10,
+          "simulations": 490,
+          "advanced": 20,
+          "updates": 104,
+          "distinct": 144,
+          "diversity": 0.093277,
+          "recovered": 0,
+          "improved": 0,
+          "warm": 0,
+          "initial": 0.640065,
+          "promoted": 4,
+          "decisions": {
+            "match/gain": 13,
+            "match/accepted": 4,
+            "persistent/accepted": 1,
+            "persistent/gain": 1,
+            "persistent/side_wins": 2,
+            "context/accepted": 1
+          },
+          "termination": {
+            "stagnation": 2,
+            "evaluation_budget": 8
+          },
+          "timings": {
+            "initial": 600.42015,
+            "update": 1419.61862,
+            "match": 714.94428,
+            "persistent": 477.83017,
+            "context": 106.84421
+          }
+        },
+        "2": {
+          "count": 10,
+          "simulations": 480,
+          "advanced": 20,
+          "updates": 104,
+          "distinct": 144,
+          "diversity": 0.092007,
+          "recovered": 0,
+          "improved": 0,
+          "warm": 0,
+          "initial": 0.627786,
+          "promoted": 5,
+          "decisions": {
+            "match/accepted": 5,
+            "persistent/side_wins": 2,
+            "match/gain": 6,
+            "match/side_wins": 5,
+            "persistent/gain": 2,
+            "persistent/accepted": 1
+          },
+          "termination": {
+            "stagnation": 2,
+            "evaluation_budget": 8
+          },
+          "timings": {
+            "initial": 471.60088,
+            "update": 1166.1799,
+            "match": 543.85916,
+            "persistent": 379.42404
+          }
+        },
+        "3": {
+          "count": 10,
+          "simulations": 498,
+          "advanced": 20,
+          "updates": 101,
+          "distinct": 141,
+          "diversity": 0.095273,
+          "recovered": 0,
+          "improved": 0,
+          "warm": 0,
+          "initial": 0.647618,
+          "promoted": 5,
+          "decisions": {
+            "match/accepted": 5,
+            "persistent/accepted": 2,
+            "persistent/gain": 2,
+            "match/gain": 10,
+            "persistent/side_wins": 1,
+            "match/side_wins": 1
+          },
+          "termination": {
+            "evaluation_budget": 7,
+            "stagnation": 3
+          },
+          "timings": {
+            "initial": 416.32696,
+            "update": 1071.2728,
+            "match": 714.67772,
+            "persistent": 369.01485
+          }
+        },
+        "4": {
+          "count": 10,
+          "simulations": 546,
+          "advanced": 20,
+          "updates": 101,
+          "distinct": 141,
+          "diversity": 0.097438,
+          "recovered": 0,
+          "improved": 0,
+          "warm": 0,
+          "initial": 0.562803,
+          "promoted": 6,
+          "decisions": {
+            "match/gain": 7,
+            "match/accepted": 6,
+            "persistent/gain": 2,
+            "context/gain": 2,
+            "persistent/side_wins": 4,
+            "match/side_wins": 1,
+            "match/context_fitness": 2
+          },
+          "termination": {
+            "evaluation_budget": 7,
+            "stagnation": 3
+          },
+          "timings": {
+            "initial": 342.44762,
+            "update": 923.41147,
+            "match": 595.09535,
+            "persistent": 688.15758,
+            "context": 216.93833
+          }
+        }
+      },
+      "classTotals": [
+        [
+          34521.62,
+          0,
+          59361.1,
+          8219,
+          8834150,
+          157,
+          9952400,
+          3547,
+          1542
+        ],
+        [
+          108122.76,
+          17228,
+          1702.5,
+          0,
+          146750,
+          469,
+          9130700,
+          2827,
+          1321
+        ],
+        [
+          57706.71,
+          0,
+          1141.1,
+          0,
+          0,
+          249,
+          3187150,
+          767,
+          545
+        ],
+        [
+          69308.59,
+          0,
+          126.7,
+          0,
+          0,
+          460,
+          3919850,
+          847,
+          1009
+        ],
+        [
+          64880.74,
+          0,
+          467.4,
+          0,
+          1704150,
+          350,
+          5437600,
+          1559,
+          768
+        ]
+      ]
+    },
+    "mana-fixed": {
+      "n": 88,
+      "wins": 80,
+      "sweeps": 52,
+      "matchRate": 0.909091,
+      "sweepRate": 0.590909,
+      "observed": {
+        "n": 313,
+        "wins": 252,
+        "fitness": 0.895599,
+        "hp": 0.245743,
+        "survivors": 2.009585,
+        "attacksPerSecond": 0.974697,
+        "inRangeWhenReady": 0.45036,
+        "utilization": 0.59961,
+        "idleFraction": 0.925911,
+        "moves": 21.658147,
+        "switches": 20.408946,
+        "reversals": 0.258786,
+        "seconds": 19.091853,
+        "machineMs": 24.95146
+      },
+      "atRisk": {
+        "1": [
+          88,
+          71
+        ],
+        "2": [
+          88,
+          76
+        ],
+        "3": [
+          88,
+          68
+        ],
+        "4": [
+          35,
+          28
+        ],
+        "5": [
+          14,
+          9
+        ]
+      },
+      "all": {
+        "n": 440,
+        "wins": 369,
+        "fitness": 0.94124,
+        "hp": 0.275956,
+        "survivors": 2.581818,
+        "attacksPerSecond": 0.970061,
+        "inRangeWhenReady": 0.425706,
+        "utilization": 0.622869,
+        "idleFraction": 0.924616,
+        "moves": 27.188636,
+        "switches": 28.070455,
+        "reversals": 0.472727,
+        "seconds": 18.296477,
+        "machineMs": 27.6961
+      },
+      "byYear": {
+        "1": [
+          88,
+          71,
+          0.889443
+        ],
+        "2": [
+          88,
+          76,
+          0.978306
+        ],
+        "3": [
+          88,
+          68,
+          0.859947
+        ],
+        "4": [
+          88,
+          78,
+          1.002858
+        ],
+        "5": [
+          88,
+          76,
+          0.975646
+        ]
+      },
+      "byOpponent": {
+        "balanced": [
+          40,
+          32,
+          0.877056
+        ],
+        "tank_heavy": [
+          40,
+          31,
+          0.860652
+        ],
+        "assassin_heavy": [
+          40,
+          40,
+          1.173203
+        ],
+        "ranged_heavy": [
+          40,
+          24,
+          0.613888
+        ],
+        "mage_heavy": [
+          40,
+          39,
+          1.099918
+        ],
+        "aggressive_melee": [
+          40,
+          40,
+          1.177672
+        ],
+        "frontline_heavy": [
+          40,
+          40,
+          1.192434
+        ],
+        "protected_backline": [
+          40,
+          17,
+          0.402867
+        ],
+        "clustered": [
+          40,
+          30,
+          0.813392
+        ],
+        "dispersed": [
+          40,
+          36,
+          1.003973
+        ],
+        "flank_oriented": [
+          40,
+          40,
+          1.138586
+        ]
+      },
+      "byRun": {
+        "0": [
+          220,
+          183,
+          0.934331
+        ],
+        "1": [
+          220,
+          186,
+          0.948149
+        ]
+      },
+      "byEpoch": {
+        "1": [
+          110,
+          91,
+          0.929357
+        ],
+        "2": [
+          110,
+          94,
+          0.961924
+        ],
+        "3": [
+          110,
+          91,
+          0.928467
+        ],
+        "4": [
+          110,
+          93,
+          0.94521
+        ]
+      },
+      "search": {
+        "count": 0,
+        "simulations": 0,
+        "advanced": 0,
+        "updates": 0,
+        "distinct": 0,
+        "diversity": null,
+        "recovered": 0,
+        "improved": 0,
+        "warm": 0,
+        "initial": null,
+        "promoted": 0,
+        "decisions": {},
+        "termination": {},
+        "timings": {}
+      },
+      "learning": {},
+      "classTotals": [
+        [
+          35029.675,
+          0,
+          64065.29,
+          9426,
+          10591800,
+          171,
+          9815800,
+          4288,
+          1631
+        ],
+        [
+          66713.95,
+          12828,
+          0,
+          0,
+          0,
+          319,
+          6260600,
+          1985,
+          855
+        ],
+        [
+          30703.77,
+          0,
+          0,
+          0,
+          0,
+          93,
+          1741050,
+          357,
+          252
+        ],
+        [
+          169833.675,
+          0,
+          0,
+          0,
+          0,
+          1101,
+          9197800,
+          2111,
+          2491
+        ],
+        [
+          62294.49,
+          0,
+          0,
+          0,
+          1823100,
+          335,
+          5863100,
+          1537,
+          763
+        ]
+      ]
+    },
+    "mana-history": {
+      "n": 88,
+      "wins": 78,
+      "sweeps": 52,
+      "matchRate": 0.886364,
+      "sweepRate": 0.590909,
+      "observed": {
+        "n": 312,
+        "wins": 248,
+        "fitness": 0.882642,
+        "hp": 0.238907,
+        "survivors": 1.951923,
+        "attacksPerSecond": 0.979583,
+        "inRangeWhenReady": 0.451899,
+        "utilization": 0.57346,
+        "idleFraction": 0.925044,
+        "moves": 22.086538,
+        "switches": 20.570513,
+        "reversals": 0.317308,
+        "seconds": 19.298397,
+        "machineMs": 18.075242
+      },
+      "atRisk": {
+        "1": [
+          88,
+          72
+        ],
+        "2": [
+          88,
+          72
+        ],
+        "3": [
+          88,
+          67
+        ],
+        "4": [
+          34,
+          29
+        ],
+        "5": [
+          14,
+          8
+        ]
+      },
+      "all": {
+        "n": 440,
+        "wins": 365,
+        "fitness": 0.929219,
+        "hp": 0.268645,
+        "survivors": 2.518182,
+        "attacksPerSecond": 0.973447,
+        "inRangeWhenReady": 0.423759,
+        "utilization": 0.577279,
+        "idleFraction": 0.923992,
+        "moves": 27.984091,
+        "switches": 28.229545,
+        "reversals": 0.520455,
+        "seconds": 18.419545,
+        "machineMs": 21.064831
+      },
+      "byYear": {
+        "1": [
+          88,
+          72,
+          0.90255
+        ],
+        "2": [
+          88,
+          72,
+          0.925781
+        ],
+        "3": [
+          88,
+          67,
+          0.846207
+        ],
+        "4": [
+          88,
+          80,
+          1.025029
+        ],
+        "5": [
+          88,
+          74,
+          0.946526
+        ]
+      },
+      "byOpponent": {
+        "balanced": [
+          40,
+          29,
+          0.792727
+        ],
+        "tank_heavy": [
+          40,
+          32,
+          0.88443
+        ],
+        "assassin_heavy": [
+          40,
+          40,
+          1.170934
+        ],
+        "ranged_heavy": [
+          40,
+          22,
+          0.55609
+        ],
+        "mage_heavy": [
+          40,
+          39,
+          1.101041
+        ],
+        "aggressive_melee": [
+          40,
+          40,
+          1.170962
+        ],
+        "frontline_heavy": [
+          40,
+          40,
+          1.194008
+        ],
+        "protected_backline": [
+          40,
+          18,
+          0.430955
+        ],
+        "clustered": [
+          40,
+          26,
+          0.689929
+        ],
+        "dispersed": [
+          40,
+          39,
+          1.086324
+        ],
+        "flank_oriented": [
+          40,
+          40,
+          1.144005
+        ]
+      },
+      "byRun": {
+        "0": [
+          220,
+          179,
+          0.912357
+        ],
+        "1": [
+          220,
+          186,
+          0.94608
+        ]
+      },
+      "byEpoch": {
+        "1": [
+          110,
+          92,
+          0.936658
+        ],
+        "2": [
+          110,
+          91,
+          0.926672
+        ],
+        "3": [
+          110,
+          90,
+          0.92003
+        ],
+        "4": [
+          110,
+          92,
+          0.933514
+        ]
+      },
+      "search": {
+        "count": 40,
+        "simulations": 1966,
+        "advanced": 80,
+        "updates": 392,
+        "distinct": 552,
+        "diversity": 0.087711,
+        "recovered": 0,
+        "improved": 0,
+        "warm": 0,
+        "initial": 0.819932,
+        "promoted": 17,
+        "decisions": {
+          "match/gain": 43,
+          "match/accepted": 17,
+          "persistent/gain": 14,
+          "match/side_wins": 8,
+          "persistent/side_wins": 2,
+          "context/accepted": 1,
+          "persistent/accepted": 2,
+          "context/gain": 2
+        },
+        "termination": {
+          "evaluation_budget": 24,
+          "stagnation": 16
+        },
+        "timings": {
+          "initial": 328.315882,
+          "update": 727.636975,
+          "match": 429.058512,
+          "persistent": 254.613857,
+          "context": 21.50109
+        }
+      },
+      "learning": {
+        "1": {
+          "count": 10,
+          "simulations": 510,
+          "advanced": 20,
+          "updates": 104,
+          "distinct": 144,
+          "diversity": 0.091516,
+          "recovered": 0,
+          "improved": 0,
+          "warm": 0,
+          "initial": 0.810334,
+          "promoted": 6,
+          "decisions": {
+            "match/gain": 9,
+            "match/accepted": 6,
+            "persistent/gain": 3,
+            "match/side_wins": 2,
+            "persistent/side_wins": 1,
+            "persistent/accepted": 2
+          },
+          "termination": {
+            "evaluation_budget": 8,
+            "stagnation": 2
+          },
+          "timings": {
+            "initial": 486.25135,
+            "update": 944.84681,
+            "match": 538.00021,
+            "persistent": 326.58177
+          }
+        },
+        "2": {
+          "count": 10,
+          "simulations": 468,
+          "advanced": 20,
+          "updates": 95,
+          "distinct": 135,
+          "diversity": 0.089771,
+          "recovered": 0,
+          "improved": 0,
+          "warm": 0,
+          "initial": 0.879232,
+          "promoted": 4,
+          "decisions": {
+            "match/gain": 12,
+            "match/accepted": 4,
+            "persistent/gain": 4,
+            "match/side_wins": 1,
+            "context/gain": 1
+          },
+          "termination": {
+            "stagnation": 5,
+            "evaluation_budget": 5
+          },
+          "timings": {
+            "initial": 302.63664,
+            "update": 741.16655,
+            "match": 348.74091,
+            "persistent": 210.70692,
+            "context": 31.43104
+          }
+        },
+        "3": {
+          "count": 10,
+          "simulations": 498,
+          "advanced": 20,
+          "updates": 104,
+          "distinct": 144,
+          "diversity": 0.076943,
+          "recovered": 0,
+          "improved": 0,
+          "warm": 0,
+          "initial": 0.888625,
+          "promoted": 3,
+          "decisions": {
+            "match/gain": 11,
+            "match/accepted": 3,
+            "persistent/gain": 3,
+            "match/side_wins": 3,
+            "persistent/side_wins": 1
+          },
+          "termination": {
+            "stagnation": 2,
+            "evaluation_budget": 8
+          },
+          "timings": {
+            "initial": 335.27089,
+            "update": 760.77243,
+            "match": 495.80615,
+            "persistent": 227.17152
+          }
+        },
+        "4": {
+          "count": 10,
+          "simulations": 490,
+          "advanced": 20,
+          "updates": 89,
+          "distinct": 129,
+          "diversity": 0.092614,
+          "recovered": 0,
+          "improved": 0,
+          "warm": 0,
+          "initial": 0.701535,
+          "promoted": 4,
+          "decisions": {
+            "match/gain": 11,
+            "match/accepted": 4,
+            "persistent/gain": 4,
+            "context/accepted": 1,
+            "context/gain": 1,
+            "match/side_wins": 2
+          },
+          "termination": {
+            "stagnation": 7,
+            "evaluation_budget": 3
+          },
+          "timings": {
+            "initial": 189.10465,
+            "update": 463.76211,
+            "match": 333.68678,
+            "persistent": 253.99522,
+            "context": 54.57332
+          }
+        }
+      },
+      "classTotals": [
+        [
+          35128.235,
+          0,
+          64318.05,
+          9409,
+          10664950,
+          171,
+          9828450,
+          4323,
+          1636
+        ],
+        [
+          67091.57,
+          12859,
+          0,
+          0,
+          0,
+          319,
+          6281450,
+          1995,
+          849
+        ],
+        [
+          30772.806,
+          0,
+          0,
+          0,
+          0,
+          106,
+          1742900,
+          370,
+          255
+        ],
+        [
+          168392.344,
+          0,
+          0,
+          0,
+          0,
+          1094,
+          9271400,
+          2112,
+          2408
+        ],
+        [
+          62187.34,
+          0,
+          0,
+          0,
+          1803900,
+          314,
+          5978800,
+          1576,
+          772
+        ]
+      ]
+    },
+    "mana-random": {
+      "n": 88,
+      "wins": 78,
+      "sweeps": 53,
+      "matchRate": 0.886364,
+      "sweepRate": 0.602273,
+      "observed": {
+        "n": 314,
+        "wins": 249,
+        "fitness": 0.880287,
+        "hp": 0.237908,
+        "survivors": 1.952229,
+        "attacksPerSecond": 0.978127,
+        "inRangeWhenReady": 0.451638,
+        "utilization": 0.569656,
+        "idleFraction": 0.925923,
+        "moves": 21.77707,
+        "switches": 20.493631,
+        "reversals": 0.289809,
+        "seconds": 19.123089,
+        "machineMs": 22.656315
+      },
+      "atRisk": {
+        "1": [
+          88,
+          71
+        ],
+        "2": [
+          88,
+          74
+        ],
+        "3": [
+          88,
+          68
+        ],
+        "4": [
+          34,
+          26
+        ],
+        "5": [
+          16,
+          10
+        ]
+      },
+      "all": {
+        "n": 440,
+        "wins": 366,
+        "fitness": 0.933015,
+        "hp": 0.272548,
+        "survivors": 2.586364,
+        "attacksPerSecond": 0.972274,
+        "inRangeWhenReady": 0.425408,
+        "utilization": 0.586847,
+        "idleFraction": 0.924327,
+        "moves": 27.4,
+        "switches": 28.145455,
+        "reversals": 0.513636,
+        "seconds": 18.336705,
+        "machineMs": 26.137257
+      },
+      "byYear": {
+        "1": [
+          88,
+          71,
+          0.889443
+        ],
+        "2": [
+          88,
+          74,
+          0.952559
+        ],
+        "3": [
+          88,
+          68,
+          0.858722
+        ],
+        "4": [
+          88,
+          76,
+          0.976175
+        ],
+        "5": [
+          88,
+          77,
+          0.988176
+        ]
+      },
+      "byOpponent": {
+        "balanced": [
+          40,
+          31,
+          0.848063
+        ],
+        "tank_heavy": [
+          40,
+          30,
+          0.839603
+        ],
+        "assassin_heavy": [
+          40,
+          40,
+          1.166663
+        ],
+        "ranged_heavy": [
+          40,
+          21,
+          0.529649
+        ],
+        "mage_heavy": [
+          40,
+          39,
+          1.099516
+        ],
+        "aggressive_melee": [
+          40,
+          40,
+          1.176474
+        ],
+        "frontline_heavy": [
+          40,
+          40,
+          1.192377
+        ],
+        "protected_backline": [
+          40,
+          17,
+          0.400275
+        ],
+        "clustered": [
+          40,
+          32,
+          0.866179
+        ],
+        "dispersed": [
+          40,
+          37,
+          1.031409
+        ],
+        "flank_oriented": [
+          40,
+          39,
+          1.112958
+        ]
+      },
+      "byRun": {
+        "0": [
+          220,
+          182,
+          0.927255
+        ],
+        "1": [
+          220,
+          184,
+          0.938776
+        ]
+      },
+      "byEpoch": {
+        "1": [
+          110,
+          90,
+          0.919452
+        ],
+        "2": [
+          110,
+          91,
+          0.929231
+        ],
+        "3": [
+          110,
+          91,
+          0.928467
+        ],
+        "4": [
+          110,
+          94,
+          0.95491
+        ]
+      },
+      "search": {
+        "count": 40,
+        "simulations": 1946,
+        "advanced": 80,
+        "updates": 440,
+        "distinct": 600,
+        "diversity": 0.2024,
+        "recovered": 0,
+        "improved": 0,
+        "warm": 0,
+        "initial": 0.817872,
+        "promoted": 13,
+        "decisions": {
+          "match/gain": 43,
+          "match/side_wins": 19,
+          "match/accepted": 13,
+          "persistent/gain": 6,
+          "persistent/side_wins": 4,
+          "persistent/accepted": 3
+        },
+        "termination": {
+          "evaluation_budget": 40
+        },
+        "timings": {
+          "initial": 369.771405,
+          "update": 1017.815745,
+          "match": 562.17616,
+          "persistent": 299.872038
+        }
+      },
+      "learning": {
+        "1": {
+          "count": 10,
+          "simulations": 498,
+          "advanced": 20,
+          "updates": 110,
+          "distinct": 150,
+          "diversity": 0.199412,
+          "recovered": 0,
+          "improved": 0,
+          "warm": 0,
+          "initial": 0.810334,
+          "promoted": 4,
+          "decisions": {
+            "match/gain": 9,
+            "match/side_wins": 5,
+            "match/accepted": 4,
+            "persistent/gain": 2,
+            "persistent/side_wins": 1,
+            "persistent/accepted": 1
+          },
+          "termination": {
+            "evaluation_budget": 10
+          },
+          "timings": {
+            "initial": 376.55291,
+            "update": 882.55188,
+            "match": 517.67668,
+            "persistent": 347.5513
+          }
+        },
+        "2": {
+          "count": 10,
+          "simulations": 510,
+          "advanced": 20,
+          "updates": 110,
+          "distinct": 150,
+          "diversity": 0.196457,
+          "recovered": 0,
+          "improved": 0,
+          "warm": 0,
+          "initial": 0.876733,
+          "promoted": 5,
+          "decisions": {
+            "match/gain": 10,
+            "match/accepted": 5,
+            "persistent/gain": 2,
+            "match/side_wins": 3,
+            "persistent/accepted": 2,
+            "persistent/side_wins": 1
+          },
+          "termination": {
+            "evaluation_budget": 10
+          },
+          "timings": {
+            "initial": 513.59151,
+            "update": 1435.84804,
+            "match": 723.48446,
+            "persistent": 528.68744
+          }
+        },
+        "3": {
+          "count": 10,
+          "simulations": 440,
+          "advanced": 20,
+          "updates": 110,
+          "distinct": 150,
+          "diversity": 0.206908,
+          "recovered": 0,
+          "improved": 0,
+          "warm": 0,
+          "initial": 0.884384,
+          "promoted": 0,
+          "decisions": {
+            "match/gain": 14,
+            "match/side_wins": 6
+          },
+          "termination": {
+            "evaluation_budget": 10
+          },
+          "timings": {
+            "initial": 263.12054,
+            "update": 815.39209,
+            "match": 458.52068
+          }
+        },
+        "4": {
+          "count": 10,
+          "simulations": 498,
+          "advanced": 20,
+          "updates": 110,
+          "distinct": 150,
+          "diversity": 0.206823,
+          "recovered": 0,
+          "improved": 0,
+          "warm": 0,
+          "initial": 0.700034,
+          "promoted": 4,
+          "decisions": {
+            "match/side_wins": 5,
+            "match/gain": 10,
+            "match/accepted": 4,
+            "persistent/gain": 2,
+            "persistent/side_wins": 2
+          },
+          "termination": {
+            "evaluation_budget": 10
+          },
+          "timings": {
+            "initial": 325.82066,
+            "update": 937.47097,
+            "match": 549.02282,
+            "persistent": 323.24941
+          }
+        }
+      },
+      "classTotals": [
+        [
+          34813.97,
+          0,
+          64469.35,
+          9510,
+          10680550,
+          155,
+          9794150,
+          4312,
+          1634
+        ],
+        [
+          66530.13,
+          12814,
+          0,
+          0,
+          0,
+          307,
+          6244900,
+          1988,
+          845
+        ],
+        [
+          30910.43,
+          0,
+          0,
+          0,
+          0,
+          99,
+          1760200,
+          363,
+          257
+        ],
+        [
+          169421.52,
+          0,
+          0,
+          0,
+          0,
+          1107,
+          9176050,
+          2110,
+          2414
+        ],
+        [
+          62613.445,
+          0,
+          0,
+          0,
+          1833450,
+          349,
+          5924900,
+          1592,
+          766
+        ]
+      ]
+    },
+    "improved": {
+      "n": 88,
+      "wins": 78,
+      "sweeps": 52,
+      "matchRate": 0.886364,
+      "sweepRate": 0.590909,
+      "observed": {
+        "n": 312,
+        "wins": 248,
+        "fitness": 0.882529,
+        "hp": 0.238882,
+        "survivors": 1.945513,
+        "attacksPerSecond": 0.979677,
+        "inRangeWhenReady": 0.45328,
+        "utilization": 0.579014,
+        "idleFraction": 0.925236,
+        "moves": 21.907051,
+        "switches": 20.467949,
+        "reversals": 0.307692,
+        "seconds": 19.269391,
+        "machineMs": 21.515728
+      },
+      "atRisk": {
+        "1": [
+          88,
+          72
+        ],
+        "2": [
+          88,
+          72
+        ],
+        "3": [
+          88,
+          67
+        ],
+        "4": [
+          34,
+          29
+        ],
+        "5": [
+          14,
+          8
+        ]
+      },
+      "all": {
+        "n": 440,
+        "wins": 365,
+        "fitness": 0.92961,
+        "hp": 0.269168,
+        "survivors": 2.525,
+        "attacksPerSecond": 0.971862,
+        "inRangeWhenReady": 0.424637,
+        "utilization": 0.587438,
+        "idleFraction": 0.923812,
+        "moves": 27.536364,
+        "switches": 27.961364,
+        "reversals": 0.504545,
+        "seconds": 18.400682,
+        "machineMs": 24.320243
+      },
+      "byYear": {
+        "1": [
+          88,
+          72,
+          0.90255
+        ],
+        "2": [
+          88,
+          72,
+          0.925781
+        ],
+        "3": [
+          88,
+          67,
+          0.846207
+        ],
+        "4": [
+          88,
+          80,
+          1.027408
+        ],
+        "5": [
+          88,
+          74,
+          0.946102
+        ]
+      },
+      "byOpponent": {
+        "balanced": [
+          40,
+          29,
+          0.791548
+        ],
+        "tank_heavy": [
+          40,
+          31,
+          0.856947
+        ],
+        "assassin_heavy": [
+          40,
+          40,
+          1.173414
+        ],
+        "ranged_heavy": [
+          40,
+          23,
+          0.585927
+        ],
+        "mage_heavy": [
+          40,
+          39,
+          1.099771
+        ],
+        "aggressive_melee": [
+          40,
+          40,
+          1.170968
+        ],
+        "frontline_heavy": [
+          40,
+          40,
+          1.195288
+        ],
+        "protected_backline": [
+          40,
+          18,
+          0.431336
+        ],
+        "clustered": [
+          40,
+          27,
+          0.720755
+        ],
+        "dispersed": [
+          40,
+          38,
+          1.057745
+        ],
+        "flank_oriented": [
+          40,
+          40,
+          1.142009
+        ]
+      },
+      "byRun": {
+        "0": [
+          220,
+          179,
+          0.912357
+        ],
+        "1": [
+          220,
+          186,
+          0.946863
+        ]
+      },
+      "byEpoch": {
+        "1": [
+          110,
+          92,
+          0.936658
+        ],
+        "2": [
+          110,
+          92,
+          0.937415
+        ],
+        "3": [
+          110,
+          90,
+          0.919743
+        ],
+        "4": [
+          110,
+          91,
+          0.924623
+        ]
+      },
+      "search": {
+        "count": 40,
+        "simulations": 1954,
+        "advanced": 80,
+        "updates": 392,
+        "distinct": 552,
+        "diversity": 0.090883,
+        "recovered": 0,
+        "improved": 0,
+        "warm": 0,
+        "initial": 0.817872,
+        "promoted": 17,
+        "decisions": {
+          "match/gain": 44,
+          "match/accepted": 17,
+          "persistent/gain": 12,
+          "match/side_wins": 7,
+          "persistent/side_wins": 2,
+          "context/accepted": 1,
+          "persistent/accepted": 3,
+          "context/gain": 2
+        },
+        "termination": {
+          "evaluation_budget": 24,
+          "stagnation": 16
+        },
+        "timings": {
+          "initial": 368.83857,
+          "update": 906.685018,
+          "match": 566.500275,
+          "persistent": 309.754367,
+          "context": 32.93124
+        }
+      },
+      "learning": {
+        "1": {
+          "count": 10,
+          "simulations": 510,
+          "advanced": 20,
+          "updates": 104,
+          "distinct": 144,
+          "diversity": 0.091516,
+          "recovered": 0,
+          "improved": 0,
+          "warm": 0,
+          "initial": 0.810334,
+          "promoted": 6,
+          "decisions": {
+            "match/gain": 9,
+            "match/accepted": 6,
+            "persistent/gain": 3,
+            "match/side_wins": 2,
+            "persistent/side_wins": 1,
+            "persistent/accepted": 2
+          },
+          "termination": {
+            "evaluation_budget": 8,
+            "stagnation": 2
+          },
+          "timings": {
+            "initial": 454.62878,
+            "update": 1052.28972,
+            "match": 613.69379,
+            "persistent": 475.12906
+          }
+        },
+        "2": {
+          "count": 10,
+          "simulations": 452,
+          "advanced": 20,
+          "updates": 95,
+          "distinct": 135,
+          "diversity": 0.095921,
+          "recovered": 0,
+          "improved": 0,
+          "warm": 0,
+          "initial": 0.876733,
+          "promoted": 3,
+          "decisions": {
+            "match/gain": 11,
+            "match/accepted": 3,
+            "persistent/gain": 3,
+            "match/side_wins": 3,
+            "context/gain": 1
+          },
+          "termination": {
+            "stagnation": 5,
+            "evaluation_budget": 5
+          },
+          "timings": {
+            "initial": 314.86534,
+            "update": 775.47031,
+            "match": 388.81497,
+            "persistent": 183.38405,
+            "context": 51.01294
+          }
+        },
+        "3": {
+          "count": 10,
+          "simulations": 476,
+          "advanced": 20,
+          "updates": 101,
+          "distinct": 141,
+          "diversity": 0.079915,
+          "recovered": 0,
+          "improved": 0,
+          "warm": 0,
+          "initial": 0.884384,
+          "promoted": 3,
+          "decisions": {
+            "match/gain": 13,
+            "match/accepted": 3,
+            "persistent/gain": 2,
+            "match/side_wins": 1,
+            "persistent/side_wins": 1
+          },
+          "termination": {
+            "stagnation": 3,
+            "evaluation_budget": 7
+          },
+          "timings": {
+            "initial": 325.43687,
+            "update": 836.13588,
+            "match": 535.8885,
+            "persistent": 199.34964
+          }
+        },
+        "4": {
+          "count": 10,
+          "simulations": 516,
+          "advanced": 20,
+          "updates": 92,
+          "distinct": 132,
+          "diversity": 0.096182,
+          "recovered": 0,
+          "improved": 0,
+          "warm": 0,
+          "initial": 0.700034,
+          "promoted": 5,
+          "decisions": {
+            "match/gain": 11,
+            "match/accepted": 5,
+            "persistent/gain": 4,
+            "context/accepted": 1,
+            "context/gain": 1,
+            "match/side_wins": 1,
+            "persistent/accepted": 1
+          },
+          "termination": {
+            "stagnation": 6,
+            "evaluation_budget": 4
+          },
+          "timings": {
+            "initial": 380.42329,
+            "update": 962.84416,
+            "match": 727.60384,
+            "persistent": 381.15472,
+            "context": 80.71202
+          }
+        }
+      },
+      "classTotals": [
+        [
+          35001.235,
+          0,
+          64297.1,
+          9378,
+          10653500,
+          180,
+          9836600,
+          4315,
+          1633
+        ],
+        [
+          66876.62,
+          12721,
+          0,
+          0,
+          0,
+          316,
+          6249300,
+          1977,
+          860
+        ],
+        [
+          30854.98,
+          0,
+          0,
+          0,
+          0,
+          95,
+          1745350,
+          359,
+          257
+        ],
+        [
+          169300.05,
+          0,
+          0,
+          0,
+          0,
+          1101,
+          9250850,
+          2112,
+          2421
+        ],
+        [
+          61683.71,
+          0,
+          0,
+          0,
+          1797150,
+          313,
+          5946250,
+          1553,
+          768
+        ]
+      ]
+    },
+    "original": {
+      "n": 88,
+      "wins": 70,
+      "sweeps": 49,
+      "matchRate": 0.795455,
+      "sweepRate": 0.556818,
+      "observed": {
+        "n": 318,
+        "wins": 231,
+        "fitness": 0.794518,
+        "hp": 0.188063,
+        "survivors": 1.569182,
+        "attacksPerSecond": 0.981853,
+        "inRangeWhenReady": 0.447616,
+        "utilization": 0.449504,
+        "idleFraction": 0.921385,
+        "moves": 22.566038,
+        "switches": 19.852201,
+        "reversals": 0.333333,
+        "seconds": 19.850314,
+        "machineMs": 14.705294
+      },
+      "atRisk": {
+        "1": [
+          88,
+          66
+        ],
+        "2": [
+          88,
+          66
+        ],
+        "3": [
+          88,
+          66
+        ],
+        "4": [
+          36,
+          21
+        ],
+        "5": [
+          18,
+          12
+        ]
+      },
+      "all": {
+        "n": 440,
+        "wins": 334,
+        "fitness": 0.83973,
+        "hp": 0.218651,
+        "survivors": 2.088636,
+        "attacksPerSecond": 0.981415,
+        "inRangeWhenReady": 0.4258,
+        "utilization": 0.451908,
+        "idleFraction": 0.920899,
+        "moves": 28.190909,
+        "switches": 26.470455,
+        "reversals": 0.529545,
+        "seconds": 19.327614,
+        "machineMs": 16.424983
+      },
+      "byYear": {
+        "1": [
+          88,
+          66,
+          0.813212
+        ],
+        "2": [
+          88,
+          66,
+          0.838878
+        ],
+        "3": [
+          88,
+          66,
+          0.823796
+        ],
+        "4": [
+          88,
+          67,
+          0.844287
+        ],
+        "5": [
+          88,
+          69,
+          0.878474
+        ]
+      },
+      "byOpponent": {
+        "balanced": [
+          40,
+          28,
+          0.745427
+        ],
+        "tank_heavy": [
+          40,
+          30,
+          0.808842
+        ],
+        "assassin_heavy": [
+          40,
+          38,
+          1.110253
+        ],
+        "ranged_heavy": [
+          40,
+          10,
+          0.193809
+        ],
+        "mage_heavy": [
+          40,
+          37,
+          1.038342
+        ],
+        "aggressive_melee": [
+          40,
+          40,
+          1.167401
+        ],
+        "frontline_heavy": [
+          40,
+          40,
+          1.183442
+        ],
+        "protected_backline": [
+          40,
+          12,
+          0.260963
+        ],
+        "clustered": [
+          40,
+          24,
+          0.623541
+        ],
+        "dispersed": [
+          40,
+          37,
+          1.020156
+        ],
+        "flank_oriented": [
+          40,
+          38,
+          1.084849
+        ]
+      },
+      "byRun": {
+        "0": [
+          220,
+          161,
+          0.808728
+        ],
+        "1": [
+          220,
+          173,
+          0.870731
+        ]
+      },
+      "byEpoch": {
+        "1": [
+          110,
+          89,
+          0.895974
+        ],
+        "2": [
+          110,
+          80,
+          0.806846
+        ],
+        "3": [
+          110,
+          81,
+          0.814186
+        ],
+        "4": [
+          110,
+          84,
+          0.841912
+        ]
+      },
+      "search": {
+        "count": 40,
+        "simulations": 1982,
+        "advanced": 80,
+        "updates": 395,
+        "distinct": 555,
+        "diversity": 0.100771,
+        "recovered": 0,
+        "improved": 0,
+        "warm": 0,
+        "initial": 0.5,
+        "promoted": 19,
+        "decisions": {
+          "match/accepted": 19,
+          "persistent/gain": 6,
+          "context/accepted": 1,
+          "persistent/accepted": 5,
+          "match/side_wins": 23,
+          "persistent/side_wins": 6,
+          "match/gain": 22,
+          "persistent/context_fitness": 2,
+          "context/side_wins": 2,
+          "context/gain": 1
+        },
+        "termination": {
+          "stagnation": 15,
+          "evaluation_budget": 25
+        },
+        "timings": {
+          "initial": 331.372183,
+          "update": 823.88098,
+          "match": 463.819518,
+          "persistent": 263.918377,
+          "context": 81.252312
+        }
+      },
+      "learning": {
+        "1": {
+          "count": 10,
+          "simulations": 518,
+          "advanced": 20,
+          "updates": 104,
+          "distinct": 144,
+          "diversity": 0.095424,
+          "recovered": 0,
+          "improved": 0,
+          "warm": 0,
+          "initial": 0.5,
+          "promoted": 6,
+          "decisions": {
+            "match/accepted": 6,
+            "persistent/gain": 3,
+            "context/accepted": 1,
+            "persistent/accepted": 1,
+            "match/side_wins": 6,
+            "persistent/side_wins": 2,
+            "match/gain": 2
+          },
+          "termination": {
+            "stagnation": 2,
+            "evaluation_budget": 8
+          },
+          "timings": {
+            "initial": 395.69879,
+            "update": 1065.38469,
+            "match": 537.62424,
+            "persistent": 358.27551,
+            "context": 46.03315
+          }
+        },
+        "2": {
+          "count": 10,
+          "simulations": 490,
+          "advanced": 20,
+          "updates": 95,
+          "distinct": 135,
+          "diversity": 0.105044,
+          "recovered": 0,
+          "improved": 0,
+          "warm": 0,
+          "initial": 0.5,
+          "promoted": 3,
+          "decisions": {
+            "match/gain": 10,
+            "match/side_wins": 5,
+            "match/accepted": 3,
+            "persistent/context_fitness": 1,
+            "context/side_wins": 2,
+            "persistent/side_wins": 1,
+            "persistent/accepted": 1
+          },
+          "termination": {
+            "stagnation": 5,
+            "evaluation_budget": 5
+          },
+          "timings": {
+            "initial": 373.61255,
+            "update": 835.29039,
+            "match": 556.35628,
+            "persistent": 287.29648,
+            "context": 250.90273
+          }
+        },
+        "3": {
+          "count": 10,
+          "simulations": 484,
+          "advanced": 20,
+          "updates": 101,
+          "distinct": 141,
+          "diversity": 0.10306,
+          "recovered": 0,
+          "improved": 0,
+          "warm": 0,
+          "initial": 0.5,
+          "promoted": 4,
+          "decisions": {
+            "match/gain": 5,
+            "match/accepted": 4,
+            "persistent/accepted": 3,
+            "match/side_wins": 8,
+            "persistent/gain": 1
+          },
+          "termination": {
+            "stagnation": 3,
+            "evaluation_budget": 7
+          },
+          "timings": {
+            "initial": 286.64984,
+            "update": 749.38149,
+            "match": 454.65979,
+            "persistent": 146.97576
+          }
+        },
+        "4": {
+          "count": 10,
+          "simulations": 490,
+          "advanced": 20,
+          "updates": 95,
+          "distinct": 135,
+          "diversity": 0.099556,
+          "recovered": 0,
+          "improved": 0,
+          "warm": 0,
+          "initial": 0.5,
+          "promoted": 6,
+          "decisions": {
+            "match/accepted": 6,
+            "persistent/side_wins": 3,
+            "match/gain": 5,
+            "persistent/gain": 2,
+            "context/gain": 1,
+            "match/side_wins": 4,
+            "persistent/context_fitness": 1
+          },
+          "termination": {
+            "stagnation": 5,
+            "evaluation_budget": 5
+          },
+          "timings": {
+            "initial": 269.52755,
+            "update": 645.46735,
+            "match": 306.63776,
+            "persistent": 263.12576,
+            "context": 28.07337
+          }
+        }
+      },
+      "classTotals": [
+        [
+          36146.02,
+          0,
+          66846.15,
+          9740,
+          11269150,
+          153,
+          10397850,
+          4468,
+          1711
+        ],
+        [
+          64451.28,
+          13461.9,
+          0,
+          0,
+          0,
+          253,
+          6344550,
+          2079,
+          657
+        ],
+        [
+          30262.82,
+          0,
+          0,
+          0,
+          0,
+          104,
+          1762250,
+          368,
+          248
+        ],
+        [
+          160895.8,
+          0,
+          0,
+          0,
+          0,
+          1041,
+          9724150,
+          2107,
+          2342
+        ],
+        [
+          63307.8,
+          0,
+          0,
+          0,
+          1826100,
+          341,
+          6250000,
+          1601,
+          727
+        ]
+      ]
+    }
+  }
+}

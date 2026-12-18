@@ -25,6 +25,16 @@ const field = {
 };
 const defaultProfile = getDefaultPSOProfile();
 
+test('a basic reference contributes one paired observation even after inheriting new weights', () => {
+  const memory = newSharedTacticalMemory();
+  memory.incumbent.archer.d_kite = 0.82;
+  const { shared } = runSharedPSO({ ...field, memory, referenceController: 'basic',
+    maxBattles: 64, deterministicSearch: true });
+  const score = shared.matchValidation!.incumbent!;
+  assert.equal(score.contexts.current.samples, 2);
+  assert.equal(score.sides.ai.samples, score.sides.player.samples);
+});
+
 test('canonical defaults give both armies the same immutable-by-convention profile and presets disable tactics', () => {
   const shared = sharedBattleInputs(defaultProfile, { enabled: true, applyTo: { player: true, ai: true } });
   assert.equal(shared.playerWeights, shared.aiWeights);
@@ -224,7 +234,8 @@ test('army context distinguishes equal pooled rosters, matches swapped deploymen
   const split = { ...even, playerFormation: [unit('player', 'knight', 3), unit('player', 'knight', 4)],
     aiFormation: [unit('ai', 'archer', 3), unit('ai', 'archer', 4)] };
   const pair = contextOf(split);
-  assert.equal(pair.length, 24);
+  assert.equal(pair.length, 40);
+  assert.equal(contextDistance(pair, [...pair.slice(0, 12), ...pair.slice(20, 32)]), 0);
   assert.ok(contextDistance(pair, contextOf(even)) > 0);
   assert.ok(contextDistance(pair, contextOf({ ...split, aiFormation: [unit('ai', 'archer', 1, 3), split.aiFormation[1]] })) > 0);
   assert.equal(contextDistance(pair, contextOf(mirroredScenario(split))), 0);
@@ -240,11 +251,14 @@ test('army context distinguishes equal pooled rosters, matches swapped deploymen
   }
 });
 
+// These three seeded outcomes characterize policy v1. Keep the old decisions as
+// reproducible controls and exercise current retrieval with the resulting memory.
+const archived = { researchOverrides: { stage: 'original' as const } };
 test('validated specialists survive long gaps and earn usage only from completed evaluations', () => {
   const scene = benchmarkScenario('training', 3, 'compact');
   const options = { ...scene, epoch: 1, difficulty: 'normal' as const, seed: scene.seed + 84191,
     deterministicSearch: true, maxBattles: 128, persistentBudgetMs: 850 };
-  const found = framework().runPSO(options, undefined);
+  const found = runSharedPSO({ ...options, ...archived });
   assert.equal(found.shared.persistentValidation?.status, 'retained');
   assert.equal(found.shared.contextualProfileAccepted, true);
   assert.equal(found.sharedMemory.revision, 0);
@@ -269,25 +283,27 @@ test('validated specialists survive long gaps and earn usage only from completed
   assert.ok(kept.includes(specialist));
 });
 
-test('a bounded restart keeps the strongest score and mirrored paired evidence survives the worker bridge', () => {
+test('archived bounded restart keeps the strongest score and mirrored paired evidence', () => {
   const scene = benchmarkScenario('training', 1, 'defensive');
   const options = { ...scene, difficulty: 'normal' as const, seed: scene.seed + 84191, deterministicSearch: true, maxBattles: 96 };
   const scores: number[] = [];
-  const { shared: d } = framework().runPSO(options, p => { if (!p.done) scores.push(p.bestFitness); });
-  const reference = runSharedPSO(options).shared;
-  assert.equal(d.battles, reference.battles);
+  const { shared: d } = runSharedPSO({ ...options, ...archived,
+    onProgress: p => { if (!p.done) scores.push(p.bestFitness); } });
+  const reference = framework().runPSO(options, undefined).shared;
+  const current = runSharedPSO(options).shared;
+  assert.equal(current.battles, reference.battles);
+  assert.deepEqual(current.promotionAttempts, reference.promotionAttempts);
   assert.equal(d.recoveries, 1);
   assert.equal(d.recoveryEvaluations, 1);
   assert.equal(d.evaluatedUpdates, 15);
   assert.equal(d.completedIterations, 4);
   assert.ok(scores[3] >= scores[2]);
-  assert.deepEqual(d.promotionAttempts, reference.promotionAttempts);
   assert.deepEqual(d.promotionAttempts.map(a => [a.reason, a.extended, a.samples]), [['gain', false, 4], ['gain', true, 6]]);
   assert.equal(d.matchSeeds.length, 3);
   assert.equal(d.matchValidation?.challenger?.contexts.mirrored.samples, 2);
   assert.equal(d.matchValidation?.incumbent?.contexts.mirrored.samples, 2);
   assert.equal(d.profileSource, 'incumbent');
-  const tight = framework().runPSO({ ...options, maxBattles: 64 }, undefined).shared;
+  const tight = runSharedPSO({ ...options, ...archived, maxBattles: 64 }).shared;
   assert.equal(tight.recoveries, 0);
   assert.ok(tight.battles <= 64);
 });
@@ -296,7 +312,7 @@ test('a bounded restart keeps the strongest score and mirrored paired evidence s
 // extended challengers fall below the pre-existing match gain threshold of 0.01.
 test('final endpoint retains incumbent for the former sudden-death promotion fixture',()=>{
   const scene = benchmarkScenario('training', 1, 'infiltration');
-  const result = framework().runPSO({...scene, difficulty:'normal', seed:scene.seed+84191,
+  const result = framework().runPSO({...scene, difficulty:'normal', seed:scene.seed+84311,
     deterministicSearch:true,maxBattles:96,persistentBudgetMs:850},undefined);
   assert.equal(result.shared.matchValidation?.status,'retained');
   assert.equal(result.sharedMemory.revision,0);
@@ -310,8 +326,8 @@ test('final endpoint retains incumbent for the former sudden-death promotion fix
 
 // Positive regression fixture only. Keep all mirrored and persistent panel assertions.
 test('swapped deployments retain both candidate perspectives and use independent controlled streams', () => {
-  const scene = benchmarkScenario('training', 1, 'infiltration');
-  const options = { ...scene, difficulty: 'normal' as const, seed: scene.seed + 84311, deterministicSearch: true, maxBattles: 96 };
+  const scene = benchmarkScenario('training', 1, 'ranged');
+  const options = { ...scene, difficulty: 'normal' as const, seed: scene.seed + 84314, deterministicSearch: true, maxBattles: 96 };
   const result = framework().runPSO(options, undefined);
   const d = result.shared;
   assert.equal(d.matchValidation?.status, 'accepted');
@@ -328,8 +344,8 @@ test('swapped deployments retain both candidate perspectives and use independent
 });
 
 test('a mirrored match leaves a complete paired persistent panel at 96 battles', () => {
-  const scene = benchmarkScenario('training', 1, 'infiltration');
-  const options = { ...scene, difficulty: 'normal' as const, seed: scene.seed + 84311,
+  const scene = benchmarkScenario('training', 1, 'ranged');
+  const options = { ...scene, difficulty: 'normal' as const, seed: scene.seed + 84314,
     deterministicSearch: true, maxBattles: 96, persistentBudgetMs: 850 };
   const result = framework().runPSO(options, undefined);
   const search = result.shared;
@@ -345,9 +361,9 @@ test('a mirrored match leaves a complete paired persistent panel at 96 battles',
 });
 
 test('assistance preferences are limited only for helpers that can compete for an ally', () => {
-  const run = (scene: ReturnType<typeof benchmarkScenario>) => framework().runPSO({
-    ...scene, seed: scene.seed + 84191, difficulty: 'normal', deterministicSearch: true, maxBattles: 96,
-  }, undefined).sharedProfile;
+  const run = (scene: ReturnType<typeof benchmarkScenario>) => runSharedPSO({
+    ...scene, ...archived, seed: scene.seed + 84191, difficulty: 'normal', deterministicSearch: true, maxBattles: 96,
+  }).sharedProfile;
   const competing = run(benchmarkScenario('training', 3, 'compact', 0));
   assert.equal(competing.knight.w_allyProtection, 0.6);
   assert.equal(competing.mage.w_assistance, 0.6);

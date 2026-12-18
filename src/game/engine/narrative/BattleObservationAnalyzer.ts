@@ -509,6 +509,12 @@ export function analyzeBattleObservations(input: HimNarrativeInput): BattleObser
       topAblation,
     },
 
-    psoContext: { ran: psoRan },
+    psoContext: {
+      ran: psoRan,
+      retainedAfterComparison: psoRan && psoStats?.shared?.profileSource === 'incumbent' &&
+        psoStats.shared.matchValidation?.status === 'retained' &&
+        Boolean(psoStats.shared.matchValidation.challenger?.samples),
+      recoveredSpecialist: psoRan && (psoStats?.shared?.warmAlternatives ?? 0) > 0,
+    },
   };
 }

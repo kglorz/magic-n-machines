@@ -11,6 +11,10 @@ npm run build
 
 The portrait integration test compares deployed assets with generated review fixtures. If `tools/asset-forge/workspace/head-icons` is absent, run `node --import tsx scripts/generate-head-icons.ts` first. The script writes to the ignored review workspace.
 
+## Ability-aware tactics
+
+The [PSO implementation report](../research/ABILITY_AWARE_PSO.md) includes PowerShell commands to reproduce the separate ablation, sensitivity and paired GA studies. These scripts write local JSON and leave Hub checkpoints untouched. Run `npm test -- src/game/engine/combat/abilityUtility.test.ts src/game/engine/optimization/sharedPso.test.ts src/research/optimizer.test.ts` for focused coverage.
+
 ## Research Hub runner
 
 Run `npm run test:research` for checkpoint, simulator count and replay tests. Run `npm run test:research-browser` for the isolated browser checks. To exercise the actual Pilot Pipeline Verification preset through its first save in a disposable Edge profile, run this PowerShell block from the repository root. The test writes its own output under `build/`.

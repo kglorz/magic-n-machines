@@ -145,7 +145,8 @@ test('mixed supers keep all recorded positions inside the battlefield', () => {
   const observed = new Set<string>();
   const cloneFactions = new Set<Team>();
   const cloneZones = new Set<Team | null>();
-  for (const seed of [1, 2, 6, 14, 17, 61]) {
+  // Seed 3 includes the player clone crossing into the opposing deployment zone.
+  for (const seed of [1, 2, 3, 6, 14, 17, 61]) {
     const result = runBattleSimulation({
       playerFormation: player, aiFormation: ai, seed, isOverclock: seed === 2, recordSnapshots: true,
     });

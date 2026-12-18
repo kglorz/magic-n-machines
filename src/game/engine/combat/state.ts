@@ -1,4 +1,5 @@
 import type { AbilityCastId, SynergyTag } from '../classes';
+import type { TargetOption, TacticalDecision } from './tacticalController';
 import type { MageChain } from './mageChain';
 import type { SeededRNG } from '../rng';
 import type { CombatControllers } from './controllerPolicy';
@@ -41,7 +42,10 @@ export interface BalanceOverrides {
   assassinSuperMissingHpPct?: number;
 }
 
+export type TacticalStage = 'original' | 'ability' | 'cost' | 'coordinated' | 'mana';
+
 export interface SimulationOptions {
+  tacticalStage?: TacticalStage;
   onMachineDecisionMs?: (elapsed:number)=>void;
   controllers?: CombatControllers;
   recordTacticalDecisions?: boolean;
@@ -62,6 +66,10 @@ export interface SimulationOptions {
 }
 
 export interface SimContext {
+  controllers?: CombatControllers;
+  targetOptions?: TargetOption[];
+  comparison?: TacticalDecision['comparison'];
+  tacticalStage?: TacticalStage;
   tick: number;
   units: BattleUnitState[];
   playerWeights: ClassPSOProfile;
@@ -102,7 +110,7 @@ export interface SimContext {
   tactical: BattleTacticalTelemetry;
 }
 
-export type TargetingContext = Pick<SimContext, 'units' | 'synergyRanks'> & {
+export type TargetingContext = Pick<SimContext, 'units' | 'synergyRanks' | 'tacticalStage' | 'targetOptions'> & {
   assassinExperiment?: SimulationOptions['assassinExperiment'];
   balanceOverrides?: BalanceOverrides;
 };

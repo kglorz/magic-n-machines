@@ -29,12 +29,17 @@ export function buildTacticalFallbackCandidate(
     seed: report.year + report.epoch,
   });
 
+  const retained = report.psoContext.retainedAfterComparison;
+  const recovered = report.psoContext.recoveredSpecialist;
+  const observation = retained ? 'I tested a different approach. My current orders still stand.'
+    : recovered ? 'I retrieved an earlier engagement pattern and tested it again.' : undefined;
   return {
     id: 'tactical_insufficient_evidence',
     ruleId: 'TAC_RULE_BASELINE_FALLBACK',
     conceptKey: 'insufficient_tactical_evidence',
-    requiredTelemetry: ['battleResult'],
-    evidenceRefs: [
+    requiredTelemetry: observation ? ['psoStats.shared'] : ['battleResult'],
+    evidenceRefs: observation ? [makeEvidenceRef(retained ? 'paired_retention' : 'specialist_retested',
+      'pso_stats', observation, 'available')] : [
       makeEvidenceRef(
         'limited_tactical_data',
         report.availability.telemetry === 'available' ? 'combat_telemetry' : 'battle_result',
@@ -49,13 +54,13 @@ export function buildTacticalFallbackCandidate(
     relatedParams: [],
     isSuccessObservation: false,
     observationLabel: tmpl.observationLabel,
-    observationTitle: tmpl.observationTitle,
+    observationTitle: observation ? 'Engagement review' : tmpl.observationTitle,
     adjustmentLabel: 'Pending investigation',
     candidateAdjustment: tmpl.proposedResponse,
     responseStatus: 'investigate',
     templateId: tmpl.templateId,
-    statement: tmpl.statement,
-    compactStatement: tmpl.compactStatement,
+    statement: observation ?? tmpl.statement,
+    compactStatement: observation ?? tmpl.compactStatement,
   };
 }
 

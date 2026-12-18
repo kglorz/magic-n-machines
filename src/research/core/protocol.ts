@@ -4,7 +4,8 @@ import type { PlacedUnit, Team, Tier } from '../../game/engine/types';
 import type { ExperimentConfig, CustomOpponentStrategy, OpponentStrategyId } from './types';
 
 export const protocol = Object.freeze({
-  version: 'mnm-2026.12-v2',
+  version: 'mnm-2026.12-v3',
+  tactics: 'ability-aware-v3, candidate on each side against basic, wins then endpoint fitness',
   drainPer50ms: 1,
   rng: 'fnv1a-json-v1',
   backend: 'typescript/reference',

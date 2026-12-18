@@ -41,26 +41,31 @@ test('paired validation survives a pending review, slot reload and later Epoch s
     else Reflect.deleteProperty(globalThis, 'localStorage');
   });
 
-  const opening = benchmarkScenario('training', 1, 'infiltration');
+  const opening = benchmarkScenario('training', 1, 'ranged');
   // Same positive promotion fixture as sharedPso.test after final-endpoint scoring.
-  const pso = framework().runPSO({ ...opening, seed: opening.seed + 84311, difficulty: 'normal',
+  const pso = framework().runPSO({ ...opening, seed: opening.seed + 84314, difficulty: 'normal',
     deterministicSearch: true, maxBattles: 128, persistentBudgetMs: 850 }, undefined);
   assert.equal(pso.shared.persistentValidation?.status, 'accepted');
   const profile = pso.sharedProfile;
-  let state = play({ ...createInitialCampaignState(true), screen: 'GAME', slotId: 1,
+  const first = play({ ...createInitialCampaignState(true), screen: 'GAME', slotId: 1,
     playerFormation: opening.playerFormation, aiFormation: opening.aiFormation, battleSeed: opening.seed,
     lastPsoStats: pso, aiWeights: profile, playerWeights: profile });
-  assert.equal(state.sharedTactics?.revision, 1);
-  assert.equal(retryYear(state).sharedTactics?.revision, 0);
-  for (const [kind, variant] of [['balanced', 1], ['compact', 3], ['infiltration', 1]] as const) {
-    state = advanceYear(state);
-    const field = benchmarkScenario('training', state.year, kind, variant);
-    // Exercise genuine positive archive validation with the corrected endpoint objective.
-    const ga = search(state, 1625 + state.year);
-    state = play({ ...state, playerFormation: field.playerFormation, aiFormation: ga.formation,
-      lastGaStats: ga, lastPsoStats: null });
+  assert.equal(first.sharedTactics?.revision, 1);
+  assert.equal(retryYear(first).sharedTactics?.revision, 0);
+  function completeEpoch(seed: number) {
+    let current = first;
+    for (const [kind, variant] of [['balanced', 1], ['compact', 3], ['infiltration', 1], ['ranged', 1]] as const) {
+      if (canAdvanceEpoch(current)) break;
+      current = advanceYear(current);
+      const field = benchmarkScenario('training', current.year, kind, variant);
+      const ga = search(current, seed + current.year);
+      current = play({ ...current, playerFormation: field.playerFormation, aiFormation: ga.formation,
+        lastGaStats: ga, lastPsoStats: null });
+    }
+    assert.ok(canAdvanceEpoch(current));
+    return current;
   }
-  assert.ok(canAdvanceEpoch(state));
+  let state = completeEpoch(1648);
   const request = { incumbent: campaignPolicy(state, 'normal'), difficulty: 'normal' as const, now: 100,
     history: state.trainingHistory, epochLogs: state.currentEpochLogs, sourceEpoch: state.epoch,
     tacticalProfile: state.sharedTactics!.incumbent, deterministicSearch: true, budgetMs: 60000 };
@@ -72,8 +77,7 @@ test('paired validation survives a pending review, slot reload and later Epoch s
   assert.equal(pending.pendingIntelligenceEpoch?.epoch, 1);
   const review = framework().reviewEpoch({ ...request, epochLogs: pending.trainingHistory });
   assert.equal(review.decision.status, 'accepted');
-  assert.ok(review.policy.archive.length > 0);
-  assert.ok(review.policy.archive.every(entry => entry.validation.samples >= 10));
+  assert.ok(review.policy.historyIds.length > 0);
   const learned = finishIntelligenceReview(pending, review);
   assert.equal(learned.intelligence?.policy.revision, 1);
   assert.equal(learned.pendingIntelligenceEpoch, undefined);
@@ -83,9 +87,9 @@ test('paired validation survives a pending review, slot reload and later Epoch s
   assert.deepEqual(state.sharedTactics, JSON.parse(JSON.stringify(learned.sharedTactics)));
   assert.equal(finishIntelligenceReview(state, review), state);
   const reused = search(state, 311);
-  assert.ok(reused.diagnostics!.historicalStarts! > 0);
+  assert.equal(reused.diagnostics!.historicalStarts, 0);
   assert.ok(reused.intelligence!.historicalOpponents > 0);
-  const next = framework().runPSO({ ...opening, epoch: 2, difficulty: 'normal', memory: state.sharedTactics,
+  const next = framework().runPSO({ ...opening, seed: opening.seed + 1, epoch: 2, difficulty: 'normal', memory: state.sharedTactics,
     history: state.trainingHistory, deterministicSearch: true, maxBattles: 28 }, undefined);
   assert.ok(next.shared.initialEvaluations > 0);
   assert.equal(next.shared.historyScenarios, 2);
@@ -116,11 +120,24 @@ test('paired validation survives a pending review, slot reload and later Epoch s
   }
   const second = framework().reviewEpoch({ ...request, history: state.trainingHistory, epochLogs: state.currentEpochLogs,
     memory: state.intelligence, incumbent: campaignPolicy(state, 'normal'), sourceEpoch: 2, now: 200 });
-  assert.ok(second.candidateArchive.some(entry => entry.sourceEpoch === 1 && entry.lastValidatedAt === 200));
+  assert.equal(second.sourceEpoch, 2);
   saveCampaignState(advanceEpoch(state, second));
   const third = loadCampaignState()!;
   assert.equal(third.epoch, 3);
   assert.equal(third.intelligence?.reviews?.length, 2);
   assert.equal(third.sharedTactics?.revision, 1);
-  assert.ok(search(third, 405).diagnostics!.historicalStarts! > 0);
+  // Formation validation and full-policy promotion can succeed on different histories.
+  // Exercise the actual archived formations in an isolated challenger search.
+  const alternate = completeEpoch(1628);
+  const archiveReview = framework().reviewEpoch({ ...request, epochLogs: alternate.currentEpochLogs, maxBattles: 200 });
+  const archive = archiveReview.candidateArchive;
+  assert.ok(archive.length > 0);
+  assert.ok(archive.every(entry => entry.validation.samples >= 10));
+  const challenger = { ...review.policy, archive };
+  const replay = { ...advanceEpoch(alternate), intelligence: { ...third.intelligence!, policy: challenger } };
+  assert.ok(search(replay, 311).diagnostics!.historicalStarts! > 0);
+  const recheck = framework().reviewEpoch({ ...request, history: replay.trainingHistory, epochLogs: state.currentEpochLogs,
+    incumbent: challenger, sourceEpoch: 2, now: 200, maxBattles: 240 });
+  assert.ok(recheck.candidateArchive.some(entry => entry.sourceEpoch === 1 && entry.lastValidatedAt === 200));
+  assert.ok(search(replay, 405).diagnostics!.historicalStarts! > 0);
 });

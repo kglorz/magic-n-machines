@@ -64,6 +64,8 @@ test('only corroborated prior openings reach an empty GA panel and a change stop
 for (const applyToPlayer of [true, false]) {
   test(`combined campaign uses one GA and one shared search with player tactics ${applyToPlayer}`, async () => {
     const state = opening(applyToPlayer ? 'infiltration' : 'area');
+    // Exercise a promotion in the shared campaign and a paired rejection in the single-side control.
+    if (applyToPlayer) state.battleSeed += 2;
     const before = structuredClone(state.sharedTactics);
     const stages: string[] = [];
     const controllers = { player: applyToPlayer ? 'advanced' : 'basic', ai: 'advanced' };
@@ -91,8 +93,9 @@ for (const applyToPlayer of [true, false]) {
     assert.deepEqual(stages, ['ga', 'pso']);
     assert.deepEqual(state.sharedTactics, before);
     const { ga, pso, battle } = result;
-    assert.equal(pso.shared.matchValidation?.status, 'accepted');
-    assert.equal(ga.diagnostics?.tacticsChanged, true);
+    assert.equal(pso.shared.matchValidation?.status, applyToPlayer ? 'accepted' : 'retained');
+    assert.equal(ga.diagnostics?.tacticsChanged, applyToPlayer);
+    assert.equal(tacticalProfileIdentity(pso.sharedProfile) !== tacticalProfileIdentity(before!.incumbent), applyToPlayer);
     assert.equal(ga.diagnostics?.tacticalRevision, 0);
     assert.equal(battle.seed, state.battleSeed);
     assert.equal(battle.aiFormation, ga.formation);

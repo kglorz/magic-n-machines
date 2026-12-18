@@ -288,6 +288,7 @@ export interface PSOIterationRecord {
 }
 
 export interface YearBattleRecord {
+  tacticalRevision?: number;
   role: MatchRecord['role'];
   block: number;
   matchId?: string;

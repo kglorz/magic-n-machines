@@ -79,6 +79,44 @@ struct Entry {
     double threat;
 };
 
+double opportunity(std::span<const TargetingUnit> units, const TargetingUnit& source,
+    const Entry& item, const TargetingRules& rules, TargetPreferences weights) {
+    const auto& victim = units[item.index];
+    const auto eta = static_cast<double>(item.distance - source.range) * source.movement_ticks;
+    if (item.distance > source.range && (!invisible(source) || victim.range <= 1 || eta <= source.vanish_ticks)) return 0;
+    const auto hit = [&](const TargetingUnit& actor) {
+        return domain::predict_basic_damage(victim.defense, actor.effective_attack, rules.critical_multiplier,
+            actor.ambush ? rules.ambush_multiplier : 1, actor.critical_rate, actor.precision_bonus);
+    };
+    const auto damage = hit(source);
+    const double execution = (1 - damage.crit_chance) * (damage.normal >= victim.defense.hp) +
+        damage.crit_chance * (damage.critical >= victim.defense.hp);
+    const bool assassin = source.unit_class == UnitClass::assassin;
+    const auto interval = static_cast<double>(source.interval);
+    if (item.distance > source.range) {
+        const auto delay = std::max(0.0, eta - source.cooldown);
+        return -delay / (interval + delay) * (0.15 + 0.1 * source.energy / std::max(1.0, source.max_energy)) * (1 - execution);
+    }
+    const auto finish = assassin || source.unit_class == UnitClass::archer ? preference(weights.primary) : 0.5;
+    const auto threat = victim.energy / std::max(1.0, victim.max_energy) * interval /
+        (interval + std::max({0, victim.disabled_ticks, victim.cooldown}));
+    double value = (0.24 + 0.42 * finish) * execution + 0.08 * threat +
+        0.25 * damage.expected_hp_damage / victim.max_hp + source.sustain;
+    if (assassin) value += finish * execution * std::min(1.0, source.kill_stealth / interval) * 0.2 +
+        std::min(1.0, source.vanish_ticks / interval) * preference(weights.secondary) * 0.18;
+    if (source.cooldown <= 0 && execution < 1) {
+        double committed = 0;
+        for (const auto& ally : units) {
+            if (&ally == &source || !ally.alive || ally.side != source.side || ally.target != item.index ||
+                ally.cooldown > 2 || ally.disabled_ticks || hex_distance(ally.position, victim.position) > ally.range) continue;
+            committed += hit(ally).expected_hp_damage;
+        }
+        if (committed >= victim.defense.hp) value -= 0.16;
+        else if (committed > 0 && committed + damage.expected_hp_damage >= victim.defense.hp) value += 0.16;
+    }
+    return value;
+}
+
 double apply_class_score(double score, std::span<const TargetingUnit> units, const TargetingUnit& source,
     const Entry& item, std::span<const Entry> entries, const TargetingRules& rules,
     TargetPreferences weights, double near) {
@@ -219,6 +257,7 @@ std::size_t score_pool(std::span<const TargetingUnit> units, const TargetingUnit
         const auto threat = max_threat->threat == min_threat->threat
             ? 0.5 : (item.threat - min_threat->threat) / threat_span;
         auto score = nearest * near + 0.1 * low + 0.1 * threat;
+        if (rules.ability_aware) score += opportunity(units, source, item, rules, weights);
         if (rules.improved_tactics && source.target == item.index && item.distance <= source.range) score += 0.08;
         score = apply_class_score(score, units, source, item, entries, rules, weights, near);
         if (score > best_score + 1e-6 ||

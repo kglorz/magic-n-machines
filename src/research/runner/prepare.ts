@@ -5,7 +5,6 @@ import { getInvestedValor } from '../../game/engine/economy';
 import { computeTeamSynergyRanks } from '../../game/engine/classes';
 import { runSharedPSO } from '../../game/engine/optimization/sharedPso';
 import { equalCategoryWeights, sampleIntelligenceOpponents } from '../../game/engine/optimization/opponentArchive';
-import { CAMPAIGN_CONTROLLERS } from '../../game/engine/combat/controllerPolicy';
 import { SeededRNG } from '../../game/engine/rng';
 import { assertArmy, scripts, seedFor } from '../core/protocol';
 import { generateOpponentFormation } from '../opponents/strategies';
@@ -314,6 +313,7 @@ export function prepare(
         isOverclock,
       }));
     const result = runSharedPSO({
+      referenceController: 'basic',
       playerFormation: history.at(-1)?.playerFormation ?? synthetic('pso-training', epoch),
       aiFormation: formation,
       isOverclock,
@@ -335,7 +335,7 @@ export function prepare(
         seed: (phase) => seedFor(search.seed, phase),
         dispatch: (input, phase, trial) =>
           dispatch(
-            { ...input, controllers: CAMPAIGN_CONTROLLERS },
+            input,
             phase,
             trial.candidateSide,
             trial.scenario.id,
@@ -352,7 +352,7 @@ export function prepare(
             searchId: search.id,
             cumulative: search.used,
             phase: tr.iteration === 0 ? 'initialization' : 'update',
-            parameterKeys: Object.keys(fixed.knight),
+            parameterKeys: tr.parameterKeys,
             validationStatus: 'not_run',
             acceptedUpdate: false,
           }),

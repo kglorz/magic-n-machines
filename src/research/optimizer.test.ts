@@ -87,9 +87,13 @@ test('14 particles inside 256 and legal hybrid training on approved formation', 
     console.log(s.stage, s.used, s.validation, s.cacheHits);
   }
   assert.equal(rows.psoIterations[0].swarmSize, 14);
+  assert.equal(rows.psoIterations[0].parameterKeys.length, rows.psoIterations[0].particles[0].position.length);
   assert(rows.gaGenerations.length > 0);
-  for (const t of rows.trials.filter((t) => t.searchId.endsWith('pso')))
+  for (const t of rows.trials.filter((t) => t.searchId.endsWith('pso'))) {
+    assert.equal(t.input.controllers?.[t.side], 'advanced');
+    assert.equal(t.input.controllers?.[t.side === 'ai' ? 'player' : 'ai'], 'basic');
     assert.deepEqual(t.input.aiFormation, r.policy.formation);
+  }
 });
 
 test('all internal D trials use the declared tier-one size including both validation panels', () => {

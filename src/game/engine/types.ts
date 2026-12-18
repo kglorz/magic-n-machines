@@ -295,6 +295,11 @@ export interface BattleUnitTelemetry {
   ccReceivedMs?: number;
   frenzyMs?: number;
   voluntaryMoves?: number;
+  switches?: number;
+  reversals?: number;
+  readyTicks?: number;
+  inRangeTicks?: number;
+  superReadyTicks?: number;
   idleMs?: number;
   id: string;
   team: Team;

@@ -55,14 +55,14 @@ TacticalContext legacy_context(const SearchBattle& scene) {
 
 // Each half is relative to the army's own deployment edge. Compare both
 // assignments together, since one shared profile plays both perspectives.
-constexpr std::size_t army_features = 12;
+constexpr std::size_t army_features = 20;
 
 TacticalContext context_of(const SearchBattle& scene) {
     TacticalContext context;
     for (auto side : {Side::player, Side::opponent}) {
         const auto& own = side == Side::player ? scene.player : scene.opponent;
         const auto& enemy = side == Side::player ? scene.opponent : scene.player;
-        std::array<double, army_features - 1> values{};
+        std::array<double, army_features> values{};
         const double count = std::max(1, count_of(own));
         double armor = 0;
         for (const auto& unit : enemy) armor += base_combat_stats(unit.unit_class, unit.tier).defense;
@@ -78,14 +78,36 @@ TacticalContext context_of(const SearchBattle& scene) {
             values[8] += stats.hp / 300;
             values[9] += stats.range / 4.0;
             values[10] += std::max(1.0, stats.attack - armor) * stats.attack_speed / 30;
+            int reach = 10;
+            for (const auto& other : enemy) reach = std::min(reach, std::max(0,
+                domain::hex_distance(unit.position, other.position) - ranges[index(other.unit_class)]));
+            bool screened = false;
+            for (const auto& other : own) {
+                const int gap = domain::hex_distance(unit.position, other.position);
+                screened |= other.unit_class == knight && depth(other.position, side) < depth(unit.position, side) && gap <= 3;
+                if (gap == 1) values[19] += 1.0 / 6;
+            }
+            values[12] += unit.tier == 2;
+            values[13] += unit.tier == 3;
+            values[14] += stats.range == 1 ? stats.hp / 300 : 0;
+            values[15] += stats.range > 1 && !screened ? 1.0 / (1 + reach) : 0;
+            values[16] += stats.attack_speed / std::max(1, stats.energy);
+            values[17] += screened;
+            values[18] += reach / 10.0;
         }
+        values[11] = count * count_of(own) / 7;
         for (const auto value : values) context.push_back(value / count);
-        context.push_back(count_of(own) / 7.0);
     }
     return context;
 }
 
 double context_distance(const TacticalContext& a, const TacticalContext& b) {
+    if (a.size() == 40 && b.size() == 24) {
+        TacticalContext prior(a.begin(), a.begin() + 12);
+        prior.insert(prior.end(), a.begin() + 20, a.begin() + 32);
+        return context_distance(prior, b);
+    }
+    if (b.size() == 40 && a.size() == 24) return context_distance(b, a);
     if (a.size() != b.size()) return std::numeric_limits<double>::infinity();
     if (a.size() == 7) {
         double sum = 0;
@@ -95,12 +117,13 @@ double context_distance(const TacticalContext& a, const TacticalContext& b) {
     const auto distance = [&](std::size_t offset) {
         double sum = 0;
         for (std::size_t i = 0; i < a.size(); ++i) {
-            const auto weight = i % army_features < 5 ? 0.5 : 0.25;
+            const auto feature = i % (a.size() / 2);
+            const auto weight = feature < 5 ? 0.5 : feature < 12 ? 0.25 : 0.125;
             sum += weight * std::abs(a[i] - b[(i + offset) % b.size()]);
         }
         return sum;
     };
-    return std::min(distance(0), distance(army_features));
+    return std::min(distance(0), distance(a.size() / 2));
 }
 
 std::vector<SearchBattle> historical_scenarios(const PsoOptions& options, const TacticalContext& context) {
@@ -376,7 +399,7 @@ TacticalMemory recover_tactical_memory(TacticalMemory saved, std::span<const Tac
         saved.policy == fresh.policy && usable(saved.incumbent)) {
         saved.incumbent = normalized(saved.incumbent);
         std::erase_if(saved.alternatives, [](const auto& item) {
-            return !usable(item.profile) || (item.context.size() != 7 && item.context.size() != 24) || item.validation.status != ValidationStatus::accepted;
+            return !usable(item.profile) || (item.context.size() != 7 && item.context.size() != 24 && item.context.size() != 40) || item.validation.status != ValidationStatus::accepted;
         });
         std::erase_if(saved.migration_candidates, [](const auto& item) { return !usable(item); });
         for (auto& profile : saved.migration_candidates) profile = normalized(profile);

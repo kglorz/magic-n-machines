@@ -385,6 +385,7 @@ export class ExperimentRunnerController {
                   playerValorSpent = getInvestedValor(playerFormation);
                 const b: YearBattleRecord = {
                   ...common,
+                  tacticalRevision: 3,
                   id: yearId,
                   matchId: condition ? undefined : id,
                   caseKey: caseKey + '/' + year,

@@ -169,6 +169,7 @@ export const InspectorView: React.FC<{ dataset: ActiveDataset }> = ({ dataset })
       playerWeights: selected.playerWeights,
       aiWeights: selected.aiWeights,
       controllers: selected.controllers,
+      tacticalStage: selected.tacticalRevision === 3 ? 'mana' : selected.tacticalRevision === 2 ? 'coordinated' : 'original',
       seed: selected.seed,
       isOverclock: selected.year === 5,
       recordSnapshots: true,

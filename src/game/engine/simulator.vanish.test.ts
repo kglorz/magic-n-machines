@@ -729,16 +729,21 @@ test('Sudden Death starts after 30 seconds and drains exactly 1 HP per tick', ()
 });
 
 test('Tier 3 Assassins stop casting during Sudden Death', () => {
-  const result = fight({
-    player: [
+  // Guarantee an opening cast and a durable combatant on each side through tick 600.
+  const result = runBattleSimulation({
+    trainingDemo: { unitOverrides: {
+      player_0: { energy: CLASS_DEFS.assassin.energyCost, initialVanishTicks: 0 },
+      player_3: { maxHp: 1500 }, ai_3: { maxHp: 1500 },
+    } },
+    playerFormation: [
       unit('player_0', 'assassin', 3, 0, 2), unit('player_1', 'assassin', 3, 1, 3), unit('player_2', 'barbarian', 3, 1, 2),
       unit('player_3', 'knight', 3, 2, 0), unit('player_4', 'knight', 3, 1, 0), unit('player_5', 'knight', 3, 0, 3),
     ],
-    ai: [
+    aiFormation: [
       unit('ai_0', 'archer', 3, 8, 5), unit('ai_1', 'knight', 3, 7, 3), unit('ai_2', 'archer', 3, 8, 1),
       unit('ai_3', 'knight', 3, 6, 5), unit('ai_4', 'assassin', 3, 6, 1), unit('ai_5', 'knight', 3, 8, 4),
     ],
-    seed: 5, overclock: true,
+    seed: 5, isOverclock: true, recordLogs: true,
   });
   assert.ok(result.ticks > 600);
   const casts = result.logs.filter((entry) => entry.shadowSlash);
