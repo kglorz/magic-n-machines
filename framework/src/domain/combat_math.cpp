@@ -84,10 +84,13 @@ CastPhase cast_phase(double windup_ms, double release_ms, double elapsed_ms) {
 }
 
 BattleScore score_battle(FitnessSide allied, FitnessSide enemy, bool won) {
-    const auto hp = clamp_margin(allied.remaining_hp / std::max(1.0, allied.initial_hp) -
-                                 enemy.remaining_hp / std::max(1.0, enemy.initial_hp));
-    const auto survival = clamp_margin((allied.max_remaining_unit_hp - enemy.max_remaining_unit_hp) /
-                                      std::max({1.0, allied.max_initial_unit_hp, enemy.max_initial_unit_hp}));
+    auto ratio = [](FitnessSide s, double remaining, double initial) {
+        return s.alive_count && initial > 0 ? remaining / initial : 0.0;
+    };
+    const auto hp = clamp_margin(ratio(allied, allied.remaining_hp, allied.initial_hp) -
+                                 ratio(enemy, enemy.remaining_hp, enemy.initial_hp));
+    const auto survival = clamp_margin(ratio(allied, allied.max_remaining_unit_hp, allied.max_initial_unit_hp) -
+                                       ratio(enemy, enemy.max_remaining_unit_hp, enemy.max_initial_unit_hp));
     const auto units = clamp_margin(allied.alive_count / std::max(1.0, allied.initial_count) -
                                     enemy.alive_count / std::max(1.0, enemy.initial_count));
     return {static_cast<double>(won) + 0.15 * hp + 0.1 * survival + 0.05 * units,

@@ -711,7 +711,7 @@ test('identical seeds produce identical Vanish states, logs, and outcomes', () =
   assert.deepEqual(headless, { ...first, snapshots: undefined, logs: [] });
 });
 
-test('Sudden Death starts after 30 seconds and drains exactly 3 HP per tick', () => {
+test('Sudden Death starts after 30 seconds and drains exactly 1 HP per tick', () => {
   const playerId = 'p_knight';
   const result = fight({
     player: [unit(playerId, 'knight', 3, 2, 3)],
@@ -721,10 +721,11 @@ test('Sudden Death starts after 30 seconds and drains exactly 3 HP per tick', ()
   const suddenDeath = unitAtTick(result, playerId, 601);
   assert.equal(result.snapshots?.[600].isSuddenDeath, false);
   assert.equal(result.snapshots?.[601].isSuddenDeath, true);
-  assert.equal(suddenDeath.hp, normalEnd.hp - CLASS_BALANCE.suddenDeathDamagePerTick);
+  assert.equal(CLASS_BALANCE.suddenDeathDamagePerTick,1);
+  assert.equal(suddenDeath.hp, normalEnd.hp - 1);
   assert.equal(suddenDeath.shield, normalEnd.shield);
   assert.equal(suddenDeath.attackCount, normalEnd.attackCount);
-  assert.equal(result.fitnessSnapshot.player.remainingHp, normalEnd.hp);
+  assert.equal(result.fitnessSnapshot.player.remainingHp, result.finalUnits.find(u=>u.id===playerId)!.hp);
 });
 
 test('Tier 3 Assassins stop casting during Sudden Death', () => {

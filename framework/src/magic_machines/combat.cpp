@@ -23,7 +23,8 @@ using domain::HexPoint;
 
 constexpr int ticks_per_second = 1000 / combat_tick_ms;
 constexpr int normal_ticks = 30 * ticks_per_second;
-constexpr int hard_cap = normal_ticks + 400;
+constexpr int drain_per_tick = 1;
+constexpr int hard_cap = normal_ticks + 1200 / drain_per_tick;
 constexpr int patience_ticks = 3 * ticks_per_second;
 constexpr int interception_steps = 2;
 constexpr int barrage_range = 6;
@@ -191,7 +192,7 @@ struct CombatBattle::State {
     std::array<std::array<int, synergy_count>, 2> synergy_ranks{};
     std::array<domain::FitnessSide, 2> initial_fitness{};
     std::array<CombatTeamTelemetry, 2> team_telemetry{};
-    std::optional<std::array<domain::FitnessSide, 2>> timed_fitness;
+
     int tick{};
     int limit;
     int wipe_tick{-1};
@@ -772,7 +773,7 @@ void CombatBattle::State::update_timers(Combatant id) {
 
 void CombatBattle::State::advance_sudden_death() {
     if (tick == normal_ticks + 1) {
-        timed_fitness = fitness();
+
         cancel_chains(true);
         cancel_retaliation();
         for (Combatant id = 0; id < units.size(); ++id) {
@@ -791,7 +792,7 @@ void CombatBattle::State::advance_sudden_death() {
             unit.telemetry.sudden_death_frenzy_ticks += unit.frenzy_ticks > 0;
             unit.telemetry.sudden_death_cc_ticks += disabled(unit) || unit.taunt_ticks > 0;
         }
-        const auto drain = std::min(3.0, unit.hp);
+        const auto drain = std::min<double>(drain_per_tick, unit.hp);
         unit.hp -= drain;
         unit.telemetry.sudden_death_damage += drain;
         auto& side = team_telemetry[index(unit.side)];
@@ -1803,8 +1804,8 @@ void CombatBattle::State::action(Combatant id) {
             }
             const auto basic = target != no_combatant && (!knight || in_range) ? basic_utility(id, target, controller) : 0;
             const auto threshold = 0.03 + preference(weights(unit).super_patience) * 0.15;
-            if (utility > 0.02 && (controller == CombatController::basic || unit.super_wait >= patience_ticks ||
-                utility - basic >= threshold) && (knight || is_class(unit, UnitClass::assassin) ||
+            if ((controller == CombatController::basic || (utility > 0.02 && (unit.super_wait >= patience_ticks ||
+                utility - basic >= threshold))) && (knight || is_class(unit, UnitClass::assassin) ||
                 (aim != no_combatant && distance(unit, units[aim]) <= unit.range)) &&
                 (!moved || super_casts[index(unit.unit_class)].duration_ticks == 0)) {
                 cast_super(id, aim);
@@ -1971,7 +1972,7 @@ CombatResult CombatBattle::result() const {
     const auto fitness = state_->fitness();
     CombatResult result{};
     result.ticks = tick();
-    result.fitness = state_->timed_fitness.value_or(fitness);
+    result.fitness = fitness;
     result.telemetry = state_->team_telemetry;
     for (std::size_t side = 0; side < fitness.size(); ++side) {
         result.survivors[side] = static_cast<int>(fitness[side].alive_count);

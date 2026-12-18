@@ -1,7 +1,6 @@
 import type { CombatController, CombatControllers } from '../../game/engine/combat/controllerPolicy';
 import type { TacticalDecision } from '../../game/engine/combat/tacticalController';
 import type { SynergyTag } from '../../game/engine/classes';
-import type { IntelligencePolicy } from '../../game/engine/optimization/intelligenceTypes';
 import type { SharedTacticalMemory } from '../../game/engine/optimization/sharedTacticalMemory';
 import type {
   BattleResult,
@@ -9,7 +8,6 @@ import type {
   ClassPSOProfile,
   Difficulty,
   PlacedUnit,
-  PSOWeights,
   Team,
   Tier,
   UnitClassId,
@@ -34,12 +32,7 @@ export type ResearchPageId =
 
 export type ControllerConfigId = 'rule_based' | 'ga_only' | 'pso_only' | 'ga_pso';
 
-export const CONTROLLER_IDS: readonly ControllerConfigId[] = [
-  'rule_based',
-  'ga_only',
-  'pso_only',
-  'ga_pso',
-];
+export const CONTROLLER_IDS: readonly ControllerConfigId[] = ['rule_based', 'ga_only', 'pso_only', 'ga_pso'];
 
 export const CONTROLLER_META: Record<
   ControllerConfigId,
@@ -157,6 +150,9 @@ export interface BudgetAllocation {
 }
 
 export interface ExperimentConfig {
+  classification: 'official' | 'pilot' | 'fixture' | 'custom';
+  valor: number[];
+  diagnostic: boolean;
   id: string;
   name: string;
   description: string;
@@ -217,6 +213,10 @@ export interface GACandidateSnapshot {
 }
 
 export interface GAGenerationRecord {
+  searchId: string;
+  cumulative: number;
+  phase: string;
+  bestSoFar: number;
   id: string;
   experimentId: string;
   runIndex: number;
@@ -258,6 +258,9 @@ export interface PSOParticleSnapshot {
 }
 
 export interface PSOIterationRecord {
+  searchId: string;
+  cumulative: number;
+  phase: string;
   id: string;
   experimentId: string;
   runIndex: number;
@@ -285,6 +288,16 @@ export interface PSOIterationRecord {
 }
 
 export interface YearBattleRecord {
+  role: MatchRecord['role'];
+  block: number;
+  matchId?: string;
+  caseKey: string;
+  variantSeed: number;
+  playerValorSpent: number;
+  playerUnspent: number;
+  aiUnspent: number;
+  decisionMs: number[];
+  before: Policy;
   id: string;
   experimentId: string;
   runIndex: number;
@@ -349,6 +362,10 @@ export interface YearBattleRecord {
 }
 
 export interface MatchRecord {
+  role: 'observation' | 'test' | 'diagnostic';
+  evalIndex: number;
+  caseKey: string;
+  block: number;
   id: string;
   experimentId: string;
   runIndex: number;
@@ -363,7 +380,7 @@ export interface MatchRecord {
   aiWonMatch: boolean;
   scoreCode: MatchScoreCode;
   yearsPlayed: number;
-  yearResults: (Team | null)[]; // length 5: index 0..4 for Years 1..5; unplayed is null
+  yearResults: (Team | null)[]; // Reached Years only in v2. Legacy arrays can contain nulls.
   yearBattleIds: (string | null)[];
   totalGaBattles: number;
   totalPsoBattles: number;
@@ -399,25 +416,12 @@ export interface AdaptationEpochSnapshot {
   matchId: string;
 }
 
+export type Policy = { formation: PlacedUnit[]; weights: ClassPSOProfile };
 export interface ControllerRunState {
-  controllerId: ControllerConfigId;
-  branchId: AdaptationBranchId;
-  trainingHistory: YearLog[];
-  intelligence: IntelligencePolicy;
-  sharedTactics: SharedTacticalMemory;
-  previousFormationsByYear: Record<number, PlacedUnit[]>;
-  frozenPolicyByYear?: Record<
-    number,
-    {
-      formation: PlacedUnit[];
-      weights: ClassPSOProfile;
-      intelligence: IntelligencePolicy;
-      sharedTactics: SharedTacticalMemory;
-    }
-  >;
-  nextRngCounter: number;
+  history: YearLog[];
+  deployed: Record<number, Policy>;
+  memory: Record<number, SharedTacticalMemory>;
 }
-
 export interface LiveRunnerStats {
   status: 'idle' | 'running' | 'paused' | 'completed' | 'stopped' | 'error';
   activeExperimentId: string | null;
@@ -450,12 +454,16 @@ export interface ExperimentCheckpoint {
   updatedAt: number;
   runIndex: number;
   epochIndex: number;
-  controllerStates: Record<ControllerConfigId, ControllerRunState>;
-  branchStates?: Record<string, { frozen?: ControllerRunState; previous_history?: ControllerRunState }>;
+  cursor: number;
+  manifest: import('./protocol').Manifest;
+  controllerStates: Record<string, ControllerRunState>;
+  branchStates: Record<string, ControllerRunState>;
   liveStats: LiveRunnerStats;
 }
 
 export interface ExperimentRecord {
+  manifest?: import('./protocol').Manifest;
+  executionSource?: import('./protocol').Manifest['source'];
   id: string;
   config: ExperimentConfig;
   status: 'draft' | 'running' | 'paused' | 'completed' | 'stopped' | 'error';

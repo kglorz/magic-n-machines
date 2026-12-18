@@ -10,7 +10,7 @@ import type { ClassPSOProfile, PlacedUnit, UnitClassId, YearLog } from '../types
 import { canonicalPlayerFormation, isLegalFormation, syntheticPlayerFormation, TEMPLATES } from './formationOperators';
 import { hashFormation } from './shared';
 
-interface OpponentSample {
+export interface OpponentSample {
   formation: PlacedUnit[];
   weights: ClassPSOProfile;
   weight: number;
@@ -206,4 +206,10 @@ export function sampleIntelligenceOpponents(
   const total = [...counts.keys()].reduce((sum, source) => sum + weights[source!], 0);
   for (const row of sampled) row.weight = weights[row.source!] / (total * counts.get(row.source)!);
   return sampled;
+}
+
+export function equalCategoryWeights(samples: OpponentSample[]){
+  const counts = new Map<string|undefined,number>();
+  for(const s of samples) counts.set(s.source,1+(counts.get(s.source)??0));
+  return samples.map(s=>({...s,weight:1/(counts.size*counts.get(s.source)!)}));
 }

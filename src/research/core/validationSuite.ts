@@ -5,11 +5,11 @@ import { legalDeployment } from '../../game/engine/optimization/strategy';
 import { runSharedPSO } from '../../game/engine/optimization/sharedPso';
 import { runBattleSimulation } from '../../game/engine/simulator';
 import { generateOpponentFormation } from '../opponents/strategies';
-import { bootstrapMeanCI, cliffsDelta, holmBonferroni, mannWhitneyU } from './stats';
+import { interval } from './stats';
 import type { ValidationCheckResult } from './types';
 
 export async function runValidationChecks(
-  onProgress?: (results: ValidationCheckResult[]) => void
+  onProgress?: (results: ValidationCheckResult[]) => void,
 ): Promise<ValidationCheckResult[]> {
   const checks: Array<{
     id: string;
@@ -22,7 +22,12 @@ export async function runValidationChecks(
       name: 'Combat simulation seed determinism',
       category: 'Simulation',
       run: () => {
-        const pForm = generateOpponentFormation({ strategyId: 'balanced', year: 3, valorCap: 4, variantSeed: 101 });
+        const pForm = generateOpponentFormation({
+          strategyId: 'balanced',
+          year: 3,
+          valorCap: 4,
+          variantSeed: 101,
+        });
         const aForm = generateOpponentFormation({
           strategyId: 'tank_heavy',
           year: 3,
@@ -114,7 +119,13 @@ export async function runValidationChecks(
               epoch: 1,
               year: 1,
               playerFormation: pForm.slice(0, 3),
-              aiFormation: generateOpponentFormation({ strategyId: 'balanced', year: 1, valorCap: 0, variantSeed: 1, team: 'ai' }),
+              aiFormation: generateOpponentFormation({
+                strategyId: 'balanced',
+                year: 1,
+                valorCap: 0,
+                variantSeed: 1,
+                team: 'ai',
+              }),
               playerWeights: getDefaultPSOProfile(),
               aiWeights: getDefaultPSOProfile(),
               winner: 'player',
@@ -144,8 +155,19 @@ export async function runValidationChecks(
       name: 'PSO ring-swarm trace, hyperparameters, and budget enforcement',
       category: 'Optimization',
       run: () => {
-        const pForm = generateOpponentFormation({ strategyId: 'ranged_heavy', year: 2, valorCap: 2, variantSeed: 88 });
-        const aForm = generateOpponentFormation({ strategyId: 'tank_heavy', year: 2, valorCap: 2, variantSeed: 89, team: 'ai' });
+        const pForm = generateOpponentFormation({
+          strategyId: 'ranged_heavy',
+          year: 2,
+          valorCap: 2,
+          variantSeed: 88,
+        });
+        const aForm = generateOpponentFormation({
+          strategyId: 'tank_heavy',
+          year: 2,
+          valorCap: 2,
+          variantSeed: 89,
+          team: 'ai',
+        });
         const iters: number[] = [];
         const pso = runSharedPSO({
           playerFormation: pForm,
@@ -177,19 +199,16 @@ export async function runValidationChecks(
     },
     {
       id: 'stats_inference',
-      name: 'Bootstrap CI, Mann-Whitney U, Holm-Bonferroni, and Cliff delta',
+      name: 'Whole-run bootstrap smoke test',
       category: 'Statistics',
       run: () => {
-        const high = [0.85, 0.9, 0.82, 0.88, 0.91, 0.84, 0.87, 0.89];
-        const low = [0.22, 0.28, 0.19, 0.25, 0.3, 0.24, 0.21, 0.26];
-        const ci = bootstrapMeanCI(high, 1000, 0.95, 123);
-        const mwu = mannWhitneyU(high, low);
-        const cd = cliffsDelta(high, low);
-        const holm = holmBonferroni([mwu.pValue, 0.04]);
-        const ok = ci.low > 0.8 && ci.high < 0.95 && mwu.pValue < 0.01 && Math.abs(cd.delta - 1) < 1e-9 && holm[0] < 0.01;
+        const ci = interval(
+          [1, 2, 3, 4].map((run) => ({ run, sequence: run % 2, value: run % 2 })),
+          123,
+        );
         return {
-          ok,
-          details: `CI=[${ci.low.toFixed(3)}, ${ci.high.toFixed(3)}], U=${mwu.u}, p=${mwu.pValue.toExponential(2)}, delta=${cd.delta.toFixed(2)}`,
+          ok: ci?.lower === 0.5 && ci.upper === 0.5,
+          details: 'Two constant strata, expected mean 0.5. This is a smoke check only.',
         };
       },
     },

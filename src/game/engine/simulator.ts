@@ -68,7 +68,6 @@ import {
   BattleResult,
   BattleSnapshot,
   BattleUnitState,
-  BattleFitnessSnapshot,
   ClassPSOProfile,
   DamageSourceKind,
   PSOWeights,
@@ -2415,7 +2414,6 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
   const snapshots: BattleSnapshot[] = [];
   const useGuard = hasGameplayChange('protection');
   const useFrontline = hasGameplayChange('frontline');
-  let fitnessSnapshot: BattleFitnessSnapshot | null = null;
   if (ctx.recordLogs || ctx.recordSnapshots) {
     for (const unit of ctx.units) {
       if (!isUnitInvisible(unit)) continue;
@@ -2453,7 +2451,6 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
     // Time Up (30.0s): Sudden Death — all units pause in place and rapidly lose HP until last unit stands
     if (ctx.tick > MAX_TICKS) {
       if (ctx.tick === MAX_TICKS + 1) {
-        fitnessSnapshot = captureFitnessSnapshot(ctx);
         cancelAllRetaliationProjectiles(ctx);
         endVanish(ctx, 'Sudden Death');
         for (const u of ctx.units) {
@@ -2721,6 +2718,9 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
         continue;
       }
 
+      const observe = u.team === 'ai' ? options.onMachineDecisionMs : undefined;
+      const decisionStart = observe ? performance.now() : 0;
+      try {
       const weights = getWeightsForUnit(ctx, u);
       const guard = guardKnight && !useFrontline && !taunted ? planKnightGuard(ctx.units, u) : null;
       if (guardKnight && !useFrontline && !taunted && (guard || u.guardTargetId)) u.guardTargetId = guard?.ally.id ?? null;
@@ -2881,6 +2881,9 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
           u.actionCooldownTicks = nextActionCooldown();
         }
       }
+      } finally {
+        if (observe) observe(performance.now() - decisionStart);
+      }
     }
 
     if (ctx.recordSnapshots) {
@@ -2918,7 +2921,7 @@ export function runBattleSimulation(options: SimulationOptions): BattleResult {
 
   const playerTotalDamage = ctx.units.filter((u) => u.team === 'player').reduce((s, u) => s + u.damageDealt, 0);
   const aiTotalDamage = ctx.units.filter((u) => u.team === 'ai').reduce((s, u) => s + u.damageDealt, 0);
-  fitnessSnapshot ??= captureFitnessSnapshot(ctx);
+  const fitnessSnapshot = captureFitnessSnapshot(ctx);
 
 
   return {

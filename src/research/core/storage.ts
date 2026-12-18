@@ -1,3 +1,6 @@
+import JSZip from 'jszip';
+import type { Part } from '../runner/experimentRunner';
+import { CONTROLLER_META } from './types';
 import type {
   AdaptationEpochSnapshot,
   CustomOpponentStrategy,
@@ -52,260 +55,39 @@ function lsBundleKey(id: string): string {
   return `mnm_research_bundle_${id}`;
 }
 
-export async function saveExperimentBundle(bundle: ExperimentBundle): Promise<void> {
-  const sanitized: ExperimentBundle = {
-    ...bundle,
-    battles: bundle.battles.map((b) =>
-      bundle.experiment.config.loggingLevel === 'FULL_TRACE' ? b : { ...b, fullTraceResult: undefined }
-    ),
-  };
-
+async function legacyRows<T>(store: string, local: () => T[]): Promise<T[]> {
   const db = await openDb();
-  if (db) {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_BUNDLES, 'readwrite');
-      tx.objectStore(STORE_BUNDLES).put(sanitized);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    }).catch(() => {});
-    return;
-  }
-
+  const rows = local();
+  if (!db) return rows;
   try {
-    const compact: ExperimentBundle = {
-      ...sanitized,
-      battles: sanitized.battles.slice(-400).map((b) => ({ ...b, fullTraceResult: undefined })),
-    };
-    localStorage.setItem(lsBundleKey(bundle.experiment.id), JSON.stringify(compact));
-    const ids = JSON.parse(localStorage.getItem(LS_INDEX_KEY) ?? '[]') as string[];
-    if (!ids.includes(bundle.experiment.id)) {
-      ids.unshift(bundle.experiment.id);
-      localStorage.setItem(LS_INDEX_KEY, JSON.stringify(ids.slice(0, 20)));
-    }
-  } catch {
-    // Ignore storage quota errors in constrained sandboxes.
+    const saved = await new Promise<T[]>((resolve, reject) => {
+      const req = db.transaction(store, 'readonly').objectStore(store).getAll();
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    return [...saved, ...rows];
+  } finally {
+    db.close();
   }
 }
-
-export async function loadExperimentBundle(experimentId: string): Promise<ExperimentBundle | null> {
-  const db = await openDb();
-  if (db) {
-    const found = await new Promise<ExperimentBundle | null>((resolve) => {
-      const tx = db.transaction(STORE_BUNDLES, 'readonly');
-      const req = tx.objectStore(STORE_BUNDLES).get(experimentId);
-      req.onsuccess = () => resolve((req.result as ExperimentBundle | undefined) ?? null);
-      req.onerror = () => resolve(null);
-    });
-    if (found) return found;
-  }
-  try {
-    const raw = localStorage.getItem(lsBundleKey(experimentId));
-    return raw ? (JSON.parse(raw) as ExperimentBundle) : null;
-  } catch {
-    return null;
-  }
-}
-
-export async function listExperimentBundles(): Promise<ExperimentBundle[]> {
-  const db = await openDb();
-  if (db) {
-    const rows = await new Promise<ExperimentBundle[]>((resolve) => {
-      const tx = db.transaction(STORE_BUNDLES, 'readonly');
-      const req = tx.objectStore(STORE_BUNDLES).getAll();
-      req.onsuccess = () => resolve((req.result as ExperimentBundle[] | undefined) ?? []);
-      req.onerror = () => resolve([]);
-    });
-    return rows.sort((a, b) => b.experiment.createdAt - a.experiment.createdAt);
-  }
-  try {
-    const ids = JSON.parse(localStorage.getItem(LS_INDEX_KEY) ?? '[]') as string[];
-    const rows = ids
+export async function listExperimentBundles() {
+  return legacyRows<ExperimentBundle>(STORE_BUNDLES, () =>
+    (JSON.parse(localStorage.getItem(LS_INDEX_KEY) ?? '[]') as string[])
       .map((id) => localStorage.getItem(lsBundleKey(id)))
-      .filter((s): s is string => Boolean(s))
-      .map((s) => JSON.parse(s) as ExperimentBundle);
-    return rows.sort((a, b) => b.experiment.createdAt - a.experiment.createdAt);
-  } catch {
-    return [];
-  }
-}
-
-export async function deleteExperimentBundle(experimentId: string): Promise<void> {
-  const db = await openDb();
-  if (db) {
-    await new Promise<void>((resolve) => {
-      const tx = db.transaction(STORE_BUNDLES, 'readwrite');
-      tx.objectStore(STORE_BUNDLES).delete(experimentId);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    });
-  }
-  try {
-    localStorage.removeItem(lsBundleKey(experimentId));
-    const ids = JSON.parse(localStorage.getItem(LS_INDEX_KEY) ?? '[]') as string[];
-    localStorage.setItem(LS_INDEX_KEY, JSON.stringify(ids.filter((id) => id !== experimentId)));
-  } catch {
-    // Ignore
-  }
-}
-
-export async function saveCustomStrategy(strategy: CustomOpponentStrategy): Promise<void> {
-  const db = await openDb();
-  if (db) {
-    await new Promise<void>((resolve) => {
-      const tx = db.transaction(STORE_CUSTOM_STRATEGIES, 'readwrite');
-      tx.objectStore(STORE_CUSTOM_STRATEGIES).put(strategy);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    });
-    return;
-  }
-  try {
-    const all = await listCustomStrategies();
-    const filtered = [strategy, ...all.filter((s) => s.id !== strategy.id)];
-    localStorage.setItem(LS_STRATEGIES_KEY, JSON.stringify(filtered));
-  } catch {
-    // Ignore
-  }
-}
-
-export async function listCustomStrategies(): Promise<CustomOpponentStrategy[]> {
-  const db = await openDb();
-  if (db) {
-    return new Promise<CustomOpponentStrategy[]>((resolve) => {
-      const tx = db.transaction(STORE_CUSTOM_STRATEGIES, 'readonly');
-      const req = tx.objectStore(STORE_CUSTOM_STRATEGIES).getAll();
-      req.onsuccess = () =>
-        resolve(((req.result as CustomOpponentStrategy[] | undefined) ?? []).sort((a, b) => b.createdAt - a.createdAt));
-      req.onerror = () => resolve([]);
-    });
-  }
-  try {
-    const raw = localStorage.getItem(LS_STRATEGIES_KEY);
-    return raw ? (JSON.parse(raw) as CustomOpponentStrategy[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function csvCell(value: unknown): string {
-  const str = value == null ? '' : String(value);
-  return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
-}
-
-function toCsv(headers: readonly string[], rows: readonly unknown[][]): string {
-  return [headers.join(','), ...rows.map((r) => r.map(csvCell).join(','))].join('\n');
-}
-
-export function buildMatchesCsv(matches: readonly MatchRecord[]): string {
-  return toCsv(
-    [
-      'id', 'runIndex', 'epoch', 'controllerId', 'branchId', 'opponentStrategyId',
-      'winner', 'aiWonMatch', 'scoreCode', 'aiWins', 'playerWins', 'yearsPlayed',
-      'totalGaBattles', 'totalPsoBattles', 'totalValidationBattles',
-      'totalPreparationMs', 'totalCombatMs', 'totalGaMs', 'totalPsoMs',
-    ],
-    matches.map((m) => [
-      m.id, m.runIndex, m.epoch, m.controllerId, m.branchId, m.opponentStrategyId,
-      m.winner, m.aiWonMatch, m.scoreCode, m.aiWins, m.playerWins, m.yearsPlayed,
-      m.totalGaBattles, m.totalPsoBattles, m.totalValidationBattles,
-      m.totalPreparationMs.toFixed(2), m.totalCombatMs.toFixed(2), m.totalGaMs.toFixed(2), m.totalPsoMs.toFixed(2),
-    ])
+      .filter(Boolean)
+      .map((x) => JSON.parse(x!)),
   );
 }
-
-export function buildBattlesCsv(battles: readonly YearBattleRecord[]): string {
-  return toCsv(
-    [
-      'id', 'runIndex', 'epoch', 'year', 'evalIndex', 'controllerId', 'branchId',
-      'opponentStrategyId', 'battleKind', 'armySizeCondition', 'seed', 'winner', 'aiWon',
-      'ticks', 'durationMs', 'enteredSuddenDeath', 'playerRemainingHpPct', 'aiRemainingHpPct',
-      'playerSurvivors', 'aiSurvivors', 'playerTotalDamage', 'aiTotalDamage',
-      'aiValorBudget', 'aiValorSpent', 'gaBattlesConsumed', 'psoBattlesConsumed',
-      'validationBattlesConsumed', 'gaExecutionMs', 'psoExecutionMs', 'validationMs',
-      'preparationMs', 'combatSimulationMs', 'gaGenerationsCount', 'psoIterationsCount',
-      'gaAcceptedChange', 'psoAcceptedUpdate',
-    ],
-    battles.map((b) => [
-      b.id, b.runIndex, b.epoch, b.year, b.evalIndex, b.controllerId, b.branchId,
-      b.opponentStrategyId, b.battleKind, b.armySizeCondition ?? '', b.seed, b.winner, b.aiWon,
-      b.ticks, b.durationMs, b.enteredSuddenDeath, b.playerRemainingHpPct.toFixed(4), b.aiRemainingHpPct.toFixed(4),
-      b.playerSurvivors, b.aiSurvivors, b.playerTotalDamage.toFixed(2), b.aiTotalDamage.toFixed(2),
-      b.aiValorBudget, b.aiValorSpent, b.gaBattlesConsumed, b.psoBattlesConsumed,
-      b.validationBattlesConsumed, b.gaExecutionMs.toFixed(2), b.psoExecutionMs.toFixed(2), b.validationMs.toFixed(2),
-      b.preparationMs.toFixed(2), b.combatSimulationMs.toFixed(2), b.gaGenerationsCount, b.psoIterationsCount,
-      b.gaAcceptedChange, b.psoAcceptedUpdate,
-    ])
+export async function listCustomStrategies() {
+  return legacyRows<CustomOpponentStrategy>(STORE_CUSTOM_STRATEGIES, () =>
+    JSON.parse(localStorage.getItem(LS_STRATEGIES_KEY) ?? '[]'),
   );
 }
-
-export function buildGAGenerationsCsv(records: readonly GAGenerationRecord[]): string {
-  return toCsv(
-    [
-      'id', 'runIndex', 'epoch', 'year', 'controllerId', 'branchId', 'generation',
-      'populationSize', 'bestFitness', 'meanFitness', 'worstFitness', 'fitnessStdDev',
-      'mutationRate', 'crossoverRate', 'compositionDiversity', 'formationDiversity',
-      'candidateEvaluations', 'repairedFormations', 'rejectedFormations',
-      'validationStatus', 'acceptedFormationChange', 'executionMs', 'battlesSimulated',
-    ],
-    records.map((g) => [
-      g.id, g.runIndex, g.epoch, g.year, g.controllerId, g.branchId, g.generation,
-      g.populationSize, g.bestFitness.toFixed(6), g.meanFitness.toFixed(6), g.worstFitness.toFixed(6), g.fitnessStdDev.toFixed(6),
-      g.mutationRate, g.crossoverRate, g.compositionDiversity, g.formationDiversity,
-      g.candidateEvaluations, g.repairedFormations, g.rejectedFormations,
-      g.validationStatus, g.acceptedFormationChange, g.executionMs.toFixed(2), g.battlesSimulated,
-    ])
-  );
-}
-
-export function buildPSOIterationsCsv(records: readonly PSOIterationRecord[]): string {
-  return toCsv(
-    [
-      'id', 'runIndex', 'epoch', 'year', 'controllerId', 'branchId', 'iteration',
-      'swarmSize', 'inertiaWeight', 'cognitiveCoeff', 'socialCoeff',
-      'globalBestFitness', 'meanSwarmFitness', 'swarmDiversity',
-      'validationStatus', 'acceptedUpdate', 'executionMs', 'battlesSimulated',
-    ],
-    records.map((p) => [
-      p.id, p.runIndex, p.epoch, p.year, p.controllerId, p.branchId, p.iteration,
-      p.swarmSize, p.inertiaWeight.toFixed(4), p.cognitiveCoeff, p.socialCoeff,
-      p.globalBestFitness.toFixed(6), p.meanSwarmFitness.toFixed(6), p.swarmDiversity.toFixed(6),
-      p.validationStatus, p.acceptedUpdate, p.executionMs.toFixed(2), p.battlesSimulated,
-    ])
-  );
-}
-
-export function buildAdaptationCsv(records: readonly AdaptationEpochSnapshot[]): string {
-  return toCsv(
-    [
-      'id', 'runIndex', 'epoch', 'controllerId', 'opponentStrategyId', 'switchBlockIndex',
-      'isSwitchPoint', 'isImmediatePostSwitch', 'adaptiveWinRate', 'frozenWinRate',
-      'previousHistoryWinRate', 'adaptiveBattles', 'frozenBattles', 'previousHistoryBattles',
-    ],
-    records.map((a) => [
-      a.id, a.runIndex, a.epoch, a.controllerId, a.opponentStrategyId, a.switchBlockIndex,
-      a.isSwitchPoint, a.isImmediatePostSwitch, a.adaptiveWinRate.toFixed(4), a.frozenWinRate.toFixed(4),
-      a.previousHistoryWinRate.toFixed(4), a.adaptiveBattles, a.frozenBattles, a.previousHistoryBattles,
-    ])
-  );
-}
-
-export async function exportBundleZip(bundle: ExperimentBundle): Promise<Blob> {
-  const { default: JSZip } = await import('jszip');
-  const zip = new JSZip();
-  const serializable: ExperimentBundle = {
-    ...bundle,
-    battles: bundle.battles.map((b) => ({ ...b, fullTraceResult: undefined })),
-  };
-  zip.file('experiment.json', JSON.stringify(serializable, null, 2));
-  zip.file('matches.csv', buildMatchesCsv(bundle.matches));
-  zip.file('battles.csv', buildBattlesCsv(bundle.battles));
-  zip.file('ga_generations.csv', buildGAGenerationsCsv(bundle.gaGenerations));
-  zip.file('pso_iterations.csv', buildPSOIterationsCsv(bundle.psoIterations));
-  zip.file('adaptation_snapshots.csv', buildAdaptationCsv(bundle.adaptationSnapshots));
-  return zip.generateAsync({ type: 'blob' });
-}
-
-export function triggerFileDownload(filename: string, content: Blob | string, mime = 'text/plain;charset=utf-8'): void {
+export function triggerFileDownload(
+  filename: string,
+  content: Blob | string,
+  mime = 'text/plain;charset=utf-8',
+): void {
   const blob = content instanceof Blob ? content : new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -315,4 +97,222 @@ export function triggerFileDownload(filename: string, content: Blob | string, mi
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const tables = ['battles', 'matches', 'searches', 'trials', 'gaGenerations', 'psoIterations'] as const;
+function check(value: unknown, message = 'Invalid checkpoint'): asserts value {
+  if (!value) throw Error(message);
+}
+export function validatePart(p: Part) {
+  const { checkpoint: cp, record, matches, battles, searches, trials } = p,
+    c = record.config;
+  check(
+    record.id === cp.experimentId &&
+      record.id === c.id &&
+      JSON.stringify(record.manifest) === JSON.stringify(cp.manifest) &&
+      JSON.stringify(c) === JSON.stringify(cp.manifest.config) &&
+      cp.liveStats.completedEpochs === cp.cursor &&
+      cp.cursor === (cp.runIndex - 1) * c.epochsPerRun + cp.epochIndex,
+  );
+  const ids = new Set<string>();
+  for (const table of tables)
+    for (const row of p[table]) {
+      check(!ids.has(row.id) && row.id.startsWith(record.id + '/'), 'Duplicate or invalid key ' + row.id);
+      ids.add(row.id);
+    }
+  const m = new Map(matches.map((x) => [x.id, x])),
+    b = new Map(battles.map((x) => [x.id, x])),
+    s = new Map(searches.map((x) => [x.id, x]));
+  const isolated = c.experimentType === 'C_year_specific' || c.experimentType === 'D_scalability';
+  const controls =
+    ['B_adaptive', 'pilot', 'custom'].includes(c.experimentType) &&
+    cp.epochIndex > c.switchingSchedule[0].endEpoch;
+  const copies =
+    c.controllers.length * (1 + c.evaluationMatchesPerEpoch * (controls ? 3 : 1)) +
+    (c.diagnostic && c.controllers.includes('rule_based') ? c.evaluationMatchesPerEpoch : 0);
+  check(
+    isolated
+      ? !matches.length &&
+          battles.length ===
+            copies * (c.experimentType === 'D_scalability' ? c.scalabilityArmySizes : c.yearConditions).length
+      : matches.length === copies,
+    'Missing matches or conditions',
+  );
+  for (const row of matches) {
+    const winners = row.yearBattleIds.map((id, i) => {
+      const y = b.get(id!);
+      check(y && y.matchId === row.id && y.year === i + 1 && row.yearResults[i] === y.winner, 'Missing Year');
+      return y.winner;
+    });
+    const a = winners.filter((x) => x === 'ai').length,
+      h = winners.length - a;
+    check(
+      row.winner === winners.at(-1) &&
+        row.yearResults.length === winners.length &&
+        row.complete &&
+        row.yearsPlayed === winners.length &&
+        row.aiWins === a &&
+        row.playerWins === h &&
+        row.aiWonMatch === (a === 3) &&
+        row.scoreCode === a + '-' + h &&
+        Math.max(a, h) === 3 &&
+        Math.min(a, h) < 3 &&
+        winners.at(-1) === (a === 3 ? 'ai' : 'player'),
+      'Invalid score',
+    );
+  }
+  for (const y of battles) {
+    check(
+      y.aiWon === (y.winner === 'ai') && y.experimentId === record.id && c.controllers.includes(y.controllerId),
+    );
+    check(
+      y.runIndex === cp.runIndex &&
+        y.epoch === cp.epochIndex &&
+        (isolated ? !y.matchId : m.get(y.matchId!)?.yearBattleIds.includes(y.id)),
+      'Orphan Year',
+    );
+    const meta = CONTROLLER_META[y.controllerId];
+    for (const stage of ['ga', 'pso'] as const) {
+      const search = s.get(y.id + '/' + stage);
+      check(
+        Boolean(search) === (y.branchId !== 'frozen' && meta[stage === 'ga' ? 'gaEnabled' : 'psoEnabled']),
+        'Missing or unexpected optimizer',
+      );
+      if (search)
+        check(search.used - search.validation === (stage === 'ga' ? y.gaBattlesConsumed : y.psoBattlesConsumed));
+    }
+    check(
+      y.validationBattlesConsumed ===
+        (s.get(y.id + '/ga')?.validation ?? 0) + (s.get(y.id + '/pso')?.validation ?? 0),
+    );
+  }
+  for (const x of searches) {
+    const y = b.get(x.yearId)!;
+    const cap = y.controllerId === 'ga_pso' || c.budget.design === 'equal_component' ? 256 : 512;
+    check(
+      x.id === x.yearId + '/' + x.stage &&
+        x.cap === cap &&
+        x.validationCap === 32 &&
+        (x.stage !== 'ga' || x.validation === 32),
+      'Invalid budget or incomplete GA validation',
+    );
+  }
+  const counts = new Map<string, number>(),
+    validation = new Map<string, number>();
+  for (const t of trials) {
+    const n = (counts.get(t.searchId) ?? 0) + 1;
+    check(s.has(t.searchId) && t.id === t.searchId + '/' + n, 'Orphan or missing trial');
+    counts.set(t.searchId, n);
+    if (t.validation) validation.set(t.searchId, 1 + (validation.get(t.searchId) ?? 0));
+  }
+  for (const x of searches)
+    check(
+      b.has(x.yearId) &&
+        x.used === counts.get(x.id) &&
+        x.used <= x.cap &&
+        x.validation === (validation.get(x.id) ?? 0) &&
+        x.validation <= 32 &&
+        x.used - x.validation <= x.cap - 32,
+      'Inconsistent search',
+    );
+  for (const x of [...p.gaGenerations, ...p.psoIterations]) check(s.has(x.searchId), 'Orphan trace');
+}
+export const sha = async (data: string) =>
+  Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(data))), (n) =>
+    n.toString(16).padStart(2, '0'),
+  ).join('');
+export async function encode(p: Part) {
+  validatePart(p);
+  const json = JSON.stringify(p),
+    digest = await sha(json);
+  const schema = {
+    format: 'mnm-checkpoint-2',
+    checksum: 'SHA-256',
+    digest,
+    entries: Object.fromEntries(tables.map((k) => [k, p[k].length])),
+    links: [
+      'record.id → checkpoint.cursor → matches.id → battles.matchId',
+      'battles.id → searches.yearId',
+      'searches.id → trials.searchId, gaGenerations.searchId, psoIterations.searchId',
+    ],
+    units: 'ms, raw ticks, Valor, actual HP. Training counts exclude validation. Search.used includes validation.',
+    roles:
+      'Primary = complete test adaptive only. Isolated and scalability have no match parent. Each partition contains one checkpoint.',
+  };
+  const bytes = await new JSZip()
+    .file('schema.json', JSON.stringify(schema))
+    .file('checkpoint.json', json)
+    .generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 1 } });
+  return { bytes, digest };
+}
+export async function decode(bytes: Uint8Array) {
+  const z = await JSZip.loadAsync(bytes, { checkCRC32: true });
+  const schema = JSON.parse(await z.file('schema.json')!.async('string'));
+  const json = await z.file('checkpoint.json')!.async('string');
+  check((await sha(json)) === schema.digest, 'Checksum failure');
+  const p: Part = JSON.parse(json);
+  for (const k of tables) check(p[k].length === schema.entries[k], 'Truncated ' + k);
+  validatePart(p);
+  return p;
+}
+export type Head = { id: string; cursor: number; record: ExperimentRecord; digest: string; bytes: number };
+export async function journal(name = 'mnm-research-v2') {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const r = indexedDB.open(name, 1);
+    r.onupgradeneeded = () => {
+      r.result.createObjectStore('heads');
+      r.result.createObjectStore('parts');
+    };
+    r.onerror = () => reject(r.error);
+    r.onsuccess = () => resolve(r.result);
+  });
+  function read<T>(request: IDBRequest<T>) {
+    return new Promise<T>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+  const bytes = async (id: string, n: number): Promise<Uint8Array> => {
+    const data = await read(db.transaction('parts').objectStore('parts').get([id, n]));
+    check(data, 'Missing partition');
+    return data;
+  };
+  const load = async (id: string, n: number) => {
+    const p = await decode(await bytes(id, n));
+    check(p.record.id === id && p.checkpoint.cursor === n);
+    return p;
+  };
+  // A transaction publishes the cursor and the immutable ZIP together. No localStorage write fallback.
+  async function commit(p: Part) {
+    const encoded = await encode(p),
+      { id } = p.record,
+      { cursor } = p.checkpoint;
+    const tx = db.transaction(['heads', 'parts'], 'readwrite', { durability: 'strict' });
+    const store = tx.objectStore('heads'),
+      request = store.get(id);
+    return new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error ?? Error('Stale or conflicting checkpoint'));
+      request.onsuccess = () => {
+        const head: Head | undefined = request.result;
+        if (head?.cursor === cursor && head.digest === encoded.digest) return;
+        if (
+          (head?.cursor ?? 0) !== cursor - 1 ||
+          (head && JSON.stringify(head.record.manifest) !== JSON.stringify(p.record.manifest))
+        ) {
+          tx.abort();
+          return;
+        }
+        tx.objectStore('parts').add(encoded.bytes, [id, cursor]);
+        store.put({ id, cursor, record: p.record, digest: encoded.digest, bytes: encoded.bytes.length }, id);
+      };
+    });
+  }
+  return {
+    commit,
+    bytes,
+    load,
+    list: (): Promise<Head[]> => read(db.transaction('heads').objectStore('heads').getAll()),
+    close: () => db.close(),
+  };
 }

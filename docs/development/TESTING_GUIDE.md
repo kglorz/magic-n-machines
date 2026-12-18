@@ -11,6 +11,20 @@ npm run build
 
 The portrait integration test compares deployed assets with generated review fixtures. If `tools/asset-forge/workspace/head-icons` is absent, run `node --import tsx scripts/generate-head-icons.ts` first. The script writes to the ignored review workspace.
 
+## Research Hub runner
+
+Run `npm run test:research` for checkpoint, simulator count and replay tests. Run `npm run test:research-browser` for the isolated browser checks. To exercise the actual Pilot Pipeline Verification preset through its first save in a disposable Edge profile, run this PowerShell block from the repository root. The test writes its own output under `build/`.
+
+```powershell
+$env:MNM_LIVE_PILOT = '1'
+try { npm run test:research-browser }
+finally { Remove-Item Env:MNM_LIVE_PILOT }
+```
+
+The **Current checkpoint** bar counts finished matches. The pilot has 20 per checkpoint through checkpoint 6 and 52 after the switch, including the two comparison branches. The Year resets with each new match. Each optimizer reports actual simulations used against its cap and can finish below that cap. Total simulations include GA search, PSO search, validation and Year battles.
+
+The **saved** bar advances only after the browser commits the checkpoint. Pause and stop take effect at a Year boundary. Stopping discards unfinished work. To continue a saved pilot, choose **Run History → Restore checkpoint**. The approximate time left uses completed work after the first save. Controller speed and the switch can change the estimate.
+
 ## Game audio
 
 Run `npm run audio-forge -- --check` to reproduce the WAVs in memory. Run `npm run build` then `npm run test:browser-audio` to exercise the Settings controls, decoding and actual Web Audio playback through a campaign battle. See the [Audio Forge guide](AUDIO_FORGE.md) for the registry and listening checks.

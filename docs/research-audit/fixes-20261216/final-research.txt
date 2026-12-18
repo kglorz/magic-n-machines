@@ -1,0 +1,35 @@
+﻿
+> react-example@0.0.0 test:research
+> node --import tsx --test src/research/*.test.ts && node --require tsx/cjs scripts/research-entry.cjs
+
+✔ 3/4, 9/15, Year 5 1/1, partial, empty and controls (6.6382ms)
+✔ recovery, right censoring and keyed whole-run intervals (49.3593ms)
+✔ D matched conditions, per-decision samples and isolated state (2253.0245ms)
+✔ paired switch differences use percentage points and all three switches (9.2994ms)
+ga 214 32 286
+pso 148 8 0
+D 3 316 calls
+D 5 338 calls
+D 7 346 calls
+✔ independent objective, category weights, conflicting ranks and complete validation (4.5595ms)
+✔ 14 particles inside 256 and legal hybrid training on approved formation (10241.4675ms)
+✔ all internal D trials use the declared tier-one size including both validation panels (38960.8352ms)
+✔ halt on tick 601 drains one actual HP, final fitness and Humanity tie (194.9879ms)
+✔ protocol, schedule, fixed prefix and official gate (4.1946ms)
+✔ tick 601 cancels a traveling shard and drains HP through an intact self shield (33.9554ms)
+✔ all terminal scores and no partial or extra Years (2.7068ms)
+✔ independent heldouts, transfer controls, matched rule and deterministic restore (7689.8655ms)
+✔ PSO comparison branches, checkpoint order, transfer and fresh information (64967.434ms)
+✔ registered plans and invalid settings (13.3634ms)
+✔ atomic publication, archive integrity and replay of uncommitted work (2972.9167ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 73458.9386
+{"count":728,"stages":[["ga",180,32],["pso",148,8],["ga",226,32],["pso",172,32]],"state":"d40afd10cc13cfbb28c76567e36ea67c8dc432097a1c337a3ee569c3b56e2f33","policy":"067f19f28ab7130bc3aa5d134cfae06516938d8a5f044fc80774b2e0fadbbbb9","winners":["ai","ai"]}
+{"count":728,"stages":[["ga",180,32],["pso",148,8],["ga",226,32],["pso",172,32]],"state":"d40afd10cc13cfbb28c76567e36ea67c8dc432097a1c337a3ee569c3b56e2f33","policy":"067f19f28ab7130bc3aa5d134cfae06516938d8a5f044fc80774b2e0fadbbbb9","winners":["ai","player"]}
+{"count":728,"stages":[["ga",180,32],["pso",148,8],["ga",226,32],["pso",172,32]],"state":"2270837c3cfeb72ffd6aeb8bbc643325425d5b677bb10fed8b61f311efaf3612","policy":"067f19f28ab7130bc3aa5d134cfae06516938d8a5f044fc80774b2e0fadbbbb9","winners":["ai","ai"]}

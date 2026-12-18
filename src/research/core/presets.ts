@@ -1,3 +1,7 @@
+import { assertArmy } from './protocol';
+import { CONTROLLER_IDS } from './types';
+import { BUILT_IN_OPPONENT_STRATEGIES } from '../opponents/strategies';
+import { order, scripts } from './protocol';
 import { YEAR_SCHEDULE } from '../../game/engine/economy';
 import type {
   BudgetAllocation,
@@ -47,13 +51,13 @@ export function buildDefaultSwitchingSchedule(totalEpochs = 100): StrategySwitch
   const q2 = Math.max(q1 + 1, Math.floor(totalEpochs * 0.5));
   const q3 = Math.max(q2 + 1, Math.floor(totalEpochs * 0.75));
   if (totalEpochs < 4) {
-    return [{ startEpoch: 1, endEpoch: totalEpochs, strategyId: 'balanced' }];
+    return [{ startEpoch: 1, endEpoch: totalEpochs, strategyId: scripts[0] }];
   }
   return [
-    { startEpoch: 1, endEpoch: q1, strategyId: 'balanced' },
-    { startEpoch: q1 + 1, endEpoch: q2, strategyId: 'assassin_heavy' },
-    { startEpoch: q2 + 1, endEpoch: q3, strategyId: 'ranged_heavy' },
-    { startEpoch: q3 + 1, endEpoch: totalEpochs, strategyId: 'tank_heavy' },
+    { startEpoch: 1, endEpoch: q1, strategyId: scripts[0] },
+    { startEpoch: q1 + 1, endEpoch: q2, strategyId: scripts[1] },
+    { startEpoch: q2 + 1, endEpoch: q3, strategyId: scripts[2] },
+    { startEpoch: q3 + 1, endEpoch: totalEpochs, strategyId: scripts[3] },
   ];
 }
 
@@ -65,10 +69,9 @@ export function buildReversedSwitchingSchedule(totalEpochs = 100): StrategySwitc
 
 export function buildCounterbalancedSwitchingSchedule(
   totalEpochs: number,
-  rotationOffset: number
+  rotationOffset: number,
 ): StrategySwitchBlock[] {
-  const seq = ['balanced', 'assassin_heavy', 'ranged_heavy', 'tank_heavy'] as const;
-  const rotated = seq.map((_, i) => seq[(i + rotationOffset) % seq.length]);
+  const rotated = order(rotationOffset);
   const base = buildDefaultSwitchingSchedule(totalEpochs);
   return base.map((b, i) => ({ ...b, strategyId: rotated[i % rotated.length] }));
 }
@@ -76,6 +79,9 @@ export function buildCounterbalancedSwitchingSchedule(
 export function createExperimentPreset(type: ExperimentType, customSeed = 42001): ExperimentConfig {
   const now = Date.now();
   const base: ExperimentConfig = {
+    classification: type === 'pilot' ? 'pilot' : type === 'custom' ? 'custom' : 'official',
+    valor: YEAR_SCHEDULE.map((y) => y.winValorTotal),
+    diagnostic: false,
     id: `exp_${type}_${now.toString(36)}`,
     name: '',
     description: '',
@@ -84,7 +90,7 @@ export function createExperimentPreset(type: ExperimentType, customSeed = 42001)
     controllers: ['rule_based', 'ga_only', 'pso_only', 'ga_pso'],
     independentRuns: 32,
     epochsPerRun: 100,
-    evaluationMatchesPerEpoch: 1,
+    evaluationMatchesPerEpoch: 4,
     baseSeed: customSeed,
     difficulty: 'normal',
     opponentStrategy: 'balanced',
@@ -93,11 +99,13 @@ export function createExperimentPreset(type: ExperimentType, customSeed = 42001)
     yearConditions: YEAR_SCHEDULE.map((y) => y.year),
     scalabilityArmySizes: [3, 5, 7],
     gaParams: {
+      populationSizeOverride: 8,
       mutationRate: 0.7,
       crossoverRate: 0.75,
       deterministicSearch: true,
     },
     psoParams: {
+      swarmSizeOverride: 8,
       inertiaStart: 0.86,
       inertiaEnd: 0.44,
       cognitiveCoeff: 1.5,
@@ -126,7 +134,7 @@ export function createExperimentPreset(type: ExperimentType, customSeed = 42001)
         ...base,
         name: 'Experiment A — Competitive Effectiveness',
         description:
-          'Best-of-5 Years campaign matches across 32 independent runs × 100 gameplay Epochs evaluating Rule-Based, GA-Only, PSO-Only, and GA–PSO.',
+          'Best-of-5 Years campaign matches across 32 independent runs × 100 checkpoints evaluating Rule-Based, GA-Only, PSO-Only, and GA–PSO.',
         researchObjective:
           'Measure independent and combined effects of GA formation optimization and PSO tactical optimization on match win rate and Year progression.',
         budget: buildBudgetAllocation('equal_total'),
@@ -137,7 +145,7 @@ export function createExperimentPreset(type: ExperimentType, customSeed = 42001)
         ...base,
         name: 'Experiment B — Adaptive Performance',
         description:
-          'Non-stationary opponent strategy switching across 4 blocks (Balanced → Assassin-Heavy → Ranged-Heavy → Tank-Heavy) comparing Adaptive, Frozen, and Previous-History branches.',
+          'Non-stationary opponent strategy switching across 4 blocks (counterbalanced rotations and reversals) comparing Adaptive, Frozen, and Previous-History branches.',
         researchObjective:
           'Evaluate adaptation gain, new-information gain, immediate post-switch drop, and recovery trajectories after unseen opponent shifts.',
         switchingSchedule: buildDefaultSwitchingSchedule(100),
@@ -164,38 +172,25 @@ export function createExperimentPreset(type: ExperimentType, customSeed = 42001)
           'Controlled Year 5 benchmark isolating active army size (3v3, 5v5, 7v7) with Tier 1 units, upgrades disabled, equal search budgets, and timing instrumentation.',
         researchObjective:
           'Quantify GA, PSO, preparation, action-selection latency, simulation throughput, and win rate scaling across army sizes.',
-        independentRuns: 8,
-        epochsPerRun: 10,
+
         yearConditions: [5],
         scalabilityArmySizes: [3, 5, 7],
-        budget: buildBudgetAllocation('equal_component'),
+        budget: buildBudgetAllocation('equal_total'),
       };
 
     case 'pilot':
       return {
         ...base,
         name: 'Pilot Pipeline Verification',
-        description:
-          'Small rapid end-to-end pilot preset (2 runs × 8 epochs across all 4 controllers with adaptive switch at epoch 5) to verify telemetry, checkpoints, and throughput before full runs.',
+        description: 'Two matched runs of twelve checkpoints, with a switch at seven.',
         researchObjective:
           'Validate complete pipeline integrity and calibrate runtime estimates using real measured simulation throughput.',
         independentRuns: 2,
-        epochsPerRun: 8,
+        epochsPerRun: 12,
         switchingSchedule: [
-          { startEpoch: 1, endEpoch: 4, strategyId: 'balanced' },
-          { startEpoch: 5, endEpoch: 8, strategyId: 'assassin_heavy' },
+          { startEpoch: 1, endEpoch: 6, strategyId: scripts[0] },
+          { startEpoch: 7, endEpoch: 12, strategyId: scripts[1] },
         ],
-        budget: {
-          design: 'equal_component',
-          ruleBasedTotal: 0,
-          gaOnlyGa: 96,
-          psoOnlyPso: 96,
-          gaPsoGa: 96,
-          gaPsoPso: 96,
-          validationReserve: 16,
-        },
-        loggingLevel: 'DETAILED',
-        bootstrapResamples: 2000,
       };
 
     case 'custom':
@@ -218,41 +213,19 @@ export interface WorkloadEstimate {
   maxGameplayBattles: number;
   estimatedOptimizationBattles: number;
   estimatedTotalSimulations: number;
-  estimatedStorageKb: number;
+
   estimatedSecondsAtThroughput: (simsPerSec: number) => number;
 }
 
 export function estimateExperimentWorkload(config: ExperimentConfig): WorkloadEstimate {
-  const controllers = config.controllers.length;
-  const runs = Math.max(1, config.independentRuns);
-  const epochs = Math.max(1, config.epochsPerRun);
+  const controllers = Math.max(1, config.controllers.length);
 
-  let totalMatches = 0;
-  let minGameplayBattles = 0;
-  let maxGameplayBattles = 0;
-  let optimizationEvents = 0;
-
-  if (config.experimentType === 'C_year_specific') {
-    const years = Math.max(1, config.yearConditions.length);
-    const evals = Math.max(1, config.evaluationMatchesPerEpoch);
-    totalMatches = 0; // Isolated battles never count as Bo5 matches
-    minGameplayBattles = runs * epochs * years * (evals + 1) * controllers;
-    maxGameplayBattles = minGameplayBattles;
-    optimizationEvents = runs * epochs * years;
-  } else if (config.experimentType === 'D_scalability') {
-    const sizes = Math.max(1, config.scalabilityArmySizes.length);
-    totalMatches = 0;
-    minGameplayBattles = runs * epochs * sizes * controllers;
-    maxGameplayBattles = minGameplayBattles;
-    optimizationEvents = runs * epochs * sizes;
-  } else {
-    const branchMultiplier = config.experimentType === 'B_adaptive' ? 2.2 : 1;
-    totalMatches = runs * epochs * controllers;
-    minGameplayBattles = Math.round(totalMatches * 3 * branchMultiplier);
-    maxGameplayBattles = Math.round(totalMatches * 5 * branchMultiplier);
-    optimizationEvents = Math.round(runs * epochs * 3.8 * branchMultiplier);
-  }
-
+  const plan = plannedCounts(config);
+  const totalMatches = plan.observations + plan.primary + plan.controls + plan.diagnostics;
+  const minGameplayBattles = totalMatches * 3 + plan.isolated;
+  const maxGameplayBattles = totalMatches * 5 + plan.isolated;
+  const optimizationEvents =
+    plan.isolated / controllers + (5 * (plan.observations + plan.primary + plan.controls / 2)) / controllers;
   const budgetFor = (id: ControllerConfigId) => {
     if (id === 'rule_based') return config.budget.ruleBasedTotal;
     if (id === 'ga_only') return config.budget.gaOnlyGa;
@@ -260,20 +233,8 @@ export function estimateExperimentWorkload(config: ExperimentConfig): WorkloadEs
     return config.budget.gaPsoGa + config.budget.gaPsoPso;
   };
   const perEventOpt = config.controllers.reduce((sum, id) => sum + budgetFor(id), 0);
-  const estimatedOptimizationBattles = Math.round(optimizationEvents * perEventOpt * 0.7);
-  const estimatedTotalSimulations = Math.round(
-    (minGameplayBattles + maxGameplayBattles) / 2 + estimatedOptimizationBattles
-  );
-
-  const bytesPerBattle =
-    config.loggingLevel === 'SUMMARY'
-      ? 180
-      : config.loggingLevel === 'STANDARD'
-        ? 950
-        : config.loggingLevel === 'DETAILED'
-          ? 3400
-          : 18000;
-  const estimatedStorageKb = Math.round((maxGameplayBattles * bytesPerBattle) / 1024);
+  const estimatedOptimizationBattles = Math.round(optimizationEvents * perEventOpt);
+  const estimatedTotalSimulations = Math.round(maxGameplayBattles + estimatedOptimizationBattles);
 
   return {
     totalMatches,
@@ -281,14 +242,34 @@ export function estimateExperimentWorkload(config: ExperimentConfig): WorkloadEs
     maxGameplayBattles,
     estimatedOptimizationBattles,
     estimatedTotalSimulations,
-    estimatedStorageKb,
+
     estimatedSecondsAtThroughput: (simsPerSec: number) =>
       simsPerSec > 0 ? Math.round(estimatedTotalSimulations / simsPerSec) : 0,
   };
 }
 
-export function validateExperimentConfig(config: ExperimentConfig): string[] {
+export function validateExperimentConfig(
+  config: ExperimentConfig,
+  custom: import('./types').CustomOpponentStrategy[] = [],
+): string[] {
   const errors: string[] = [];
+  if (
+    !config ||
+    !Array.isArray(config.valor) ||
+    !Array.isArray(config.controllers) ||
+    !Array.isArray(config.switchingSchedule) ||
+    !Array.isArray(config.yearConditions) ||
+    !Array.isArray(config.scalabilityArmySizes) ||
+    !config.gaParams ||
+    !config.psoParams ||
+    !config.budget ||
+    !config.recoveryThreshold ||
+    typeof config.name !== 'string' ||
+    typeof config.diagnostic !== 'boolean'
+  )
+    return ['Incomplete or legacy configuration.'];
+  if (config.diagnostic && !config.controllers.includes('rule_based'))
+    errors.push('Include Rule for the matched fixed advanced diagnostic.');
   if (!config.name.trim()) errors.push('Experiment name is required.');
   if (config.controllers.length === 0) errors.push('Select at least one AI controller configuration.');
   if (config.independentRuns < 1 || config.independentRuns > 256) {
@@ -310,5 +291,129 @@ export function validateExperimentConfig(config: ExperimentConfig): string[] {
   if (config.bootstrapResamples < 100 || config.bootstrapResamples > 50000) {
     errors.push('Bootstrap resamples must be between 100 and 50,000.');
   }
+  if (config.classification === 'official')
+    errors.push('Official collection blocked pending an approved Valor table and backend qualification.');
+  if (config.valor?.length !== 5 || [...config.valor].some((v) => !Number.isSafeInteger(v) || v < 0))
+    errors.push('Five nonnegative Valor ceilings required.');
+  const integer = (v: number, min: number, max: number) => Number.isSafeInteger(v) && v >= min && v <= max;
+  const unique = (v: unknown[]) => v.length > 0 && v.length === new Set(v).size;
+  if (
+    !/^[a-zA-Z0-9_-]+$/.test(config.id) ||
+    !['official', 'pilot', 'fixture', 'custom'].includes(config.classification) ||
+    !['A_competitive', 'B_adaptive', 'C_year_specific', 'D_scalability', 'pilot', 'custom'].includes(
+      config.experimentType,
+    ) ||
+    !unique(config.controllers) ||
+    config.controllers.some((x) => !CONTROLLER_IDS.includes(x)) ||
+    !integer(config.independentRuns, 1, 256) ||
+    !integer(config.epochsPerRun, 1, 500) ||
+    !integer(config.evaluationMatchesPerEpoch, 1, 32) ||
+    !integer(config.baseSeed, 0, 4294967295) ||
+    config.concurrency !== 1 ||
+    config.executionMode !== 'headless' ||
+    config.opponentController !== 'basic' ||
+    !['easy', 'normal', 'hard'].includes(config.difficulty) ||
+    !['STANDARD', 'SUMMARY', 'DETAILED', 'FULL_TRACE'].includes(config.loggingLevel)
+  )
+    errors.push('Invalid protocol, arms, counts, seed, mode or concurrency.');
+  if (
+    !unique(config.yearConditions) ||
+    config.yearConditions.some((y) => !integer(y, 1, 5)) ||
+    !unique(config.scalabilityArmySizes) ||
+    config.scalabilityArmySizes.some((n) => ![3, 5, 7].includes(n))
+  )
+    errors.push('Invalid Year or size.');
+  const { budget: b, gaParams: g, psoParams: p } = config;
+  if (
+    !['equal_total', 'equal_component'].includes(b.design) ||
+    Object.entries(buildBudgetAllocation(b.design)).some(([k, v]) => b[k as keyof BudgetAllocation] !== v) ||
+    !integer(g.populationSizeOverride!, 4, 32) ||
+    !integer(p.swarmSizeOverride!, 2, 32) ||
+    !g.deterministicSearch ||
+    !p.deterministicSearch ||
+    (g.generationsOverride !== undefined && !integer(g.generationsOverride, 1, 100)) ||
+    (p.iterationsOverride !== undefined && !integer(p.iterationsOverride, 2, 100)) ||
+    ![g.mutationRate, g.crossoverRate, p.inertiaStart, p.inertiaEnd].every(
+      (v) => Number.isFinite(v) && v >= 0 && v <= 1,
+    ) ||
+    ![p.cognitiveCoeff, p.socialCoeff].every((v) => Number.isFinite(v) && v >= 0 && v <= 4)
+  )
+    errors.push('Unsupported allocation or search settings. Reserve 32 inside each active cap.');
+  if (
+    config.bootstrapResamples !== 10000 ||
+    config.confidenceLevel !== 0.95 ||
+    config.checkpointFrequencyRuns !== 1 ||
+    config.recoveryThreshold.consecutiveWindows !== 3 ||
+    config.recoveryThreshold.rollingWindowSize !== 5 ||
+    config.recoveryThreshold.targetFractionOfPreSwitch !== 0.9
+  )
+    errors.push('Use the registered inference and recovery settings.');
+  let next = 1;
+  for (const block of config.switchingSchedule) {
+    if (block.startEpoch !== next || !integer(block.endEpoch, next, config.epochsPerRun))
+      errors.push('Schedule gap, overlap or invalid block.');
+    next = block.endEpoch + 1;
+    if (!BUILT_IN_OPPONENT_STRATEGIES.some((s) => s.id === block.strategyId)) {
+      const matches = custom.filter((s) => 'custom_' + s.id === block.strategyId || s.id === block.strategyId);
+      const n =
+        config.experimentType === 'D_scalability'
+          ? Math.max(...config.scalabilityArmySizes)
+          : config.experimentType === 'C_year_specific'
+            ? Math.max(...config.yearConditions) + 2
+            : 7;
+      try {
+        if (matches.length !== 1 || matches[0].units.length < n) throw Error();
+        assertArmy(matches[0].units, 'player', matches[0].units.length, Number.MAX_SAFE_INTEGER);
+      } catch {
+        errors.push('Missing, short or illegal custom script.');
+      }
+    }
+  }
+  if (next !== config.epochsPerRun + 1) errors.push('Schedule must cover every checkpoint.');
+  if (config.classification === 'official' && config.experimentType === 'custom')
+    errors.push('A custom protocol cannot be official.');
+  if (config.classification === 'pilot') {
+    const pilot = createExperimentPreset('pilot');
+    for (const k of [
+      'experimentType',
+      'independentRuns',
+      'epochsPerRun',
+      'evaluationMatchesPerEpoch',
+      'controllers',
+      'switchingSchedule',
+      'budget',
+      'gaParams',
+      'psoParams',
+      'difficulty',
+      'valor',
+    ] as const)
+      if (JSON.stringify(config[k]) !== JSON.stringify(pilot[k]))
+        errors.push('Edited pilot settings require custom classification.');
+  }
   return errors;
+}
+
+export function plannedCounts(c: ExperimentConfig) {
+  const n = c.independentRuns * c.controllers.length,
+    tests = c.evaluationMatchesPerEpoch;
+  const units =
+    c.experimentType === 'C_year_specific'
+      ? c.yearConditions.length
+      : c.experimentType === 'D_scalability'
+        ? c.scalabilityArmySizes.length
+        : 0;
+  const observations = units ? 0 : n * c.epochsPerRun;
+  const controls = ['pilot', 'B_adaptive', 'custom'].includes(c.experimentType)
+    ? n * tests * 2 * (c.epochsPerRun - (c.switchingSchedule[0]?.endEpoch ?? 0))
+    : 0;
+  const diagnostics =
+    c.diagnostic && c.controllers.includes('rule_based') ? c.independentRuns * c.epochsPerRun * tests : 0;
+  return {
+    observations,
+    primary: observations * tests,
+    controls,
+    diagnostics: units ? 0 : diagnostics,
+    isolated: units * (n * c.epochsPerRun * (1 + tests) + diagnostics),
+    perControllerRun: units ? 0 : c.epochsPerRun * tests,
+  };
 }

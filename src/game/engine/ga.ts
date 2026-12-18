@@ -8,7 +8,7 @@ import type { ClassPSOProfile, Difficulty, GAProgress, GAResultPayload, PlacedUn
 import {
   crossoverFormations, explorationFormation, isLegalFormation, mutateFormation, placeClasses, randomFormation, repairFormation, synergyFormation, TEMPLATES,
 } from './optimization/formationOperators';
-import { buildOpponentArchive, isCurrentOutcome, sampleIntelligenceOpponents, type OpponentArchiveOptions } from './optimization/opponentArchive';
+import { equalCategoryWeights, type OpponentSample, buildOpponentArchive, isCurrentOutcome, sampleIntelligenceOpponents, type OpponentArchiveOptions } from './optimization/opponentArchive';
 import { allocateQuotas, getEpochSearchParams, hashFormation } from './optimization/shared';
 import { archetypeFor, deployPattern, legalDeployment, modelPlayer } from './optimization/strategy';
 import { BENCHMARK_VERSION, type EliteStrategy, type LearningMode, type PlayerBehaviorProfile } from './optimization/intelligenceTypes';
@@ -65,6 +65,12 @@ export interface GARunOptions extends OpponentArchiveOptions {
     generations?: number;
     mutationRate?: number;
     crossoverRate?: number;
+  };
+  panel?: {
+    incumbent: PlacedUnit[];
+    opponents: OpponentSample[];
+    seed:(opponent:number,index:number)=>number;
+    dispatch:(input:Parameters<typeof runBattleSimulation>[0],phase:string,source:string,weight:number)=>ReturnType<typeof runBattleSimulation>;
   };
   researchTrace?: {
     onGeneration?: (trace: GAResearchGenerationTrace) => void;
@@ -186,13 +192,13 @@ function seedAdaptive(options: GARunOptions, rng: SeededRNG, count: number): Ind
   return result;
 }
 
-export function selectTournamentIndex(pool: readonly { winRate: number; fitness: number }[], rng: SeededRNG, draws = 3): number {
+export function selectTournamentIndex(pool: readonly { winRate: number; fitness: number }[], rng: SeededRNG, draws = 3, objectiveOnly=false): number {
   let selected = rng.int(0, pool.length);
   for (let draw = 1; draw < draws; draw++) {
     const index = rng.int(0, pool.length);
     const candidate = pool[index];
     const incumbent = pool[selected];
-    if (candidate.winRate > incumbent.winRate ||
+    if (objectiveOnly ? candidate.fitness > incumbent.fitness : candidate.winRate > incumbent.winRate ||
       (candidate.winRate === incumbent.winRate && candidate.fitness > incumbent.fitness)) selected = index;
   }
   return selected;
@@ -217,9 +223,9 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
     const observed = [...options.trainingHistory, ...options.currentEpochLogs];
     options.behavior = modelPlayer(observed, (log) => isCurrentOutcome(log, options.controllers)) ?? options.behavior;
   }
-  const opponents=options.learningMode === 'progression'
+  const opponents=options.panel?.opponents ?? (options.learningMode === 'progression'
     ? sampleIntelligenceOpponents({...options,mode:options.learningMode},rng,params.opponents)
-    : buildOpponentArchive({...options,valorCap:options.opponentValorCap ?? options.valorCap},rng,params.opponents);
+    : buildOpponentArchive({...options,valorCap:options.opponentValorCap ?? options.valorCap},rng,params.opponents));
   const classAppearances:Record<UnitClassId,number>={knight:0,barbarian:0,assassin:0,archer:0,mage:0};
   const tierSum:Record<UnitClassId,number>={knight:0,barbarian:0,assassin:0,archer:0,mage:0};
   let battlesSimulated=0,evaluationRequests=0,cacheHits=0,cacheMisses=0,uniqueFormationsEvaluated=0;
@@ -244,6 +250,8 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
   ].join('~'));
   const deadline=Math.min(options.deterministicSearch ? Infinity : start+params.timeBudgetMs,options.deadline ?? Infinity); let cutoff=false;
   let exhausted = false;
+  let phase='screen';
+  const trialSeed=(oi:number,si:number)=>options.panel?.seed(oi,si)??(seedSet[si]+oi*1009);
   const evaluate=(ind:Individual,opponentIndices:number[],seedsPerOpponent:number):{fitness:number;winRate:number}|null=>{
     let f=0,w=0,weightTotal=0;
     const candidateKey = modern || improved ? JSON.stringify(ind.units) : ind.hash;
@@ -255,25 +263,28 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
       let missing = 0;
       for (const oi of opponentIndices) {
         for (let si = 0; si < seedsPerOpponent; si++) {
-          if (!cache.has(trialKey(oi, seedSet[si] + oi * 1009)) && ++missing > remaining) {
+          if (!cache.has(trialKey(oi, trialSeed(oi,si))) && ++missing > remaining) {
             exhausted = cutoff = true;
             return null;
           }
         }
       }
     }
-    for(const oi of opponentIndices) {
-      const opp=opponents[oi]; weightTotal+=opp.weight;
+    const panel=opponentIndices.map(i=>opponents[i]);
+    const matched=options.panel?equalCategoryWeights(panel):panel;
+    for(const [idx,oi] of opponentIndices.entries()) {
+      const opp=matched[idx]; weightTotal+=opp.weight;
       for(let si=0;si<seedsPerOpponent;si++) {
         if(performance.now()>=deadline){cutoff=true;return null;}
-        const seed=seedSet[si]+oi*1009;
+        const seed=trialSeed(oi,si);
         const key = trialKey(oi, seed);
         let outcome=cache.get(key);
         if(outcome){cacheHits++;}else{
           if (battlesSimulated >= maxBattles) { exhausted = cutoff = true; return null; }
           cacheMisses++;
           const simulationStart = performance.now();
-          const result=runBattleSimulation({playerFormation:opp.formation,aiFormation:ind.units,playerWeights:options.fixedOpponentWeights ?? opp.weights,aiWeights:options.aiWeights,controllers:options.controllers ?? CAMPAIGN_CONTROLLERS,seed,isOverclock:opp.isOverclock,recordSnapshots:false,recordLogs:false,recordTelemetry:false});
+          const input={playerFormation:opp.formation,aiFormation:ind.units,playerWeights:options.fixedOpponentWeights ?? opp.weights,aiWeights:options.aiWeights,controllers:options.controllers ?? CAMPAIGN_CONTROLLERS,seed,isOverclock:opp.isOverclock,recordSnapshots:false,recordLogs:false,recordTelemetry:false};
+          const result=options.panel?options.panel.dispatch(input,phase,opp.source!,opp.weight/seedsPerOpponent):runBattleSimulation(input);
           simulationTime += performance.now() - simulationStart;
           battlesSimulated++;outcome=scoreBattleForTeam(result,'ai');cache.set(key,outcome);if(cache.size>12000)cache.delete(cache.keys().next().value as string);
         }
@@ -339,8 +350,13 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
     const original = [...population];
     population.splice(0, population.length, ...[...pool.values(), ...original].slice(0, count));
   }
+  if(options.panel){
+    const units=options.panel.incumbent;
+    population[0]={units,hash:hashFormation(units),source:'elite',fitness:0,winRate:0};
+  }
   const better = (candidate: Individual, incumbent: Individual | undefined) =>
-    !incumbent || candidate.winRate > incumbent.winRate || (candidate.winRate === incumbent.winRate && candidate.fitness > incumbent.fitness);
+    !incumbent || rank(candidate,incumbent)<0;
+  const rank=(a:Individual,b:Individual)=>(options.panel?0:b.winRate-a.winRate)||b.fitness-a.fitness;
   let best:Individual|undefined;let generationsRun=0;let parentPool:Individual[]=[];
   let screened: Individual | undefined;
   let refined: Individual | undefined;
@@ -382,6 +398,7 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
   let prevGenRejected = 0;
   for(let gen=1;gen<=params.generations;gen++){
     if (!population.length || !opponents.length) break;
+    phase='screen';
     const genStartMs = performance.now();
     const genEvalBefore = evaluationRequests;
     const genBattlesBefore = battlesSimulated;
@@ -406,7 +423,8 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
       if(!evaluateBatch(population,spreadOpponentIndices(2),1))break;
       if (gen === 1) evaluatedInitialPopulation = population.length;
     }
-    population.sort((a,b)=>b.winRate-a.winRate||b.fitness-a.fitness);
+    population.sort(rank);
+    phase='refinement';
     const refineCount = Math.min(population.length, refinementLimit);
     const refinement=population.slice(0,refineCount);
     if (improved) {
@@ -418,7 +436,8 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
       }
       if (cutoff) break;
     } else if(!evaluateBatch(refinement,spreadOpponentIndices(4),Math.min(2,params.seedsPerOpponent)))break;
-    refinement.sort((a,b)=>b.winRate-a.winRate||b.fitness-a.fitness);
+    refinement.sort(rank);
+    phase='finalist';
     const finalCount = Math.min(refinement.length, finalistLimit);
     parentPool=refinement.map(c=>({...c,units:c.units.map(u=>({...u}))}));
     const finalists=refinement.slice(0,finalCount);
@@ -429,13 +448,13 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
         Object.assign(finalist, score);
         finalistEvaluations++;
         const candidate = { ...finalist, units: finalist.units.map((unit) => ({ ...unit })) };
-        if (!best || candidate.winRate > best.winRate || (candidate.winRate === best.winRate && candidate.fitness > best.fitness)) best = candidate;
+        if (better(candidate,best)) best = candidate;
       }
       if (cutoff) break;
     } else if(!evaluateBatch(finalists,opponents.map((_,index)=>index),params.seedsPerOpponent))break;
-    finalists.sort((a,b)=>b.winRate-a.winRate||b.fitness-a.fitness);
+    finalists.sort(rank);
     const generationBest={...finalists[0],units:finalists[0].units.map(u=>({...u}))};
-    if(!best||generationBest.winRate>best.winRate||(generationBest.winRate===best.winRate&&generationBest.fitness>best.fitness))best=generationBest;
+    if(!best||better(generationBest,best))best=generationBest;
     const genDiv = diversityOf(population);
     diversity.push(genDiv);
     generationsRun=gen;fitnessHistory.push(best.fitness);
@@ -446,11 +465,11 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
     const collapsed = adaptive && (stats.compositions * 2 < population.length || stats.largestComposition * 3 > population.length);
     const crossoverProb = options.researchOverrides?.crossoverRate ?? 0.75;
     const baseMut = options.researchOverrides?.mutationRate ?? 0.70;
-    const mutationProb = collapsed ? Math.max(0.95, baseMut) : baseMut;
+    const mutationProb = collapsed && !(options.panel && baseMut===0) ? Math.max(0.95, baseMut) : baseMut;
     const traceNow = performance.now();
     let genRepaired = 0;
     let genRejected = 0;
-    const evaluatedFits = population.map((ind) => ind.fitness);
+    const evaluatedFits = (options.panel?finalists:population).map((ind) => ind.fitness);
     const meanFit = evaluatedFits.reduce((s, v) => s + v, 0) / Math.max(1, evaluatedFits.length);
     const worstFit = evaluatedFits.length ? Math.min(...evaluatedFits) : 0;
     const variance = evaluatedFits.reduce((s, v) => s + (v - meanFit) ** 2, 0) / Math.max(1, evaluatedFits.length);
@@ -458,7 +477,7 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
     const willContinue = gen < params.generations && traceNow < deadline;
     if (willContinue) {
       if (collapsed) mutationBoosts++;
-      const select = () => parentPool[selectTournamentIndex(parentPool, rng)];
+      const select = () => parentPool[selectTournamentIndex(parentPool, rng, 3, !!options.panel)];
       const nextHashes = new Set(next.map((entry) => entry.hash));
       const copies = new Map<string, number>();
       for (const c of next) copies.set(composition(c), (copies.get(composition(c)) ?? 0) + 1);
@@ -506,8 +525,8 @@ export function runGeneticAlgorithm(input:GARunOptions):GAResultPayload {
         compositionDiversity: genDiv.compositions,
         formationDiversity: genDiv.formations,
         candidateEvaluations: evaluationRequests - genEvalBefore,
-        repairedFormations: willContinue ? genRepaired : prevGenRepaired,
-        rejectedFormations: willContinue ? genRejected : prevGenRejected,
+        repairedFormations: options.panel?genRepaired:willContinue ? genRepaired : prevGenRepaired,
+        rejectedFormations: options.panel?genRejected:willContinue ? genRejected : prevGenRejected,
         executionMs: performance.now() - genStartMs,
         battlesSimulated: battlesSimulated - genBattlesBefore,
         topCandidates: finalists.slice(0, 4).map((cand) => ({

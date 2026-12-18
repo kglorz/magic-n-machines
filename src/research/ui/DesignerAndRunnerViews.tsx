@@ -1,4 +1,6 @@
 import React from 'react';
+import type { RunnerProgress } from '../runner/progress';
+import { duration, LiveCheckpoint } from './LiveCheckpoint';
 import type { BattleResult, Difficulty } from '../../game/engine/types';
 import { getDefaultSettings } from '../../game/engine/persistence';
 import { HexBoardCanvas } from '../../game/components/HexBoardCanvas';
@@ -11,17 +13,7 @@ import {
   estimateExperimentWorkload,
   validateExperimentConfig,
 } from '../core/presets';
-import { runWinRatesFromRecords, summarizeValues } from '../core/stats';
-import {
-  buildAdaptationCsv,
-  buildBattlesCsv,
-  buildGAGenerationsCsv,
-  buildMatchesCsv,
-  buildPSOIterationsCsv,
-  exportBundleZip,
-  triggerFileDownload,
-  type ExperimentBundle,
-} from '../core/storage';
+
 import {
   CONTROLLER_IDS,
   CONTROLLER_META,
@@ -41,217 +33,18 @@ import {
   type YearBattleRecord,
 } from '../core/types';
 import { BUILT_IN_OPPONENT_STRATEGIES } from '../opponents/strategies';
-import { BarComparisonChart, LineSeriesChart } from './ResearchCharts';
+import type { deployments } from '../core/stats';
 
 export interface ActiveDataset {
   config: ExperimentConfig;
   stats: LiveRunnerStats;
+  blocks?: ReturnType<typeof deployments>;
   matches: MatchRecord[];
   battles: YearBattleRecord[];
   gaGenerations: GAGenerationRecord[];
   psoIterations: PSOIterationRecord[];
   adaptationSnapshots: AdaptationEpochSnapshot[];
 }
-
-export const OverviewView: React.FC<{
-  dataset: ActiveDataset;
-  onNavigate: (page: ResearchPageId) => void;
-  onSelectPreset: (type: ExperimentType) => void;
-  onStartRun: () => void;
-}> = ({ dataset, onNavigate, onSelectPreset, onStartRun }) => {
-  const { config, stats, matches, battles } = dataset;
-
-  const controllerStats = CONTROLLER_IDS.filter((id) => config.controllers.includes(id)).map((cid) => {
-    const rates = runWinRatesFromRecords(matches, battles, cid);
-    const summary = summarizeValues(rates, {
-      resamples: Math.min(2000, config.bootstrapResamples),
-      confidenceLevel: config.confidenceLevel,
-    });
-    return {
-      cid,
-      meta: CONTROLLER_META[cid],
-      summary,
-      sampleCount: rates.length,
-    };
-  });
-
-  const epochSeries = CONTROLLER_IDS.filter((id) => config.controllers.includes(id)).map((cid) => {
-    const byEpoch = new Map<number, { wins: number; total: number }>();
-    if (matches.length) {
-      for (const m of matches) {
-        if (m.controllerId !== cid || m.branchId !== 'adaptive') continue;
-        const cur = byEpoch.get(m.epoch) ?? { wins: 0, total: 0 };
-        cur.total++;
-        if (m.aiWonMatch) cur.wins++;
-        byEpoch.set(m.epoch, cur);
-      }
-    } else {
-      for (const b of battles) {
-        if (b.controllerId !== cid || b.branchId !== 'adaptive' || b.battleKind === 'observation') continue;
-        const cur = byEpoch.get(b.epoch) ?? { wins: 0, total: 0 };
-        cur.total++;
-        if (b.aiWon) cur.wins++;
-        byEpoch.set(b.epoch, cur);
-      }
-    }
-    const pts = [...byEpoch.entries()]
-      .sort((a, b) => a[0] - b[0])
-      .map(([epoch, v]) => ({ x: epoch, y: v.wins / Math.max(1, v.total) }));
-    return {
-      id: cid,
-      label: CONTROLLER_META[cid].label,
-      color: CONTROLLER_META[cid].color,
-      dash: CONTROLLER_META[cid].dash,
-      points: pts,
-    };
-  });
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
-        <div>
-          <h2 className="text-xl font-semibold text-slate-100">{config.name}</h2>
-          <p className="text-sm text-slate-400 mt-1 max-w-3xl">{config.description}</p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => onNavigate('designer')}
-            className="px-3 py-2 text-xs font-medium border border-slate-700 text-slate-200 hover:bg-slate-800 transition-colors whitespace-nowrap"
-          >
-            Configure Protocol
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onStartRun();
-              onNavigate('runner');
-            }}
-            disabled={stats.status === 'running'}
-            className="px-4 py-2 text-xs font-medium bg-teal-600 hover:bg-teal-500 disabled:opacity-50 text-white transition-colors whitespace-nowrap"
-          >
-            {stats.status === 'running' ? 'Running...' : 'Run Experiment'}
-          </button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="border border-slate-800 bg-[#111827] p-4">
-          <div className="text-xs text-slate-400">Runs Completed</div>
-          <div className="text-2xl font-mono tabular-nums font-semibold text-slate-100 mt-1">
-            {stats.completedRuns} / {config.independentRuns}
-          </div>
-          <div className="text-xs font-mono tabular-nums text-slate-500 mt-1">
-            Epochs: {stats.completedEpochs} / {config.independentRuns * config.epochsPerRun}
-          </div>
-        </div>
-        <div className="border border-slate-800 bg-[#111827] p-4">
-          <div className="text-xs text-slate-400">Total Combat Simulations</div>
-          <div className="text-2xl font-mono tabular-nums font-semibold text-slate-100 mt-1">
-            {stats.totalSimulatedBattles.toLocaleString()}
-          </div>
-          <div className="text-xs font-mono tabular-nums text-slate-500 mt-1">
-            Year battles: {stats.completedYearBattles.toLocaleString()} · Matches: {stats.completedMatches.toLocaleString()}
-          </div>
-        </div>
-        <div className="border border-slate-800 bg-[#111827] p-4">
-          <div className="text-xs text-slate-400">Simulation Throughput</div>
-          <div className="text-2xl font-mono tabular-nums font-semibold text-cyan-400 mt-1">
-            {stats.simulationsPerSecond.toFixed(1)} <span className="text-xs text-slate-400 font-normal">sims/s</span>
-          </div>
-          <div className="text-xs font-mono tabular-nums text-slate-500 mt-1">
-            Elapsed: {(stats.elapsedMs / 1000).toFixed(1)}s
-          </div>
-        </div>
-        <div className="border border-slate-800 bg-[#111827] p-4">
-          <div className="text-xs text-slate-400">Best Controller Mean Win Rate</div>
-          {controllerStats.some((c) => c.sampleCount > 0) ? (
-            (() => {
-              const top = [...controllerStats]
-                .filter((c) => c.sampleCount > 0)
-                .sort((a, b) => b.summary.mean - a.summary.mean)[0];
-              return (
-                <>
-                  <div className="text-2xl font-mono tabular-nums font-semibold text-slate-100 mt-1">
-                    {(top.summary.mean * 100).toFixed(1)}%
-                  </div>
-                  <div className="text-xs text-slate-400 mt-1">
-                    {top.meta.label} · n={top.sampleCount} runs
-                  </div>
-                </>
-              );
-            })()
-          ) : (
-            <>
-              <div className="text-2xl font-mono tabular-nums font-semibold text-slate-500 mt-1">—</div>
-              <div className="text-xs text-slate-500 mt-1">Awaiting execution</div>
-            </>
-          )}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <BarComparisonChart
-          title="Mean AI Win Rate Across Independent Runs (95% Bootstrap CI)"
-          items={controllerStats.map((c) => ({
-            label: c.meta.label,
-            value: c.summary.mean,
-            ciLow: c.summary.ciLow,
-            ciHigh: c.summary.ciHigh,
-            color: c.meta.color,
-            subtitle: `n=${c.sampleCount}`,
-          }))}
-        />
-        <LineSeriesChart
-          title="Epoch-by-Epoch Win Rate Trajectory"
-          xLabel="Epoch"
-          yLabel="Win Rate"
-          yMin={0}
-          yMax={1}
-          formatY={(v) => `${(v * 100).toFixed(0)}%`}
-          series={epochSeries}
-          switchEpochs={
-            config.experimentType === 'B_adaptive' || config.experimentType === 'pilot'
-              ? config.switchingSchedule.slice(1).map((b) => b.startEpoch)
-              : []
-          }
-        />
-      </div>
-
-      <div className="border border-slate-800 bg-[#111827] p-4">
-        <div className="text-sm font-medium text-slate-200 mb-3">Quick Load Experimental Preset</div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          {(
-            [
-              ['pilot', 'Pilot Verification', '2 runs × 8 epochs'],
-              ['A_competitive', 'Exp A: Competitive', '32 runs × 100 epochs'],
-              ['B_adaptive', 'Exp B: Adaptive', 'Switch schedule · 3 branches'],
-              ['C_year_specific', 'Exp C: Year-Specific', 'Isolated Years 1–5'],
-              ['D_scalability', 'Exp D: Scalability', '3v3 · 5v5 · 7v7 timing'],
-            ] as const
-          ).map(([type, title, sub]) => (
-            <button
-              key={type}
-              type="button"
-              onClick={() => {
-                onSelectPreset(type);
-                onNavigate('designer');
-              }}
-              className={`text-left p-3 border transition-colors ${
-                config.experimentType === type
-                  ? 'border-teal-500 bg-slate-900'
-                  : 'border-slate-800 bg-[#0B0F17] hover:border-slate-700'
-              }`}
-            >
-              <div className="text-xs font-medium text-slate-200">{title}</div>
-              <div className="text-xs font-mono text-slate-500 mt-1">{sub}</div>
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-};
 
 export const DesignerView: React.FC<{
   config: ExperimentConfig;
@@ -261,7 +54,7 @@ export const DesignerView: React.FC<{
   onStartRun: () => void;
 }> = ({ config, customStrategies, onChange, onSelectPreset, onStartRun }) => {
   const workload = estimateExperimentWorkload(config);
-  const errors = validateExperimentConfig(config);
+  const errors = validateExperimentConfig(config, [...customStrategies]);
 
   const toggleController = (id: ControllerConfigId) => {
     const exists = config.controllers.includes(id);
@@ -274,6 +67,11 @@ export const DesignerView: React.FC<{
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
         <div>
           <h2 className="text-xl font-semibold text-slate-100">Experiment Designer</h2>
+          <p>
+            {config.classification} · headless · {config.gaParams.populationSizeOverride} candidates ·{' '}
+            {config.psoParams.swarmSizeOverride} particles · 32 validation calls inside each active cap
+          </p>
+          <p>Pilot and official sequences rotate by run. Editing protocol fields creates a custom design.</p>
           <p className="text-sm text-slate-400 mt-1">
             Configure experimental protocol, controller ablations, evaluation budgets, and opponent schedules.
           </p>
@@ -345,7 +143,7 @@ export const DesignerView: React.FC<{
               </label>
 
               <label className="block text-xs text-slate-400 space-y-1">
-                <span>Epochs per Run</span>
+                <span>Checkpoints per Run</span>
                 <input
                   type="number"
                   min={1}
@@ -382,7 +180,7 @@ export const DesignerView: React.FC<{
                   }
                   className="w-full bg-[#0B0F17] border border-slate-700 px-3 py-2 text-sm text-slate-200"
                 >
-                  <option value="SUMMARY">Summary (Compact)</option>
+                  <option value="SUMMARY">Summary with mandatory trial ledger</option>
                   <option value="STANDARD">Standard (Telemetry + Metrics)</option>
                   <option value="DETAILED">Detailed (Research Counters)</option>
                   <option value="FULL_TRACE">Full Trace (Replayable Snapshots)</option>
@@ -433,7 +231,6 @@ export const DesignerView: React.FC<{
                 >
                   <option value="equal_total">Equal Total Budget (512)</option>
                   <option value="equal_component">Equal Component Budget (256 each)</option>
-                  <option value="unbounded">Unbounded Component Caps (512 each)</option>
                 </select>
               </label>
 
@@ -442,13 +239,13 @@ export const DesignerView: React.FC<{
                 <input
                   type="number"
                   step="0.05"
-                  min={0.05}
+                  min={0}
                   max={1}
                   value={config.gaParams.mutationRate}
                   onChange={(e) =>
                     onChange({
                       ...config,
-                      gaParams: { ...config.gaParams, mutationRate: Number(e.target.value) || 0.7 },
+                      gaParams: { ...config.gaParams, mutationRate: Number(e.target.value) },
                     })
                   }
                   className="w-full bg-[#0B0F17] border border-slate-700 px-3 py-2 text-sm font-mono tabular-nums text-slate-200"
@@ -466,7 +263,7 @@ export const DesignerView: React.FC<{
                   onChange={(e) =>
                     onChange({
                       ...config,
-                      gaParams: { ...config.gaParams, crossoverRate: Number(e.target.value) || 0.75 },
+                      gaParams: { ...config.gaParams, crossoverRate: Number(e.target.value) },
                     })
                   }
                   className="w-full bg-[#0B0F17] border border-slate-700 px-3 py-2 text-sm font-mono tabular-nums text-slate-200"
@@ -483,7 +280,7 @@ export const DesignerView: React.FC<{
                     onChange={(e) =>
                       onChange({
                         ...config,
-                        psoParams: { ...config.psoParams, inertiaStart: Number(e.target.value) || 0.86 },
+                        psoParams: { ...config.psoParams, inertiaStart: Number(e.target.value) },
                       })
                     }
                     className="w-1/2 bg-[#0B0F17] border border-slate-700 px-2 py-2 text-sm font-mono tabular-nums text-slate-200"
@@ -495,7 +292,7 @@ export const DesignerView: React.FC<{
                     onChange={(e) =>
                       onChange({
                         ...config,
-                        psoParams: { ...config.psoParams, inertiaEnd: Number(e.target.value) || 0.44 },
+                        psoParams: { ...config.psoParams, inertiaEnd: Number(e.target.value) },
                       })
                     }
                     className="w-1/2 bg-[#0B0F17] border border-slate-700 px-2 py-2 text-sm font-mono tabular-nums text-slate-200"
@@ -513,7 +310,7 @@ export const DesignerView: React.FC<{
                     onChange={(e) =>
                       onChange({
                         ...config,
-                        psoParams: { ...config.psoParams, cognitiveCoeff: Number(e.target.value) || 1.5 },
+                        psoParams: { ...config.psoParams, cognitiveCoeff: Number(e.target.value) },
                       })
                     }
                     className="w-1/2 bg-[#0B0F17] border border-slate-700 px-2 py-2 text-sm font-mono tabular-nums text-slate-200"
@@ -525,7 +322,7 @@ export const DesignerView: React.FC<{
                     onChange={(e) =>
                       onChange({
                         ...config,
-                        psoParams: { ...config.psoParams, socialCoeff: Number(e.target.value) || 1.5 },
+                        psoParams: { ...config.psoParams, socialCoeff: Number(e.target.value) },
                       })
                     }
                     className="w-1/2 bg-[#0B0F17] border border-slate-700 px-2 py-2 text-sm font-mono tabular-nums text-slate-200"
@@ -534,30 +331,47 @@ export const DesignerView: React.FC<{
               </label>
 
               <label className="block text-xs text-slate-400 space-y-1">
-                <span>Primary Opponent Strategy</span>
-                <select
-                  value={config.opponentStrategy}
-                  onChange={(e) =>
-                    onChange({ ...config, opponentStrategy: e.target.value as OpponentStrategyId })
-                  }
-                  className="w-full bg-[#0B0F17] border border-slate-700 px-3 py-2 text-sm text-slate-200"
-                >
-                  {BUILT_IN_OPPONENT_STRATEGIES.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
+                <span>Held-out matches per checkpoint</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={32}
+                  value={config.evaluationMatchesPerEpoch}
+                  onChange={(e) => onChange({ ...config, evaluationMatchesPerEpoch: Number(e.target.value) })}
+                />
+              </label>
+              <label>
+                Provisional Valor by Year
+                <div>
+                  {config.valor.map((v, i) => (
+                    <input
+                      className="w-12"
+                      type="number"
+                      min={0}
+                      key={i}
+                      value={v}
+                      onChange={(e) =>
+                        onChange({
+                          ...config,
+                          valor: config.valor.map((x, j) => (j === i ? Number(e.target.value) : x)),
+                        })
+                      }
+                    />
                   ))}
-                  {customStrategies.map((c) => (
-                    <option key={c.id} value={`custom_${c.id}`}>
-                      Custom: {c.name}
-                    </option>
-                  ))}
-                </select>
+                </div>
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={config.diagnostic}
+                  onChange={(e) => onChange({ ...config, diagnostic: e.target.checked })}
+                />{' '}
+                Fixed advanced diagnostic with Rule
               </label>
             </div>
           </div>
 
-          {(config.experimentType === 'B_adaptive' || config.experimentType === 'pilot') && (
+          {config.classification !== 'official' && (
             <div className="border border-slate-800 bg-[#111827] p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-sm font-medium text-slate-200">04. Non-Stationary Switching Schedule</div>
@@ -565,7 +379,10 @@ export const DesignerView: React.FC<{
                   <button
                     type="button"
                     onClick={() =>
-                      onChange({ ...config, switchingSchedule: buildDefaultSwitchingSchedule(config.epochsPerRun) })
+                      onChange({
+                        ...config,
+                        switchingSchedule: buildDefaultSwitchingSchedule(config.epochsPerRun),
+                      })
                     }
                     className="px-2.5 py-1 border border-slate-700 text-slate-300 hover:bg-slate-800"
                   >
@@ -574,7 +391,10 @@ export const DesignerView: React.FC<{
                   <button
                     type="button"
                     onClick={() =>
-                      onChange({ ...config, switchingSchedule: buildReversedSwitchingSchedule(config.epochsPerRun) })
+                      onChange({
+                        ...config,
+                        switchingSchedule: buildReversedSwitchingSchedule(config.epochsPerRun),
+                      })
                     }
                     className="px-2.5 py-1 border border-slate-700 text-slate-300 hover:bg-slate-800"
                   >
@@ -598,13 +418,13 @@ export const DesignerView: React.FC<{
                 {config.switchingSchedule.map((block, idx) => (
                   <div key={idx} className="border border-slate-800 bg-[#0B0F17] p-3 space-y-2">
                     <div className="text-xs font-mono text-slate-400">
-                      Epochs {block.startEpoch}–{block.endEpoch}
+                      Checkpoints {block.startEpoch}–{block.endEpoch}
                     </div>
                     <select
                       value={block.strategyId}
                       onChange={(e) => {
                         const next = config.switchingSchedule.map((b, i) =>
-                          i === idx ? { ...b, strategyId: e.target.value as OpponentStrategyId } : b
+                          i === idx ? { ...b, strategyId: e.target.value as OpponentStrategyId } : b,
                         );
                         onChange({ ...config, switchingSchedule: next });
                       }}
@@ -612,6 +432,11 @@ export const DesignerView: React.FC<{
                     >
                       {BUILT_IN_OPPONENT_STRATEGIES.map((s) => (
                         <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                      {customStrategies.map((s) => (
+                        <option key={s.id} value={'custom_' + s.id}>
                           {s.name}
                         </option>
                       ))}
@@ -638,20 +463,17 @@ export const DesignerView: React.FC<{
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate-400">Est. Optimization Battles</dt>
+                <dt className="text-slate-400">Maximum Optimization Battles</dt>
                 <dd className="text-slate-200">{workload.estimatedOptimizationBattles.toLocaleString()}</dd>
               </div>
               <div className="flex justify-between border-t border-slate-800 pt-2">
-                <dt className="text-slate-300">Est. Total Simulations</dt>
-                <dd className="text-cyan-400 font-semibold">{workload.estimatedTotalSimulations.toLocaleString()}</dd>
+                <dt className="text-slate-300">Maximum Total Simulations</dt>
+                <dd className="text-cyan-400 font-semibold">
+                  {workload.estimatedTotalSimulations.toLocaleString()}
+                </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate-400">Est. Storage</dt>
-                <dd className="text-slate-200">{(workload.estimatedStorageKb / 1024).toFixed(2)} MB</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-slate-400">Est. Runtime @ 400 sims/s</dt>
-                <dd className="text-slate-200">{workload.estimatedSecondsAtThroughput(400)}s</dd>
+                <dt>Measure throughput and ZIP size on a pilot first.</dt>
               </div>
             </dl>
           </div>
@@ -668,14 +490,17 @@ export const DesignerView: React.FC<{
 
 export const RunnerView: React.FC<{
   dataset: ActiveDataset;
+  live: RunnerProgress | null;
+  pending: 'pause' | 'stop' | null;
   visualBattle: { result: BattleResult; label: string } | null;
   onStart: () => void;
   onPauseToggle: () => void;
   onStop: () => void;
-}> = ({ dataset, visualBattle, onStart, onPauseToggle, onStop }) => {
-  const { config, stats } = dataset;
-  const totalEpochs = Math.max(1, config.independentRuns * config.epochsPerRun);
-  const progressPct = Math.min(100, (stats.completedEpochs / totalEpochs) * 100);
+}> = ({ dataset, live, pending, visualBattle, onStart, onPauseToggle, onStop }) => {
+  const { config, stats: saved } = dataset;
+  const stats = live ? { ...live.stats, status: saved.status } : saved;
+  const totalCheckpoints = Math.max(1, config.independentRuns * config.epochsPerRun);
+  const progressPct = Math.min(100, (saved.completedEpochs / totalCheckpoints) * 100);
 
   return (
     <div className="space-y-6">
@@ -683,8 +508,8 @@ export const RunnerView: React.FC<{
         <div>
           <h2 className="text-xl font-semibold text-slate-100">Experiment Runner</h2>
           <p className="text-xs font-mono text-slate-400 mt-1">
-            Status: <span className="text-slate-200">{stats.status}</span> · Run {stats.currentRun}/{stats.totalRuns} · Epoch{' '}
-            {stats.currentEpoch}/{stats.totalEpochs} · Year {stats.currentYear}
+            Status: <span className="text-slate-200">{stats.status}</span> · Run {stats.currentRun}/
+            {stats.totalRuns} · Checkpoint {stats.currentEpoch}/{stats.totalEpochs} · Year {stats.currentYear}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -701,6 +526,7 @@ export const RunnerView: React.FC<{
             <>
               <button
                 type="button"
+                disabled={!!pending}
                 onClick={onPauseToggle}
                 className="px-4 py-2 text-xs font-medium border border-amber-600 text-amber-300 hover:bg-amber-950/50 whitespace-nowrap"
               >
@@ -708,10 +534,11 @@ export const RunnerView: React.FC<{
               </button>
               <button
                 type="button"
+                disabled={pending === 'stop'}
                 onClick={onStop}
                 className="px-4 py-2 text-xs font-medium border border-rose-700 text-rose-300 hover:bg-rose-950/50 whitespace-nowrap"
               >
-                Stop &amp; Save Checkpoint
+                Stop at last saved checkpoint
               </button>
             </>
           )}
@@ -720,26 +547,46 @@ export const RunnerView: React.FC<{
 
       <div className="border border-slate-800 bg-[#111827] p-4 space-y-2">
         <div className="flex justify-between text-xs font-mono tabular-nums text-slate-300">
-          <span>Overall Epoch Progress</span>
+          <span>Overall checkpoint progress · saved</span>
           <span>
-            {stats.completedEpochs} / {totalEpochs} ({progressPct.toFixed(1)}%)
+            {saved.completedEpochs} / {totalCheckpoints} ({progressPct.toFixed(1)}%)
           </span>
         </div>
-        <div className="h-3 bg-[#0B0F17] border border-slate-800">
+        <div
+          role="progressbar"
+          aria-label="Saved checkpoints"
+          aria-valuenow={saved.completedEpochs}
+          aria-valuemax={totalCheckpoints}
+          className="h-3 bg-[#0B0F17] border border-slate-800"
+        >
           <div className="h-full bg-teal-500 transition-all duration-150" style={{ width: `${progressPct}%` }} />
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      {pending && (
+        <p role="status" className="text-xs text-amber-300">
+          {pending === 'pause' ? 'Pause' : 'Stop'} requested. Waiting for the current Year or save to finish.
+        </p>
+      )}
+      {live && <LiveCheckpoint live={live} tests={config.evaluationMatchesPerEpoch} />}
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-4 gap-3">
         {[
           ['Total Sims', stats.totalSimulatedBattles.toLocaleString()],
           ['GA Search Sims', stats.gaTrainingSimulations.toLocaleString()],
           ['PSO Search Sims', stats.psoTrainingSimulations.toLocaleString()],
           ['Validation Sims', stats.validationSimulations.toLocaleString()],
+          ['Year Battles', stats.completedYearBattles.toLocaleString()],
           ['Throughput', `${stats.simulationsPerSecond.toFixed(1)} /s`],
+          ['Active Time', duration(stats.elapsedMs)],
           [
-            'ETA',
-            stats.estimatedRemainingMs !== null ? `${Math.ceil(stats.estimatedRemainingMs / 1000)}s` : '—',
+            'Estimated Time Left',
+            stats.estimatedRemainingMs !== null
+              ? '≈ ' + duration(stats.estimatedRemainingMs)
+              : stats.status === 'completed'
+                ? '00:00:00'
+                : live && !saved.completedEpochs
+                  ? 'After first save'
+                  : '—',
           ],
         ].map(([k, v]) => (
           <div key={k} className="border border-slate-800 bg-[#111827] p-3">
@@ -787,9 +634,10 @@ export const ValidationView: React.FC<{
   <div className="space-y-6">
     <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
       <div>
-        <h2 className="text-xl font-semibold text-slate-100">Engine &amp; Protocol Verification</h2>
+        <h2 className="text-xl font-semibold text-slate-100">Engine and protocol smoke checks</h2>
         <p className="text-sm text-slate-400 mt-1">
-          Execute automated sanity checks for seed determinism, hex/Valor legality, budget enforcement, and statistical accuracy.
+          Execute automated sanity checks for seed determinism, hex/Valor legality, budget enforcement, and
+          statistical accuracy.
         </p>
       </div>
       <button
@@ -798,7 +646,7 @@ export const ValidationView: React.FC<{
         disabled={running}
         className="px-4 py-2 text-xs font-medium bg-teal-600 hover:bg-teal-500 disabled:opacity-50 text-white whitespace-nowrap"
       >
-        {running ? 'Running Checks...' : 'Run Verification Suite'}
+        {running ? 'Running Checks...' : 'Run smoke checks'}
       </button>
     </div>
 
@@ -842,213 +690,3 @@ export const ValidationView: React.FC<{
     </div>
   </div>
 );
-
-export const HistoryView: React.FC<{
-  bundles: ExperimentBundle[];
-  activeId: string;
-  onLoad: (bundle: ExperimentBundle) => void;
-  onResume: (bundle: ExperimentBundle) => void;
-  onDelete: (id: string) => void;
-}> = ({ bundles, activeId, onLoad, onResume, onDelete }) => (
-  <div className="space-y-6">
-    <div className="border-b border-slate-800 pb-4">
-      <h2 className="text-xl font-semibold text-slate-100">Experiment History &amp; Checkpoints</h2>
-      <p className="text-sm text-slate-400 mt-1">
-        Stored runs persisted in browser IndexedDB. Load any prior run for analysis or resume paused checkpoints.
-      </p>
-    </div>
-    <div className="border border-slate-800 bg-[#111827] overflow-x-auto">
-      <table className="w-full text-left text-xs border-collapse">
-        <thead>
-          <tr className="border-b border-slate-800 text-slate-400">
-            <th className="py-2.5 px-4 font-medium">Experiment</th>
-            <th className="py-2.5 px-4 font-medium">Type</th>
-            <th className="py-2.5 px-4 font-medium">Status</th>
-            <th className="py-2.5 px-4 font-medium text-right">Runs</th>
-            <th className="py-2.5 px-4 font-medium text-right">Sims</th>
-            <th className="py-2.5 px-4 font-medium text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-800/80">
-          {bundles.length === 0 ? (
-            <tr>
-              <td colSpan={6} className="py-8 text-center text-slate-500">
-                No saved experiments yet. Completed or stopped runs are archived here automatically.
-              </td>
-            </tr>
-          ) : (
-            bundles.map((b) => (
-              <tr
-                key={b.experiment.id}
-                className={b.experiment.id === activeId ? 'bg-slate-900/70' : 'hover:bg-slate-900/40'}
-              >
-                <td className="py-2.5 px-4 text-slate-200">
-                  <div>{b.experiment.config.name}</div>
-                  <div className="font-mono text-[11px] text-slate-500">
-                    {new Date(b.experiment.createdAt).toLocaleString()}
-                  </div>
-                </td>
-                <td className="py-2.5 px-4 font-mono text-slate-400">{b.experiment.config.experimentType}</td>
-                <td className="py-2.5 px-4 font-mono text-slate-300">{b.experiment.status}</td>
-                <td className="py-2.5 px-4 font-mono tabular-nums text-right text-slate-300">
-                  {b.experiment.stats.completedRuns}/{b.experiment.config.independentRuns}
-                </td>
-                <td className="py-2.5 px-4 font-mono tabular-nums text-right text-slate-300">
-                  {b.experiment.stats.totalSimulatedBattles.toLocaleString()}
-                </td>
-                <td className="py-2.5 px-4 text-right space-x-2 whitespace-nowrap">
-                  <button
-                    type="button"
-                    onClick={() => onLoad(b)}
-                    className="px-2.5 py-1 border border-slate-700 text-slate-200 hover:bg-slate-800"
-                  >
-                    Load
-                  </button>
-                  {b.checkpoint && (
-                    <button
-                      type="button"
-                      onClick={() => onResume(b)}
-                      className="px-2.5 py-1 border border-teal-700 text-teal-300 hover:bg-teal-950/50"
-                    >
-                      Resume
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => onDelete(b.experiment.id)}
-                    className="px-2.5 py-1 border border-rose-900 text-rose-400 hover:bg-rose-950/40"
-                  >
-                    Delete
-                  </button>
-                </td>
-              </tr>
-            ))
-          )}
-        </tbody>
-      </table>
-    </div>
-  </div>
-);
-
-export const ExportView: React.FC<{
-  dataset: ActiveDataset;
-}> = ({ dataset }) => {
-  const bundle: ExperimentBundle = {
-    experiment: {
-      id: dataset.config.id,
-      config: dataset.config,
-      status: dataset.stats.status === 'idle' ? 'draft' : dataset.stats.status === 'paused' ? 'paused' : dataset.stats.status,
-      createdAt: dataset.config.createdAt,
-      engineVersion: 1,
-      battlefieldVersion: 1,
-      tacticalPolicyVersion: 1,
-      systemInfo: {
-        userAgent: navigator.userAgent,
-        hardwareConcurrency: navigator.hardwareConcurrency || 4,
-        executionMode: dataset.config.executionMode,
-        backend: 'typescript-parity',
-      },
-      stats: dataset.stats,
-    },
-    matches: dataset.matches,
-    battles: dataset.battles,
-    gaGenerations: dataset.gaGenerations,
-    psoIterations: dataset.psoIterations,
-    adaptationSnapshots: dataset.adaptationSnapshots,
-  };
-
-  return (
-    <div className="space-y-6">
-      <div className="border-b border-slate-800 pb-4">
-        <h2 className="text-xl font-semibold text-slate-100">Export Research Data</h2>
-        <p className="text-sm text-slate-400 mt-1">
-          Download structured JSON or CSV datasets for external R/Python statistical pipelines.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {[
-          {
-            label: 'Complete ZIP Archive',
-            desc: 'All JSON metadata + 5 CSV tables bundled together.',
-            count: `${dataset.matches.length + dataset.battles.length} records`,
-            onDownload: async () => {
-              const blob = await exportBundleZip(bundle);
-              triggerFileDownload(`${dataset.config.id}.zip`, blob);
-            },
-          },
-          {
-            label: 'Full JSON Bundle',
-            desc: 'Nested experiment config, matches, battles, and traces.',
-            count: `${dataset.battles.length} battles`,
-            onDownload: () =>
-              triggerFileDownload(
-                `${dataset.config.id}.json`,
-                JSON.stringify(bundle, null, 2),
-                'application/json'
-              ),
-          },
-          {
-            label: 'Matches CSV',
-            desc: 'Bo5 match score codes, winners, and total search budgets.',
-            count: `${dataset.matches.length} rows`,
-            onDownload: () =>
-              triggerFileDownload(`${dataset.config.id}_matches.csv`, buildMatchesCsv(dataset.matches), 'text/csv'),
-          },
-          {
-            label: 'Year Battles CSV',
-            desc: 'Per-Year HP margins, timings, Valor spent, and outcomes.',
-            count: `${dataset.battles.length} rows`,
-            onDownload: () =>
-              triggerFileDownload(`${dataset.config.id}_battles.csv`, buildBattlesCsv(dataset.battles), 'text/csv'),
-          },
-          {
-            label: 'GA Generations CSV',
-            desc: 'Fitness distributions, diversity, and repaired counts.',
-            count: `${dataset.gaGenerations.length} rows`,
-            onDownload: () =>
-              triggerFileDownload(
-                `${dataset.config.id}_ga.csv`,
-                buildGAGenerationsCsv(dataset.gaGenerations),
-                'text/csv'
-              ),
-          },
-          {
-            label: 'PSO Iterations & Adaptation CSV',
-            desc: 'Swarm trajectories and branch win-rate snapshots.',
-            count: `${dataset.psoIterations.length + dataset.adaptationSnapshots.length} rows`,
-            onDownload: () => {
-              triggerFileDownload(
-                `${dataset.config.id}_pso.csv`,
-                buildPSOIterationsCsv(dataset.psoIterations),
-                'text/csv'
-              );
-              if (dataset.adaptationSnapshots.length) {
-                triggerFileDownload(
-                  `${dataset.config.id}_adaptation.csv`,
-                  buildAdaptationCsv(dataset.adaptationSnapshots),
-                  'text/csv'
-                );
-              }
-            },
-          },
-        ].map((item) => (
-          <div key={item.label} className="border border-slate-800 bg-[#111827] p-4 flex flex-col justify-between gap-4">
-            <div>
-              <div className="text-sm font-medium text-slate-200">{item.label}</div>
-              <div className="text-xs text-slate-400 mt-1">{item.desc}</div>
-              <div className="text-xs font-mono text-slate-500 mt-2">{item.count}</div>
-            </div>
-            <button
-              type="button"
-              onClick={item.onDownload}
-              className="w-full py-2 text-xs font-medium border border-slate-700 text-slate-200 hover:bg-slate-800 transition-colors"
-            >
-              Download
-            </button>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};

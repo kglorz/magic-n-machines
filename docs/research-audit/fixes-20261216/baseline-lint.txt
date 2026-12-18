@@ -1,0 +1,35 @@
+﻿
+> react-example@0.0.0 lint
+> tsc --noEmit
+
+src/StudioApp.tsx(8,10): error TS2305: Module '"./shared/assets"' has no exported member 'approveFullSuiteToStorage'.
+src/StudioApp.tsx(193,73): error TS2339: Property 'getStorageOverrideCount' does not exist on type 'AssetManager'.
+src/StudioApp.tsx(198,37): error TS2339: Property 'getStorageOverrideCount' does not exist on type 'AssetManager'.
+src/StudioApp.tsx(201,37): error TS2339: Property 'getStorageOverrideCount' does not exist on type 'AssetManager'.
+src/StudioApp.tsx(222,39): error TS2339: Property 'exportSrcAssetsBundleZip' does not exist on type 'AssetManager'.
+src/StudioApp.tsx(238,24): error TS2339: Property 'resetSavedOverrides' does not exist on type 'AssetManager'.
+src/components/DirectionalInspector.tsx(14,10): error TS2305: Module '"../shared/assets"' has no exported member 'approveUnitToStorage'.
+src/shared/assets/studioBridge.ts(150,26): error TS2339: Property 'approveUnitSheet' does not exist on type 'AssetManager'.
+src/shared/assets/studioBridge.ts(158,26): error TS2339: Property 'replaceAssetFromCanvas' does not exist on type 'AssetManager'.
+src/shared/assets/studioBridge.ts(165,24): error TS2551: Property 'approveUnitPortrait' does not exist on type 'AssetManager'. Did you mean 'resolveUnitPortrait'?
+src/shared/assets/studioBridge.ts(171,24): error TS2551: Property 'approveUnitPortrait' does not exist on type 'AssetManager'. Did you mean 'resolveUnitPortrait'?
+src/shared/assets/studioBridge.ts(177,24): error TS2551: Property 'approveUnitPortrait' does not exist on type 'AssetManager'. Did you mean 'resolveUnitPortrait'?
+src/shared/assets/studioBridge.ts(184,24): error TS2339: Property 'replaceAssetFromCanvas' does not exist on type 'AssetManager'.
+src/shared/assets/studioBridge.ts(185,24): error TS2339: Property 'replaceAssetFromCanvas' does not exist on type 'AssetManager'.
+src/shared/assets/studioBridge.ts(186,24): error TS2339: Property 'replaceAssetFromCanvas' does not exist on type 'AssetManager'.
+src/shared/assets/studioBridge.ts(204,26): error TS2339: Property 'replaceAssetFromCanvas' does not exist on type 'AssetManager'.
+src/shared/assets/studioBridge.ts(226,24): error TS2339: Property 'replaceAssetFromCanvas' does not exist on type 'AssetManager'.
+src/shared/assets/studioBridge.ts(263,24): error TS2339: Property 'replaceAssetFromCanvas' does not exist on type 'AssetManager'.
+src/shared/assets/studioBridge.ts(279,24): error TS2339: Property 'replaceAssetFromCanvas' does not exist on type 'AssetManager'.
+src/shared/assets/studioBridge.ts(280,24): error TS2339: Property 'replaceAssetFromCanvas' does not exist on type 'AssetManager'.
+src/shared/assets/studioBridge.ts(286,24): error TS2339: Property 'replaceAssetFromCanvas' does not exist on type 'AssetManager'.
+src/shared/assets/studioBridge.ts(307,24): error TS2339: Property 'replaceAssetFromCanvas' does not exist on type 'AssetManager'.
+src/shared/assets/studioBridge.ts(326,22): error TS2339: Property 'replaceAssetFromCanvas' does not exist on type 'AssetManager'.
+src/shared/assets/studioBridge.ts(327,22): error TS2339: Property 'replaceAssetFromCanvas' does not exist on type 'AssetManager'.
+src/shared/assets/studioBridge.ts(328,22): error TS2339: Property 'replaceAssetFromCanvas' does not exist on type 'AssetManager'.
+src/shared/assets/studioBridge.ts(329,22): error TS2339: Property 'replaceAssetFromCanvas' does not exist on type 'AssetManager'.
+src/shared/assets/studioBridge.ts(330,22): error TS2339: Property 'replaceAssetFromCanvas' does not exist on type 'AssetManager'.
+src/shared/assets/studioBridge.ts(331,22): error TS2339: Property 'replaceAssetFromCanvas' does not exist on type 'AssetManager'.
+src/shared/assets/studioBridge.ts(332,22): error TS2339: Property 'replaceAssetFromCanvas' does not exist on type 'AssetManager'.
+src/shared/assets/studioBridge.ts(348,24): error TS2339: Property 'replaceAssetFromCanvas' does not exist on type 'AssetManager'.
+src/shared/assets/studioBridge.ts(367,24): error TS2339: Property 'replaceAssetFromCanvas' does not exist on type 'AssetManager'.

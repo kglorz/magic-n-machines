@@ -42,7 +42,8 @@ test('paired validation survives a pending review, slot reload and later Epoch s
   });
 
   const opening = benchmarkScenario('training', 1, 'infiltration');
-  const pso = framework().runPSO({ ...opening, seed: opening.seed + 84191, difficulty: 'normal',
+  // Same positive promotion fixture as sharedPso.test after final-endpoint scoring.
+  const pso = framework().runPSO({ ...opening, seed: opening.seed + 84311, difficulty: 'normal',
     deterministicSearch: true, maxBattles: 128, persistentBudgetMs: 850 }, undefined);
   assert.equal(pso.shared.persistentValidation?.status, 'accepted');
   const profile = pso.sharedProfile;
@@ -54,7 +55,8 @@ test('paired validation survives a pending review, slot reload and later Epoch s
   for (const [kind, variant] of [['balanced', 1], ['compact', 3], ['infiltration', 1]] as const) {
     state = advanceYear(state);
     const field = benchmarkScenario('training', state.year, kind, variant);
-    const ga = search(state, 1585 + state.year);
+    // Exercise genuine positive archive validation with the corrected endpoint objective.
+    const ga = search(state, 1625 + state.year);
     state = play({ ...state, playerFormation: field.playerFormation, aiFormation: ga.formation,
       lastGaStats: ga, lastPsoStats: null });
   }

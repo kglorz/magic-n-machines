@@ -1,0 +1,29 @@
+﻿
+> react-example@0.0.0 test:research
+> node --import tsx --test src/research/*.test.ts && node --require tsx/cjs scripts/research-entry.cjs
+
+✔ 3/4, 9/15, Year 5 1/1, partial, empty and controls (4.6177ms)
+✔ recovery, right censoring and keyed whole-run intervals (169.055ms)
+✔ D matched conditions, per-decision samples and isolated state (2912.8287ms)
+ga 214 32 286
+pso 148 8 0
+✔ independent objective, category weights, conflicting ranks and complete validation (4.6598ms)
+✔ 14 particles inside 256 and legal hybrid training on approved formation (13492.5227ms)
+✔ halt on tick 601 drains one actual HP, final fitness and Humanity tie (328.3826ms)
+✔ protocol, schedule, fixed prefix and official gate (7.3666ms)
+✔ tick 601 cancels a traveling shard and drains HP through an intact self shield (70.2556ms)
+✔ all terminal scores and no partial or extra Years (6.1419ms)
+✔ independent heldouts, transfer controls, matched rule and deterministic restore (9394.7971ms)
+✔ registered plans and invalid settings (33.8957ms)
+✔ atomic publication, archive integrity and replay of uncommitted work (3807.7426ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14127.1721
+{"count":728,"stages":[["ga",180,32],["pso",148,8],["ga",226,32],["pso",172,32]],"state":"d40afd10cc13cfbb28c76567e36ea67c8dc432097a1c337a3ee569c3b56e2f33","policy":"067f19f28ab7130bc3aa5d134cfae06516938d8a5f044fc80774b2e0fadbbbb9","winners":["ai","ai"]}
+{"count":728,"stages":[["ga",180,32],["pso",148,8],["ga",226,32],["pso",172,32]],"state":"d40afd10cc13cfbb28c76567e36ea67c8dc432097a1c337a3ee569c3b56e2f33","policy":"067f19f28ab7130bc3aa5d134cfae06516938d8a5f044fc80774b2e0fadbbbb9","winners":["ai","player"]}
+{"count":728,"stages":[["ga",180,32],["pso",148,8],["ga",226,32],["pso",172,32]],"state":"2270837c3cfeb72ffd6aeb8bbc643325425d5b677bb10fed8b61f311efaf3612","policy":"067f19f28ab7130bc3aa5d134cfae06516938d8a5f044fc80774b2e0fadbbbb9","winners":["ai","ai"]}

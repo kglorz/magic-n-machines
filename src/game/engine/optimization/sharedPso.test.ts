@@ -292,9 +292,26 @@ test('a bounded restart keeps the strongest score and mirrored paired evidence s
   assert.ok(tight.battles <= 64);
 });
 
+// Keep the old infiltration seed as a negative control. Under endpoint fitness both
+// extended challengers fall below the pre-existing match gain threshold of 0.01.
+test('final endpoint retains incumbent for the former sudden-death promotion fixture',()=>{
+  const scene = benchmarkScenario('training', 1, 'infiltration');
+  const result = framework().runPSO({...scene, difficulty:'normal', seed:scene.seed+84191,
+    deterministicSearch:true,maxBattles:96,persistentBudgetMs:850},undefined);
+  assert.equal(result.shared.matchValidation?.status,'retained');
+  assert.equal(result.sharedMemory.revision,0);
+  assert.equal(result.shared.promotionAttempts.length,2);
+  for(const a of result.shared.promotionAttempts){
+    assert.equal(a.reason,'gain');
+    assert.equal(a.extended,true);
+    assert.ok(a.gain!<.01);
+  }
+});
+
+// Positive regression fixture only. Keep all mirrored and persistent panel assertions.
 test('swapped deployments retain both candidate perspectives and use independent controlled streams', () => {
   const scene = benchmarkScenario('training', 1, 'infiltration');
-  const options = { ...scene, difficulty: 'normal' as const, seed: scene.seed + 84191, deterministicSearch: true, maxBattles: 96 };
+  const options = { ...scene, difficulty: 'normal' as const, seed: scene.seed + 84311, deterministicSearch: true, maxBattles: 96 };
   const result = framework().runPSO(options, undefined);
   const d = result.shared;
   assert.equal(d.matchValidation?.status, 'accepted');
@@ -312,7 +329,7 @@ test('swapped deployments retain both candidate perspectives and use independent
 
 test('a mirrored match leaves a complete paired persistent panel at 96 battles', () => {
   const scene = benchmarkScenario('training', 1, 'infiltration');
-  const options = { ...scene, difficulty: 'normal' as const, seed: scene.seed + 84191,
+  const options = { ...scene, difficulty: 'normal' as const, seed: scene.seed + 84311,
     deterministicSearch: true, maxBattles: 96, persistentBudgetMs: 850 };
   const result = framework().runPSO(options, undefined);
   const search = result.shared;

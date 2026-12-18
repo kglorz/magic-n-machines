@@ -157,7 +157,7 @@ const ORIGINAL_CLASS_BALANCE = {
   maxHardCcSec: 2.5,
   overclockIntervalSec: 2.0,
   maxBattleSec: 30.0,
-  suddenDeathDamagePerTick: 3,
+  suddenDeathDamagePerTick: 1,
   tickMs: 50,
   moveIntervalMs: 500,
   superWaitFallbackSec: 3.0,

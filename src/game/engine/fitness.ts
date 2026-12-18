@@ -15,16 +15,13 @@ function clampMargin(value: number): number {
 export function scoreBattleForTeam(result: BattleResult, team: Team): BattleFitnessScore {
   const allied: BattleFitnessSideSnapshot = result.fitnessSnapshot[team];
   const enemy: BattleFitnessSideSnapshot = result.fitnessSnapshot[team === 'ai' ? 'player' : 'ai'];
-  const hpMargin = clampMargin(
-    allied.remainingHp / Math.max(1, allied.initialHp) - enemy.remainingHp / Math.max(1, enemy.initialHp)
-  );
-  const survivalMargin = clampMargin(
-    (allied.maxRemainingUnitHp - enemy.maxRemainingUnitHp) /
-      Math.max(1, allied.maxInitialUnitHp, enemy.maxInitialUnitHp)
-  );
-  const unitMargin = clampMargin(
-    allied.aliveCount / Math.max(1, allied.initialCount) - enemy.aliveCount / Math.max(1, enemy.initialCount)
-  );
+  const ratio = (side: BattleFitnessSideSnapshot, remaining: number, initial: number) =>
+    side.aliveCount && initial > 0 ? remaining / initial : 0;
+  const hp = (s: BattleFitnessSideSnapshot) => ratio(s,s.remainingHp,s.initialHp);
+  const health = (s: BattleFitnessSideSnapshot) => ratio(s,s.maxRemainingUnitHp,s.maxInitialUnitHp);
+  const hpMargin = clampMargin(hp(allied)-hp(enemy));
+  const survivalMargin = clampMargin(health(allied)-health(enemy));
+  const unitMargin = clampMargin(ratio(allied,allied.aliveCount,allied.initialCount)-ratio(enemy,enemy.aliveCount,enemy.initialCount));
   const won = result.winner === team;
   return {
     fitness: Number(won) + 0.15 * hpMargin + 0.1 * survivalMargin + 0.05 * unitMargin,

@@ -169,5 +169,5 @@ export function chooseAssistance(options: AssistanceOptions): AssistanceIntent |
 }
 
 export function prefersSuper(useful: number, basic: number, threshold: number, patience: boolean, fixed: boolean): boolean {
-  return useful > 0.02 && (fixed || patience || useful - basic >= threshold);
+  return fixed || (useful > 0.02 && (patience || useful - basic >= threshold));
 }

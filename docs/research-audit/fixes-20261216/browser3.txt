@@ -1,0 +1,42 @@
+﻿configured, paused, resumed, stopped after commit
+reloaded, restored, completed, downloaded exp_118e6b67-b6dc-4206-95c5-3be7012c7ad5-3.zip
+Section
+Overview
+Experiment Designer
+Runner Console
+Match Analytics
+Adaptation Curves
+GA Evolution
+PSO Swarm
+Formations
+Scalability & Timing
+Statistical Tests
+Battle Inspector
+Verification Suite
+Run History
+Export Data
+Research Lab / Match Analytics
+
+Preview of saved checkpoint 3 · exp_118e6b67-b6dc-4206-95c5-3be7012c7ad5 · custom
+
+Primary held-out rates by reached Year
+
+6 rows · first 100 shown · — means undefined
+
+controller	measure	wins	total	rate
+rule_based	MWR	3	4	0.75
+rule_based	YWR 1	2	4	0.5
+rule_based	YWR 2
+retained { count: 490, expected: 490 }
+quota {
+  usage: 2953393,
+  quota: 1024,
+  overrideActive: true,
+  usageBreakdown: [
+    { storageType: 'file_systems', usage: 0 },
+    { storageType: 'indexeddb', usage: 2953393 },
+    { storageType: 'cache_storage', usage: 0 },
+    { storageType: 'service_workers', usage: 0 }
+  ]
+}
+quota test { error: 'QuotaExceededError', cursor: 1 }

@@ -519,7 +519,7 @@ export const MechanicsTab: React.FC<MechanicsTabProps> = ({
                   Sudden Death (&gt;{CLASS_BALANCE.maxBattleSec}s)
                 </div>
                 <p>
-                  Normal attacks, movement, and casting halt immediately, invisibility clears, and all survivors take {CLASS_BALANCE.suddenDeathDamagePerTick} HP drain per tick (`60 HP/s`) bypassing DEF and shields.
+                  Normal attacks, movement, and casting halt immediately, invisibility clears, and all survivors take {CLASS_BALANCE.suddenDeathDamagePerTick} HP drain per tick ({1000 * CLASS_BALANCE.suddenDeathDamagePerTick / CLASS_BALANCE.tickMs} HP/s) bypassing DEF and shields.
                 </p>
               </div>
               <div className="war-subpanel p-3 space-y-1">

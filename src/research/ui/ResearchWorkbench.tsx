@@ -1,11 +1,13 @@
+import { blockCollector } from '../core/stats';
 import React, { useEffect, useRef, useState } from 'react';
 import type { BattleResult } from '../../game/engine/types';
 import { createExperimentPreset } from '../core/presets';
 import {
-  deleteExperimentBundle,
+  journal,
+  triggerFileDownload,
+  type Head,
   listCustomStrategies,
   listExperimentBundles,
-  saveExperimentBundle,
   type ExperimentBundle,
 } from '../core/storage';
 import type {
@@ -23,7 +25,9 @@ import type {
   YearBattleRecord,
 } from '../core/types';
 import { runValidationChecks } from '../core/validationSuite';
-import { ExperimentRunnerController } from '../runner/experimentRunner';
+import { emptyStats } from '../runner/experimentRunner';
+import type { RunnerProgress } from '../runner/progress';
+import type { Start, Update, Preview } from './research.worker';
 import {
   AdaptationView,
   FormationsView,
@@ -34,15 +38,7 @@ import {
   PSOAnalyticsView,
   StatisticsView,
 } from './AnalyticsAndInspectorViews';
-import {
-  DesignerView,
-  ExportView,
-  HistoryView,
-  OverviewView,
-  RunnerView,
-  ValidationView,
-  type ActiveDataset,
-} from './DesignerAndRunnerViews';
+import { DesignerView, RunnerView, ValidationView, type ActiveDataset } from './DesignerAndRunnerViews';
 
 const NAV_GROUPS: Array<{
   heading: string;
@@ -79,34 +75,6 @@ const NAV_GROUPS: Array<{
   },
 ];
 
-function emptyStats(config: ExperimentConfig): LiveRunnerStats {
-  return {
-    status: 'idle',
-    activeExperimentId: config.id,
-    activeExperimentName: config.name,
-    currentRun: 0,
-    totalRuns: config.independentRuns,
-    currentEpoch: 0,
-    totalEpochs: config.epochsPerRun,
-    currentYear: 1,
-    currentController: null,
-    completedRuns: 0,
-    completedEpochs: 0,
-    completedMatches: 0,
-    completedYearBattles: 0,
-    gaTrainingSimulations: 0,
-    psoTrainingSimulations: 0,
-    validationSimulations: 0,
-    observationSimulations: 0,
-    evaluationSimulations: 0,
-    failedSimulations: 0,
-    totalSimulatedBattles: 0,
-    elapsedMs: 0,
-    estimatedRemainingMs: null,
-    simulationsPerSecond: 0,
-  };
-}
-
 export const ResearchWorkbench: React.FC<{ onExit: () => void }> = ({ onExit }) => {
   const [page, setPage] = useState<ResearchPageId>('overview');
   const [config, setConfig] = useState<ExperimentConfig>(() => createExperimentPreset('pilot'));
@@ -122,147 +90,208 @@ export const ResearchWorkbench: React.FC<{ onExit: () => void }> = ({ onExit }) 
   const [validationResults, setValidationResults] = useState<ValidationCheckResult[]>([]);
   const [validationRunning, setValidationRunning] = useState(false);
 
-  const runnerRef = useRef<ExperimentRunnerController | null>(null);
+  const runnerRef = useRef<Worker | null>(null);
+  const [live, setLive] = useState<RunnerProgress | null>(null);
+  const [pending, setPending] = useState<'pause' | 'stop' | null>(null);
 
+  const [heads, setHeads] = useState<Head[]>([]);
+  const [failure, setFailure] = useState('');
+  const [part, setPart] = useState(1);
+  const [active, setActive] = useState<ExperimentConfig | null>(null);
+  const [failures, setFailures] = useState<string[]>([]);
+  const [cohort, setCohort] = useState<{
+    config: ExperimentConfig;
+    cursor: number;
+    blocks: ActiveDataset['blocks'];
+    matches: MatchRecord[];
+  } | null>(null);
+  const [busy, setBusy] = useState(false);
   const refreshArchive = async () => {
-    const [bundles, custom] = await Promise.all([listExperimentBundles(), listCustomStrategies()]);
-    setSavedBundles(bundles);
-    setCustomStrategies(custom);
-  };
-
-  useEffect(() => {
-    void refreshArchive();
-    return () => {
-      runnerRef.current?.stop();
-    };
-  }, []);
-
-  const handleSelectPreset = (type: ExperimentType) => {
-    const next = createExperimentPreset(type);
-    setConfig(next);
-    setStats(emptyStats(next));
-    setMatches([]);
-    setBattles([]);
-    setGaGenerations([]);
-    setPsoIterations([]);
-    setAdaptationSnapshots([]);
-    setVisualBattle(null);
-  };
-
-  const launchExperiment = async (resumeFrom?: {
-    bundle: ExperimentBundle;
-    checkpoint: ExperimentCheckpoint;
-  }) => {
-    const targetConfig = resumeFrom ? resumeFrom.bundle.experiment.config : { ...config, id: `exp_${config.experimentType}_${Date.now().toString(36)}` };
-    if (!resumeFrom) {
-      setConfig(targetConfig);
-      setMatches([]);
-      setBattles([]);
-      setGaGenerations([]);
-      setPsoIterations([]);
-      setAdaptationSnapshots([]);
-    } else {
-      setConfig(targetConfig);
-      setMatches(resumeFrom.bundle.matches);
-      setBattles(resumeFrom.bundle.battles);
-      setGaGenerations(resumeFrom.bundle.gaGenerations);
-      setPsoIterations(resumeFrom.bundle.psoIterations);
-      setAdaptationSnapshots(resumeFrom.bundle.adaptationSnapshots);
+    const db = await journal();
+    try {
+      setHeads(await db.list());
+    } finally {
+      db.close();
     }
-
-    const runner = new ExperimentRunnerController();
-    runnerRef.current = runner;
-
-    const matchAcc: MatchRecord[] = resumeFrom ? [...resumeFrom.bundle.matches] : [];
-    const battleAcc: YearBattleRecord[] = resumeFrom ? [...resumeFrom.bundle.battles] : [];
-    const gaAcc: GAGenerationRecord[] = resumeFrom ? [...resumeFrom.bundle.gaGenerations] : [];
-    const psoAcc: PSOIterationRecord[] = resumeFrom ? [...resumeFrom.bundle.psoIterations] : [];
-    const adaptAcc: AdaptationEpochSnapshot[] = resumeFrom ? [...resumeFrom.bundle.adaptationSnapshots] : [];
-
-    const output = await runner.run(
-      targetConfig,
-      customStrategies,
-      {
-        onStats: (s) => setStats(s),
-        onMatch: (m) => {
-          matchAcc.push(m);
-          setMatches([...matchAcc]);
-        },
-        onBattle: (b) => {
-          battleAcc.push(b);
-          setBattles([...battleAcc]);
-        },
-        onGAGeneration: (g) => {
-          gaAcc.push(g);
-          setGaGenerations([...gaAcc]);
-        },
-        onPSOIteration: (p) => {
-          psoAcc.push(p);
-          setPsoIterations([...psoAcc]);
-        },
-        onAdaptationSnapshot: (a) => {
-          adaptAcc.push(a);
-          setAdaptationSnapshots([...adaptAcc]);
-        },
-        onVisualBattle: (result, label) => {
-          setVisualBattle({ result, label });
-        },
-        onCheckpoint: (checkpoint) => {
-          void saveExperimentBundle({
-            experiment: {
-              id: targetConfig.id,
-              config: targetConfig,
-              status: 'paused',
-              createdAt: targetConfig.createdAt,
-              engineVersion: 1,
-              battlefieldVersion: 1,
-              tacticalPolicyVersion: 1,
-              systemInfo: {
-                userAgent: navigator.userAgent,
-                hardwareConcurrency: navigator.hardwareConcurrency || 4,
-                executionMode: targetConfig.executionMode,
-                backend: 'typescript-parity',
-              },
-              stats: checkpoint.liveStats,
-            },
-            matches: matchAcc,
-            battles: battleAcc,
-            gaGenerations: gaAcc,
-            psoIterations: psoAcc,
-            adaptationSnapshots: adaptAcc,
-            checkpoint,
-          });
-        },
-      },
-      resumeFrom?.checkpoint
-    );
-
-    await saveExperimentBundle({
-      experiment: output.record,
-      matches: [...matchAcc],
-      battles: [...battleAcc],
-      gaGenerations: [...gaAcc],
-      psoIterations: [...psoAcc],
-      adaptationSnapshots: [...adaptAcc],
-      checkpoint: output.checkpoint,
-    });
-    await refreshArchive();
   };
-
+  useEffect(() => {
+    try {
+      const entries = Object.keys(localStorage)
+        .filter((k) => k.startsWith('mnm_research_failure_v2_'))
+        .map((k) => localStorage.getItem(k)!);
+      setFailures(entries);
+    } catch (e) {
+      setFailure('Cannot read failure records. ' + String(e));
+    }
+    void refreshArchive().catch((e) => setFailure(String(e)));
+    void listCustomStrategies()
+      .then(setCustomStrategies)
+      .catch((e) => setFailure(String(e)));
+    void listExperimentBundles()
+      .then(setSavedBundles)
+      .catch((e) => setFailure(String(e)));
+    return () => runnerRef.current?.postMessage('stop');
+  }, []);
+  const handleSelectPreset = (type: ExperimentType) => {
+    if (!runnerRef.current) setConfig(createExperimentPreset(type));
+  };
+  function display(p: Preview, running = false) {
+    setCohort(null);
+    setActive(p.record.config);
+    setPart(p.checkpoint.cursor);
+    setStats(
+      !running && p.record.stats.status === 'running' ? { ...p.record.stats, status: 'stopped' } : p.record.stats,
+    );
+    setMatches(p.matches);
+    setBattles(p.battles);
+    setGaGenerations(p.gaGenerations);
+    setPsoIterations(p.psoIterations);
+  }
+  async function open(h: Head, n: number, download = false) {
+    const db = await journal();
+    try {
+      const p = await db.load(h.id, n);
+      if (download)
+        triggerFileDownload(
+          h.id + '-' + n + '.zip',
+          new Blob([new Uint8Array(await db.bytes(h.id, n))], { type: 'application/zip' }),
+        );
+      else {
+        display(p);
+        setPage('match_analytics');
+      }
+    } finally {
+      db.close();
+    }
+  }
+  async function analyze(h: Head) {
+    setBusy(true);
+    try {
+      const db = await journal();
+      try {
+        const rows: MatchRecord[] = [];
+        const blocks = blockCollector();
+        for (let i = 1; i <= h.cursor; i++) {
+          const p = await db.load(h.id, i);
+          if (JSON.stringify(h.record.manifest) !== JSON.stringify(p.record.manifest))
+            throw Error('Mixed manifests');
+          rows.push(...p.matches);
+          blocks.add(p.battles);
+        }
+        if (rows.length !== h.record.stats.completedMatches) throw Error('Missing matches');
+        setCohort({ config: h.record.config, cursor: h.cursor, blocks: blocks.finish(), matches: rows });
+        setPage('match_analytics');
+      } finally {
+        db.close();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+  const launchExperiment = async (h?: Head) => {
+    if (busy || runnerRef.current) return;
+    setCohort(null);
+    setLive(null);
+    setPending(null);
+    setBusy(true);
+    setFailure('');
+    setPage('runner');
+    let db: Awaited<ReturnType<typeof journal>> | undefined;
+    const attempt = h?.record.config ?? { ...config, id: 'exp_' + crypto.randomUUID(), createdAt: Date.now() };
+    let committed = h?.cursor ?? 0;
+    let progress: LiveRunnerStats | undefined;
+    try {
+      db = await journal();
+      const prior = h ? await db.load(h.id, h.cursor) : undefined;
+      const c = prior?.record.config ?? attempt;
+      if (prior) display(prior);
+      else {
+        setActive(c);
+        setMatches([]);
+        setBattles([]);
+        setGaGenerations([]);
+        setPsoIterations([]);
+        setStats(emptyStats(c));
+      }
+      const worker = new Worker(new URL('./research.worker.ts', import.meta.url), { type: 'module' });
+      runnerRef.current = worker;
+      const start: Start = {
+        config: c,
+        custom: prior?.checkpoint.manifest.custom ?? customStrategies,
+        resume: prior?.checkpoint,
+      };
+      setStats((s) => ({ ...s, status: 'running' }));
+      await new Promise<void>((resolve, reject) => {
+        worker.onerror = (e) => reject(Error(e.message || 'Research worker failed to start'));
+        worker.onmessageerror = () => reject(Error('Unreadable research worker message'));
+        worker.onmessage = ({ data }: MessageEvent<Update>) => {
+          switch (data.type) {
+            case 'live':
+              progress = data.progress.stats;
+              setLive(data.progress);
+              break;
+            case 'paused':
+              setStats((s) => ({ ...s, status: 'paused' }));
+              setPending((p) => (p === 'pause' ? null : p));
+              break;
+            case 'saved':
+              committed = data.preview.checkpoint.cursor;
+              display(data.preview, true);
+              setLive(null);
+              setHeads(data.heads);
+              break;
+            case 'done':
+              setStats(data.stats);
+              resolve();
+              break;
+            case 'failed':
+              reject(Error(data.message));
+          }
+        };
+        worker.postMessage(start);
+      });
+    } catch (e) {
+      const failureId = crypto.randomUUID();
+      const note = JSON.stringify({
+        failureId,
+        config: attempt,
+        at: Date.now(),
+        lastCommitted: committed,
+        progress,
+        error: String(e),
+      });
+      setFailures((log) => [...log, note]);
+      try {
+        localStorage.setItem('mnm_research_failure_v2_' + failureId, note);
+        setFailure(String(e));
+      } catch {
+        setFailure(String(e) + ' Failure log could not be saved. Download it from Export before leaving.');
+      }
+      setStats((s) => ({ ...s, status: 'error', lastError: String(e) }));
+    } finally {
+      db?.close();
+      runnerRef.current?.terminate();
+      runnerRef.current = null;
+      setPending(null);
+      setLive(null);
+      setBusy(false);
+    }
+  };
   const handlePauseToggle = () => {
     const runner = runnerRef.current;
     if (!runner) return;
-    if (runner.isPaused()) {
-      runner.resume();
+    if (stats.status === 'paused') {
+      runner.postMessage('resume');
       setStats((s) => ({ ...s, status: 'running' }));
     } else {
-      runner.pause();
-      setStats((s) => ({ ...s, status: 'paused' }));
+      setPending('pause');
+      runner.postMessage('pause');
     }
   };
 
   const handleStop = () => {
-    runnerRef.current?.stop();
+    setPending('stop');
+    runnerRef.current?.postMessage('stop');
   };
 
   const handleRunValidation = async () => {
@@ -271,18 +300,22 @@ export const ResearchWorkbench: React.FC<{ onExit: () => void }> = ({ onExit }) 
     setValidationRunning(false);
   };
 
+  const whole =
+    cohort && ['match_analytics', 'statistics', 'adaptation', 'formations', 'performance'].includes(page)
+      ? cohort
+      : null;
   const dataset: ActiveDataset = {
-    config,
+    config: whole?.config ?? active ?? config,
     stats,
-    matches,
-    battles,
+    matches: whole?.matches ?? matches,
+    blocks: whole?.blocks,
+    battles: whole ? [] : battles,
     gaGenerations,
     psoIterations,
     adaptationSnapshots,
   };
 
-  const activeNavTitle =
-    NAV_GROUPS.flatMap((g) => g.items).find((item) => item.id === page)?.label ?? 'Overview';
+  const activeNavTitle = NAV_GROUPS.flatMap((g) => g.items).find((item) => item.id === page)?.label ?? 'Overview';
 
   return (
     <div className="h-dvh flex flex-col bg-[#0B0F17] text-slate-200 overflow-hidden font-sans">
@@ -380,29 +413,52 @@ export const ResearchWorkbench: React.FC<{ onExit: () => void }> = ({ onExit }) 
               Research Lab / <span className="text-slate-300">{activeNavTitle}</span>
             </div>
 
+            {failure && (
+              <p role="alert" className="text-rose-300">
+                {failure}
+              </p>
+            )}
             {page === 'overview' && (
-              <OverviewView
-                dataset={dataset}
-                onNavigate={setPage}
-                onSelectPreset={handleSelectPreset}
-                onStartRun={() => void launchExperiment()}
-              />
+              <section className="space-y-4">
+                <h2>Research Hub · protocol v2</h2>
+                <p>
+                  One observation and four held-out first-to-three matches per checkpoint in the pilot. The PSO
+                  effect includes advanced tactics. Enable the separate fixed advanced diagnostic to isolate tuning
+                  on fixed formations.
+                </p>
+                <p>Valor is provisional. Official collection is blocked. Existing experiments are exploratory.</p>
+                <button onClick={() => setPage('designer')} className="text-teal-300">
+                  Open Experiment Designer
+                </button>
+              </section>
             )}
             {page === 'designer' && (
-              <DesignerView
-                config={config}
-                customStrategies={customStrategies}
-                onChange={setConfig}
-                onSelectPreset={handleSelectPreset}
-                onStartRun={() => {
-                  setPage('runner');
-                  void launchExperiment();
-                }}
-              />
+              <fieldset disabled={busy}>
+                <DesignerView
+                  config={config}
+                  customStrategies={customStrategies}
+                  onChange={(next) => setConfig({ ...next, classification: 'custom' })}
+                  onSelectPreset={handleSelectPreset}
+                  onStartRun={() => void launchExperiment()}
+                />
+              </fieldset>
+            )}
+            {whole && (
+              <p>
+                Match cohort through checkpoint {whole.cursor} · {whole.config.id} · {whole.config.classification}.
+                Load a partition to inspect individual policies.
+              </p>
+            )}
+            {!whole && active && !['overview', 'designer', 'history', 'export', 'runner'].includes(page) && (
+              <p>
+                Preview of saved checkpoint {part} · {active.id} · {active.classification}
+              </p>
             )}
             {page === 'runner' && (
               <RunnerView
                 dataset={dataset}
+                live={live}
+                pending={pending}
                 visualBattle={visualBattle}
                 onStart={() => void launchExperiment()}
                 onPauseToggle={handlePauseToggle}
@@ -424,31 +480,60 @@ export const ResearchWorkbench: React.FC<{ onExit: () => void }> = ({ onExit }) 
                 onRunChecks={() => void handleRunValidation()}
               />
             )}
-            {page === 'history' && (
-              <HistoryView
-                bundles={savedBundles}
-                activeId={config.id}
-                onLoad={(b) => {
-                  setConfig(b.experiment.config);
-                  setStats(b.experiment.stats);
-                  setMatches(b.matches);
-                  setBattles(b.battles);
-                  setGaGenerations(b.gaGenerations);
-                  setPsoIterations(b.psoIterations);
-                  setAdaptationSnapshots(b.adaptationSnapshots);
-                  setPage('overview');
-                }}
-                onResume={(b) => {
-                  if (!b.checkpoint) return;
-                  setPage('runner');
-                  void launchExperiment({ bundle: b, checkpoint: b.checkpoint });
-                }}
-                onDelete={(id) => {
-                  void deleteExperimentBundle(id).then(() => refreshArchive());
-                }}
-              />
+            {(page === 'history' || page === 'export') && (
+              <section className="space-y-4">
+                <p>One verified ZIP per committed checkpoint. Uncommitted work is replayed on restore.</p>
+                <label>
+                  Partition{' '}
+                  <input type="number" min={1} value={part} onChange={(e) => setPart(Number(e.target.value))} />
+                </label>
+                {heads.map((h) => (
+                  <div key={h.id} className="space-x-3">
+                    <p>
+                      {h.id} · {h.record.config.classification} ·{' '}
+                      {h.record.status === 'completed' ? 'completed' : 'resumable'} · {h.cursor} partitions · last
+                      ZIP {h.bytes} bytes
+                    </p>
+                    <button
+                      disabled={busy || part > h.cursor}
+                      onClick={() => void open(h, part).catch((e) => setFailure(String(e)))}
+                    >
+                      Load partition
+                    </button>
+                    <button
+                      disabled={part > h.cursor}
+                      onClick={() => void open(h, part, true).catch((e) => setFailure(String(e)))}
+                    >
+                      Download ZIP
+                    </button>
+                    <button disabled={busy} onClick={() => void analyze(h).catch((e) => setFailure(String(e)))}>
+                      Analyze saved matches
+                    </button>
+                    {h.record.status !== 'completed' && (
+                      <button disabled={busy} onClick={() => void launchExperiment(h)}>
+                        Restore checkpoint
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {failures.map((note, i) => (
+                  <div key={i}>
+                    Failed attempt · excluded from summaries{' '}
+                    <button onClick={() => triggerFileDownload('failed-attempt-' + i + '.json', note)}>
+                      Download failure JSON
+                    </button>
+                  </div>
+                ))}
+                {savedBundles.map((b) => (
+                  <div key={b.experiment.id}>
+                    Legacy · exploratory · read only · {b.experiment.id}
+                    <button onClick={() => triggerFileDownload(b.experiment.id + '.json', JSON.stringify(b))}>
+                      Download original JSON
+                    </button>
+                  </div>
+                ))}
+              </section>
             )}
-            {page === 'export' && <ExportView dataset={dataset} />}
           </div>
         </main>
       </div>

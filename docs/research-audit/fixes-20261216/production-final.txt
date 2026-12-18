@@ -1,0 +1,31 @@
+﻿configured, paused, resumed, stopped after commit
+reloaded, restored, completed, downloaded exp_a6e8e58c-9ace-4a98-ad79-7115eaca4ad9-3.zip
+Section
+Overview
+Experiment Designer
+Runner Console
+Match Analytics
+Adaptation Curves
+GA Evolution
+PSO Swarm
+Formations
+Scalability & Timing
+Statistical Tests
+Battle Inspector
+Verification Suite
+Run History
+Export Data
+Research Lab / Match Analytics
+
+Preview of saved checkpoint 3 · exp_a6e8e58c-9ace-4a98-ad79-7115eaca4ad9 · custom
+
+Primary held-out rates by reached Year
+
+6 rows · first 100 shown · — means undefined
+
+controller	measure	wins	total	rate
+rule_based	MWR	3	4	0.75
+rule_based	YWR 1	2	4	0.5
+rule_based	YWR 2
+loaded all saved matches
+invalid launch blocked and failure exported after reload

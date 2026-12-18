@@ -1,3 +1,4 @@
+import {researchSource} from './scripts/research-source.mjs';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { existsSync } from 'node:fs';
@@ -34,6 +35,7 @@ function checkComputationBoundary(): Plugin {
 
 export default defineConfig(() => {
   return {
+    define: { __RESEARCH_SOURCE__: JSON.stringify(researchSource()) },
     plugins: [
       react(),
       tailwindcss(),

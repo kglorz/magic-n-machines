@@ -1,160 +1,83 @@
 import {
-  clonePSOProfile,
   COMBAT_RULES_VERSION,
   computeTeamSynergyRanks,
   getDefaultPSOProfile,
+  clonePSOProfile,
 } from '../../game/engine/classes';
-import { TACTICAL_POLICY_VERSION, type CombatControllers } from '../../game/engine/combat/controllerPolicy';
-import {
-  cloneFormation,
-  getBattleValorReward,
-  getInvestedValor,
-  getSpaceCapForYear,
-} from '../../game/engine/economy';
-import { runGeneticAlgorithm, type GAResearchGenerationTrace } from '../../game/engine/ga';
+import { TACTICAL_POLICY_VERSION } from '../../game/engine/combat/controllerPolicy';
+import { getInvestedValor, cloneFormation, getSpaceCapForYear } from '../../game/engine/economy';
 import { BATTLEFIELD_CONFIG } from '../../game/engine/hex';
-import { evaluateEpochIntelligence } from '../../game/engine/optimization/epochValidation';
-import { synergyFormation } from '../../game/engine/optimization/formationOperators';
-import { applyGAPolicy, initialPolicy } from '../../game/engine/optimization/intelligencePolicy';
-import {
-  BENCHMARK_VERSION,
-  FITNESS_VERSION,
-  type IntelligencePolicy,
-  type IntelligenceUpdate,
-} from '../../game/engine/optimization/intelligenceTypes';
-import { runSharedPSO, type PSOResearchIterationTrace } from '../../game/engine/optimization/sharedPso';
-import {
-  recoverSharedTacticalMemory,
-  sharedBattleInputs,
-  tacticalProfileIdentity,
-  type SharedTacticalMemory,
-} from '../../game/engine/optimization/sharedTacticalMemory';
-import { SEARCH_VERSION } from '../../game/engine/optimization/shared';
-import { uniqueBattleRecords } from '../../game/engine/optimization/strategy';
-import { SeededRNG } from '../../game/engine/rng';
 import { runBattleSimulation } from '../../game/engine/simulator';
-import type {
-  BattleResult,
-  ClassPSOProfile,
-  PlacedUnit,
-  Team,
-  YearLog,
-} from '../../game/engine/types';
+import type { BattleResult, YearLog } from '../../game/engine/types';
 import {
   CONTROLLER_META,
-  type AdaptationBranchId,
-  type AdaptationEpochSnapshot,
-  type ControllerConfigId,
   type ControllerRunState,
   type CustomOpponentStrategy,
-  type ExperimentCheckpoint,
   type ExperimentConfig,
   type ExperimentRecord,
-  type GAGenerationRecord,
+  type ExperimentCheckpoint,
   type LiveRunnerStats,
+  type YearBattleRecord,
   type MatchRecord,
   type MatchScoreCode,
-  type OpponentStrategyId,
-  type PSOIterationRecord,
-  type YearBattleRecord,
 } from '../core/types';
-import { generateOpponentFormation, resolveScheduledStrategy } from '../opponents/strategies';
+import { assertArmy, freeze, manifest, seedFor, fixedArmy, protocol } from '../core/protocol';
+import { validateExperimentConfig } from '../core/presets';
+import { generateOpponentFormation } from '../opponents/strategies';
+import { checkpointProgress, type RunnerProgress } from './progress';
+import pilotTransition from './pilotTransition.json';
+import { prepare, type Evidence } from './prepare';
 
-export interface RunnerCallbacks {
-  onStats?: (stats: LiveRunnerStats) => void;
-  onBattle?: (battle: YearBattleRecord) => void;
-  onMatch?: (match: MatchRecord) => void;
-  onGAGeneration?: (record: GAGenerationRecord) => void;
-  onPSOIteration?: (record: PSOIterationRecord) => void;
-  onAdaptationSnapshot?: (snapshot: AdaptationEpochSnapshot) => void;
-  onVisualBattle?: (battle: BattleResult, label: string) => void;
-  onCheckpoint?: (checkpoint: ExperimentCheckpoint) => void;
-}
-
-export interface ExperimentRunOutput {
-  record: ExperimentRecord;
+export interface Rows extends Evidence {
   matches: MatchRecord[];
   battles: YearBattleRecord[];
-  gaGenerations: GAGenerationRecord[];
-  psoIterations: PSOIterationRecord[];
-  adaptationSnapshots: AdaptationEpochSnapshot[];
-  checkpoint?: ExperimentCheckpoint;
 }
-
-function yieldToMain(): Promise<void> {
-  return new Promise((resolve) => {
-    window.setTimeout(resolve, 0);
-  });
+export interface Part extends Rows {
+  record: ExperimentRecord;
+  checkpoint: ExperimentCheckpoint;
 }
-
-function createInitialControllerState(
-  controllerId: ControllerConfigId,
-  branchId: AdaptationBranchId,
-  config: ExperimentConfig
-): ControllerRunState {
-  const meta = CONTROLLER_META[controllerId];
+export interface RunnerCallbacks {
+  onProgress?: (progress: RunnerProgress) => void;
+  onStats?: (stats: LiveRunnerStats) => void;
+  commit?: (part: Part) => Promise<void>;
+  onCheckpoint?: (checkpoint: ExperimentCheckpoint) => void;
+}
+export function emptyStats(config: ExperimentConfig): LiveRunnerStats {
   return {
-    controllerId,
-    branchId,
-    trainingHistory: [],
-    intelligence: initialPolicy(config.difficulty, meta.gaEnabled ? 'progression' : 'baseline'),
-    sharedTactics: recoverSharedTacticalMemory(undefined),
-    previousFormationsByYear: {},
-    nextRngCounter: 1,
+    status: 'idle',
+    activeExperimentId: config.id,
+    activeExperimentName: config.name,
+    currentRun: 0,
+    totalRuns: config.independentRuns,
+    currentEpoch: 0,
+    totalEpochs: config.epochsPerRun,
+    currentYear: 1,
+    currentController: null,
+    completedRuns: 0,
+    completedEpochs: 0,
+    completedMatches: 0,
+    completedYearBattles: 0,
+    gaTrainingSimulations: 0,
+    psoTrainingSimulations: 0,
+    validationSimulations: 0,
+    observationSimulations: 0,
+    evaluationSimulations: 0,
+    failedSimulations: 0,
+    totalSimulatedBattles: 0,
+    elapsedMs: 0,
+    estimatedRemainingMs: null,
+    simulationsPerSecond: 0,
   };
 }
 
-function cloneControllerState(state: ControllerRunState, branchId: AdaptationBranchId): ControllerRunState {
-  return {
-    controllerId: state.controllerId,
-    branchId,
-    trainingHistory: state.trainingHistory.map((log) => ({
-      ...log,
-      playerFormation: cloneFormation(log.playerFormation),
-      aiFormation: cloneFormation(log.aiFormation),
-      playerWeights: clonePSOProfile(log.playerWeights),
-      aiWeights: clonePSOProfile(log.aiWeights),
-    })),
-    intelligence: structuredClone(state.intelligence),
-    sharedTactics: recoverSharedTacticalMemory(state.sharedTactics),
-    previousFormationsByYear: Object.fromEntries(
-      Object.entries(state.previousFormationsByYear).map(([k, v]) => [k, cloneFormation(v)])
-    ),
-    frozenPolicyByYear: state.frozenPolicyByYear ? structuredClone(state.frozenPolicyByYear) : undefined,
-    nextRngCounter: state.nextRngCounter,
-  };
-}
-
-function resolveControllersForBattle(
-  controllerId: ControllerConfigId,
-  config: ExperimentConfig
-): CombatControllers {
-  const meta = CONTROLLER_META[controllerId];
-  return {
-    player: config.opponentController,
-    ai: meta.psoEnabled ? 'advanced' : 'basic',
-  };
-}
-
-function resolveMatchScoreCode(aiWins: number, playerWins: number): MatchScoreCode {
-  const key = `${aiWins}-${playerWins}`;
-  if (key === '3-0' || key === '3-1' || key === '3-2' || key === '2-3' || key === '1-3' || key === '0-3') {
-    return key;
-  }
-  return aiWins > playerWins ? '3-2' : '2-3';
-}
-
-function toYearLog(
-  battle: YearBattleRecord,
-  result: BattleResult
-): YearLog {
+function toYearLog(battle: YearBattleRecord, result: BattleResult): YearLog {
   return {
     battleId: battle.id,
     combatPolicy: result.combatPolicy,
     epoch: battle.epoch,
     year: battle.year,
     playerFaction: 'magic',
-    recordedAt: Date.now(),
+    recordedAt: battle.epoch * 10 + battle.year,
     budget: {
       armyCapacity: battle.armySizeCondition ?? getSpaceCapForYear(battle.year),
       playerValor: battle.playerValorBudget,
@@ -183,824 +106,435 @@ function toYearLog(
   };
 }
 
+export function score(winners: string[]): MatchScoreCode | undefined {
+  let a = 0,
+    p = 0;
+  for (const w of winners) {
+    if (a === 3 || p === 3 || !['ai', 'player'].includes(w)) throw Error('Illegal progression');
+    if (w === 'ai') a++;
+    else p++;
+  }
+  if (a === 3 || p === 3) return (a + '-' + p) as MatchScoreCode;
+}
+const fresh = (): ControllerRunState => ({ history: [], deployed: {}, memory: {} });
+const yieldTurn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 export class ExperimentRunnerController {
+  private running = false;
   private paused = false;
   private stopped = false;
-
-  pause(): void {
+  pause() {
     this.paused = true;
   }
-
-  resume(): void {
+  resume() {
     this.paused = false;
   }
-
-  stop(): void {
+  stop() {
     this.stopped = true;
-    this.paused = false;
+    this.resume();
   }
-
-  isPaused(): boolean {
+  isPaused() {
     return this.paused;
   }
-
-  isStopped(): boolean {
+  isStopped() {
     return this.stopped;
   }
-
-  async waitIfPaused(onPausedTick?: () => void): Promise<boolean> {
-    while (this.paused && !this.stopped) {
-      onPausedTick?.();
-      await new Promise((r) => window.setTimeout(r, 80));
-    }
-    return !this.stopped;
-  }
-
   async run(
-    config: ExperimentConfig,
-    customStrategies: readonly CustomOpponentStrategy[],
-    callbacks: RunnerCallbacks = {},
-    resumeCheckpoint?: ExperimentCheckpoint
-  ): Promise<ExperimentRunOutput> {
-    this.paused = false;
-    this.stopped = false;
-
-    const startTime = performance.now();
-    const priorElapsed = resumeCheckpoint?.liveStats.elapsedMs ?? 0;
-
-    const matches: MatchRecord[] = [];
-    const battles: YearBattleRecord[] = [];
-    const gaGenerations: GAGenerationRecord[] = [];
-    const psoIterations: PSOIterationRecord[] = [];
-    const adaptationSnapshots: AdaptationEpochSnapshot[] = [];
-
-    const controllerStates: Record<ControllerConfigId, ControllerRunState> = resumeCheckpoint
-      ? (structuredClone(resumeCheckpoint.controllerStates) as Record<ControllerConfigId, ControllerRunState>)
-      : ({
-          rule_based: createInitialControllerState('rule_based', 'adaptive', config),
-          ga_only: createInitialControllerState('ga_only', 'adaptive', config),
-          pso_only: createInitialControllerState('pso_only', 'adaptive', config),
-          ga_pso: createInitialControllerState('ga_pso', 'adaptive', config),
-        } as Record<ControllerConfigId, ControllerRunState>);
-
-    const branchStates: Record<string, { frozen?: ControllerRunState; previous_history?: ControllerRunState }> =
-      resumeCheckpoint?.branchStates ? structuredClone(resumeCheckpoint.branchStates) : {};
-
-    const stats: LiveRunnerStats = resumeCheckpoint
-      ? { ...resumeCheckpoint.liveStats, status: 'running' }
-      : {
-          status: 'running',
-          activeExperimentId: config.id,
-          activeExperimentName: config.name,
-          currentRun: 1,
-          totalRuns: config.independentRuns,
-          currentEpoch: 1,
-          totalEpochs: config.epochsPerRun,
-          currentYear: 1,
-          currentController: config.controllers[0] ?? null,
-          completedRuns: 0,
-          completedEpochs: 0,
-          completedMatches: 0,
-          completedYearBattles: 0,
-          gaTrainingSimulations: 0,
-          psoTrainingSimulations: 0,
-          validationSimulations: 0,
-          observationSimulations: 0,
-          evaluationSimulations: 0,
-          failedSimulations: 0,
-          totalSimulatedBattles: 0,
-          elapsedMs: 0,
-          estimatedRemainingMs: null,
-          simulationsPerSecond: 0,
-        };
-
-    const totalWorkEpochs = config.independentRuns * config.epochsPerRun;
-    const updatePerf = () => {
-      const elapsed = priorElapsed + (performance.now() - startTime);
-      stats.elapsedMs = Math.round(elapsed);
-      stats.simulationsPerSecond = elapsed > 10 ? (stats.totalSimulatedBattles * 1000) / elapsed : 0;
-      const doneFraction = totalWorkEpochs > 0 ? stats.completedEpochs / totalWorkEpochs : 0;
-      stats.estimatedRemainingMs =
-        doneFraction > 0.01 ? Math.round((elapsed / doneFraction) * (1 - doneFraction)) : null;
-      callbacks.onStats?.({ ...stats });
+    input: ExperimentConfig,
+    custom: readonly CustomOpponentStrategy[] = [],
+    cb: RunnerCallbacks = {},
+    resume?: ExperimentCheckpoint,
+  ) {
+    if (this.running) throw Error('Already running');
+    const errors = validateExperimentConfig(input, [...custom]);
+    if (errors.length) throw Error(errors.join(' '));
+    const current = manifest(input, [...custom]);
+    const m = resume ? freeze(structuredClone(resume.manifest)) : current,
+      c = m.config;
+    // Allow only the audited pilot's exact runtime transition. Preserve its creation
+    // manifest and stamp each new partition with the actual execution source.
+    const compatiblePilot =
+      c.classification === 'pilot' &&
+      m.source.runtime === pilotTransition.from &&
+      current.source.runtime === pilotTransition.to;
+    if (
+      resume &&
+      ((current.source.runtime !== m.source.runtime && !compatiblePilot) ||
+        JSON.stringify({ ...current, source: m.source }) !== JSON.stringify(m))
+    )
+      throw Error('Runtime source or protocol mismatch');
+    if (
+      resume &&
+      (resume.experimentId !== c.id ||
+        !Number.isInteger(resume.cursor) ||
+        resume.cursor < 1 ||
+        resume.cursor !== resume.liveStats.completedEpochs ||
+        resume.cursor !== c.epochsPerRun * (resume.runIndex - 1) + resume.epochIndex ||
+        resume.cursor >= c.epochsPerRun * c.independentRuns)
+    )
+      throw Error('Invalid resume cursor');
+    const start = performance.now(),
+      prior = resume?.liveStats.elapsedMs ?? 0;
+    let pausedMs = 0;
+    const elapsed = () => prior + performance.now() - start - pausedMs;
+    const total = c.independentRuns * c.epochsPerRun;
+    let cp: ExperimentCheckpoint = resume ?? {
+      experimentId: c.id,
+      manifest: m,
+      updatedAt: Date.now(),
+      cursor: 0,
+      runIndex: 1,
+      epochIndex: 1,
+      controllerStates: {},
+      branchStates: {},
+      liveStats: emptyStats(c),
     };
-
-    const executeSingleYearBattle = (params: {
-      runIndex: number;
-      epoch: number;
-      year: number;
-      evalIndex: number;
-      state: ControllerRunState;
-      epochLogs: YearLog[];
-      strategyId: OpponentStrategyId;
-      battleKind: YearBattleRecord['battleKind'];
-      spaceCap: number;
-      playerValorBudget: number;
-      aiValorBudget: number;
-      allowUpgrades: boolean;
-      seed: number;
-      freezePolicy?: boolean;
-      armySizeCondition?: number;
-    }): { battle: YearBattleRecord; result: BattleResult; yearLog: YearLog } => {
-      const {
-        runIndex, epoch, year, evalIndex, state, epochLogs, strategyId, battleKind,
-        spaceCap, playerValorBudget, aiValorBudget, allowUpgrades, seed, freezePolicy, armySizeCondition,
-      } = params;
-      const meta = CONTROLLER_META[state.controllerId];
-      const prepStart = performance.now();
-
-      const playerFormation = generateOpponentFormation({
-        strategyId,
-        year,
-        spaceCap,
-        valorCap: playerValorBudget,
-        variantSeed: seed + epoch * 31 + year * 7,
-        team: 'player',
-        allowUpgrades,
-        customStrategies,
-      });
-
-      const isOverclock = year === 5;
-      const tacticalMem = recoverSharedTacticalMemory(state.sharedTactics);
-      let activeWeights: ClassPSOProfile = meta.psoEnabled
-        ? clonePSOProfile(tacticalMem.incumbent)
-        : getDefaultPSOProfile();
-
-      const controllers = resolveControllersForBattle(state.controllerId, config);
-      const defaultWeights = getDefaultPSOProfile();
-
-      let aiFormation: PlacedUnit[] = [];
-      let gaBattlesConsumed = 0;
-      let gaExecutionMs = 0;
-      let gaGenerationsCount = 0;
-      let gaAcceptedChange = false;
-      let gaBudget = state.controllerId === 'ga_only' ? config.budget.gaOnlyGa : config.budget.gaPsoGa;
-
-      if (freezePolicy && state.frozenPolicyByYear?.[year]) {
-        const frozenEntry = state.frozenPolicyByYear[year];
-        aiFormation = cloneFormation(frozenEntry.formation);
-        activeWeights = clonePSOProfile(frozenEntry.weights);
-      } else {
-        const gaStart = performance.now();
-        if (meta.gaEnabled) {
-          const strategy = applyGAPolicy(state.intelligence, state.trainingHistory);
-          const gaTraces: GAResearchGenerationTrace[] = [];
-          const gaResult = runGeneticAlgorithm({
-            ...strategy,
-            controllers,
-            aiWeights: activeWeights,
-            fixedOpponentWeights: defaultWeights,
-            epoch,
-            year,
-            spaceCap,
-            difficulty: config.difficulty,
-            currentEpochLogs: epochLogs,
-            valorCap: aiValorBudget,
-            opponentValorCap: playerValorBudget,
-            seed: seed + 1009,
-            deterministicSearch: config.gaParams.deterministicSearch,
-            maxBattles: gaBudget,
-            researchOverrides: {
-              populationSize: config.gaParams.populationSizeOverride,
-              generations: config.gaParams.generationsOverride,
-              mutationRate: config.gaParams.mutationRate,
-              crossoverRate: config.gaParams.crossoverRate,
-            },
-            researchTrace: {
-              onGeneration: (tr) => gaTraces.push(tr),
-            },
-          });
-          aiFormation = cloneFormation(gaResult.formation);
-          gaBattlesConsumed = gaResult.battlesSimulated;
-          gaExecutionMs = performance.now() - gaStart;
-          gaGenerationsCount = gaTraces.length;
-          gaAcceptedChange =
-            JSON.stringify(aiFormation) !== JSON.stringify(state.previousFormationsByYear[year] ?? []);
-          stats.gaTrainingSimulations += gaBattlesConsumed;
-          stats.totalSimulatedBattles += gaBattlesConsumed;
-
-          for (const tr of gaTraces) {
-            const genRec: GAGenerationRecord = {
-              id: `${config.id}_ga_r${runIndex}_e${epoch}_y${year}_${state.controllerId}_${state.branchId}_g${tr.generation}`,
-              experimentId: config.id,
-              runIndex,
-              epoch,
-              year,
-              controllerId: state.controllerId,
-              branchId: state.branchId,
-              generation: tr.generation,
-              populationSize: tr.populationSize,
-              bestFitness: tr.bestFitness,
-              meanFitness: tr.meanFitness,
-              worstFitness: tr.worstFitness,
-              fitnessStdDev: tr.fitnessStdDev,
-              mutationRate: tr.mutationRate,
-              crossoverRate: tr.crossoverRate,
-              selectionMethod: tr.selectionMethod,
-              compositionDiversity: tr.compositionDiversity,
-              formationDiversity: tr.formationDiversity,
-              candidateEvaluations: tr.candidateEvaluations,
-              repairedFormations: tr.repairedFormations,
-              rejectedFormations: tr.rejectedFormations,
-              incumbentFitness: null,
-              challengerFitness: tr.bestFitness,
-              validationStatus:
-                tr.generation === gaTraces[gaTraces.length - 1]?.generation
-                  ? gaAcceptedChange ? 'accepted' : 'retained'
-                  : 'not_run',
-              acceptedFormationChange: gaAcceptedChange,
-              executionMs: tr.executionMs,
-              battlesSimulated: tr.battlesSimulated,
-              topCandidates: tr.topCandidates.map((cand, idx) => ({
-                id: `cand_${idx}`,
-                classes: cand.units.map((u) => u.classId),
-                tiers: cand.units.map((u) => u.tier),
-                hexes: cand.units.map((u) => ({ q: u.q, r: u.r })),
-                units: cloneFormation(cand.units),
-                resourceCost: getInvestedValor(cand.units),
-                activatedSynergies: computeTeamSynergyRanks(cand.units),
-                fitness: cand.fitness,
-                winRate: cand.winRate,
-                source: cand.source,
-              })),
-            };
-            gaGenerations.push(genRec);
-            callbacks.onGAGeneration?.(genRec);
-          }
-        } else {
-          // Rule-Based or PSO-Only: deterministic formation without GA search
-          const detRng = new SeededRNG(seed + year * 41 + 17);
-          aiFormation = synergyFormation(spaceCap, aiValorBudget, detRng, (year + epoch) % 5);
-          gaExecutionMs = performance.now() - gaStart;
-        }
-
-        state.previousFormationsByYear[year] = cloneFormation(aiFormation);
-      }
-
-      let psoBattlesConsumed = 0;
-      let validationBattlesConsumed = 0;
-      let psoExecutionMs = 0;
-      let validationMs = 0;
-      let psoIterationsCount = 0;
-      let psoAcceptedUpdate = false;
-
-      if (!freezePolicy && meta.psoEnabled) {
-        const psoBudget = state.controllerId === 'pso_only' ? config.budget.psoOnlyPso : config.budget.gaPsoPso;
-        const psoTraces: PSOResearchIterationTrace[] = [];
-        const psoStart = performance.now();
-        const application = { enabled: true, applyTo: { player: false, ai: true } };
-        const psoResult = runSharedPSO({
-          playerFormation,
-          aiFormation,
-          isOverclock,
-          seed: seed + 313,
-          difficulty: config.difficulty,
-          epoch,
-          year,
-          application,
-          memory: tacticalMem,
-          history: [...state.trainingHistory, ...epochLogs].slice(-24),
-          historicalLearning: true,
-          deterministicSearch: config.psoParams.deterministicSearch,
-          maxBattles: psoBudget + config.budget.validationReserve,
-          persistentBudgetMs: 250,
-          researchOverrides: {
-            swarmSize: config.psoParams.swarmSizeOverride,
-            iterations: config.psoParams.iterationsOverride,
-            inertiaStart: config.psoParams.inertiaStart,
-            inertiaEnd: config.psoParams.inertiaEnd,
-            cognitiveCoeff: config.psoParams.cognitiveCoeff,
-            socialCoeff: config.psoParams.socialCoeff,
-          },
-          researchTrace: {
-            onIteration: (tr) => psoTraces.push(tr),
-          },
-        });
-        psoExecutionMs = performance.now() - psoStart;
-        validationMs = psoResult.shared.validationMs;
-        validationBattlesConsumed =
-          (psoResult.shared.matchValidation?.battles ?? 0) +
-          (psoResult.shared.persistentValidation?.battles ?? 0);
-        psoBattlesConsumed = Math.max(0, psoResult.battlesSimulated - validationBattlesConsumed);
-        psoIterationsCount = psoTraces.length;
-        psoAcceptedUpdate = tacticalProfileIdentity(psoResult.sharedProfile) !== tacticalProfileIdentity(tacticalMem.incumbent);
-
-        activeWeights = clonePSOProfile(psoResult.sharedProfile);
-        state.sharedTactics = psoResult.sharedMemory;
-
-        stats.psoTrainingSimulations += psoBattlesConsumed;
-        stats.validationSimulations += validationBattlesConsumed;
-        stats.totalSimulatedBattles += psoResult.battlesSimulated;
-
-        for (const tr of psoTraces) {
-          const iterRec: PSOIterationRecord = {
-            id: `${config.id}_pso_r${runIndex}_e${epoch}_y${year}_${state.controllerId}_${state.branchId}_i${tr.iteration}`,
-            experimentId: config.id,
-            runIndex,
-            epoch,
-            year,
-            controllerId: state.controllerId,
-            branchId: state.branchId,
-            iteration: tr.iteration,
-            swarmSize: tr.swarmSize,
-            inertiaWeight: tr.inertiaWeight,
-            cognitiveCoeff: tr.cognitiveCoeff,
-            socialCoeff: tr.socialCoeff,
-            globalBestFitness: tr.globalBestFitness,
-            meanSwarmFitness: tr.meanSwarmFitness,
-            swarmDiversity: tr.swarmDiversity,
-            activeClasses: tr.activeClasses,
-            parameterKeys: [],
-            bestProfile: clonePSOProfile(tr.bestProfile),
-            previousProfile: clonePSOProfile(tr.previousProfile),
-            particles: tr.particles,
-            validationStatus:
-              tr.iteration === psoTraces[psoTraces.length - 1]?.iteration
-                ? (psoResult.shared.matchValidation?.status ?? 'not_run')
-                : 'not_run',
-            acceptedUpdate: psoAcceptedUpdate,
-            executionMs: tr.executionMs,
-            battlesSimulated: tr.battlesSimulated,
-          };
-          psoIterations.push(iterRec);
-          callbacks.onPSOIteration?.(iterRec);
-        }
-      }
-
-      const preparationMs = performance.now() - prepStart;
-      const battleInputs = sharedBattleInputs(activeWeights, {
-        enabled: meta.psoEnabled,
-        applyTo: { player: false, ai: true },
-      });
-
-      const simStart = performance.now();
-      const recordFull = config.executionMode === 'visual' || config.loggingLevel === 'FULL_TRACE';
-      const result = runBattleSimulation({
-        playerFormation,
-        aiFormation,
-        playerWeights: defaultWeights,
-        aiWeights: battleInputs.aiWeights,
-        controllers,
-        seed,
-        isOverclock,
-        recordSnapshots: recordFull,
-        recordLogs: recordFull,
-        recordTelemetry: config.loggingLevel !== 'SUMMARY',
-        recordResearch: config.loggingLevel === 'DETAILED' || config.loggingLevel === 'FULL_TRACE',
-        playerFaction: 'magic',
-      });
-      const combatSimulationMs = performance.now() - simStart;
-
-      stats.totalSimulatedBattles += 1;
-      stats.completedYearBattles += 1;
-      if (battleKind === 'observation') stats.observationSimulations += 1;
-      else stats.evaluationSimulations += 1;
-
-      const battleId = `${config.id}_r${runIndex}_e${epoch}_y${year}_k${evalIndex}_${state.controllerId}_${state.branchId}`;
-      const battle: YearBattleRecord = {
-        id: battleId,
-        experimentId: config.id,
-        runIndex,
-        epoch,
-        year,
-        evalIndex,
-        controllerId: state.controllerId,
-        branchId: state.branchId,
-        opponentStrategyId: strategyId,
-        battleKind,
-        armySizeCondition,
-        seed,
-        controllers,
-        playerFormation,
-        aiFormation,
-        playerWeights: defaultWeights,
-        aiWeights: clonePSOProfile(battleInputs.aiWeights),
-        activeSynergies: {
-          player: computeTeamSynergyRanks(playerFormation),
-          ai: computeTeamSynergyRanks(aiFormation),
-        },
-        winner: result.winner,
-        aiWon: result.winner === 'ai',
-        ticks: result.ticks,
-        durationMs: result.durationMs,
-        enteredSuddenDeath: result.telemetry?.enteredSuddenDeath ?? result.durationMs > 30000,
-        playerRemainingHpPct: result.playerRemainingHpPct,
-        aiRemainingHpPct: result.aiRemainingHpPct,
-        playerSurvivors: result.playerSurvivors,
-        aiSurvivors: result.aiSurvivors,
-        playerTotalDamage: result.playerTotalDamage,
-        aiTotalDamage: result.aiTotalDamage,
-        playerValorBudget,
-        aiValorBudget,
-        aiValorSpent: getInvestedValor(aiFormation),
-        gaBattlesConsumed,
-        psoBattlesConsumed,
-        validationBattlesConsumed,
-        gaExecutionMs,
-        psoExecutionMs,
-        validationMs,
-        formationSelectionMs: gaExecutionMs,
-        preparationMs,
-        combatSimulationMs,
-        telemetry: config.loggingLevel !== 'SUMMARY' ? result.telemetry : undefined,
-        fullTraceResult: config.loggingLevel === 'FULL_TRACE' || config.executionMode === 'visual' ? result : undefined,
-        gaGenerationsCount,
-        psoIterationsCount,
-        gaAcceptedChange,
-        psoAcceptedUpdate,
-        memoryAfter: {
-          intelligenceRevision: state.intelligence.revision,
-          tacticalRevision: state.sharedTactics.revision,
-        },
-      };
-
-      const yearLog = toYearLog(battle, result);
-      battles.push(battle);
-      callbacks.onBattle?.(battle);
-      if (config.executionMode === 'visual') {
-        callbacks.onVisualBattle?.(
-          result,
-          `${CONTROLLER_META[state.controllerId].shortLabel} · Run ${runIndex} · E${epoch} Y${year}`
-        );
-      }
-
-      return { battle, result, yearLog };
-    };
-
-    const runBo5Match = async (
-      runIndex: number,
-      epoch: number,
-      state: ControllerRunState,
-      strategyId: OpponentStrategyId,
-      freezePolicy = false
-    ): Promise<MatchRecord> => {
-      let playerWins = 0;
-      let aiWins = 0;
-      let playerValor = 0;
-      let aiValor = 0;
-      const yearResults: (Team | null)[] = [null, null, null, null, null];
-      const yearBattleIds: (string | null)[] = [null, null, null, null, null];
-      const epochLogs: YearLog[] = [];
-      let totalGaBattles = 0;
-      let totalPsoBattles = 0;
-      let totalValidationBattles = 0;
-      let totalPreparationMs = 0;
-      let totalCombatMs = 0;
-      let totalGaMs = 0;
-      let totalPsoMs = 0;
-
-      for (let year = 1; year <= 5; year++) {
-        if (!(await this.waitIfPaused(updatePerf))) break;
-        stats.currentYear = year;
-        const spaceCap = getSpaceCapForYear(year);
-        const seed = config.baseSeed + runIndex * 100_000 + epoch * 1000 + year * 77;
-        const { battle, yearLog } = executeSingleYearBattle({
-          runIndex,
-          epoch,
-          year,
-          evalIndex: 0,
-          state,
-          epochLogs,
-          strategyId,
-          battleKind: 'gameplay',
-          spaceCap,
-          playerValorBudget: playerValor,
-          aiValorBudget: aiValor,
-          allowUpgrades: true,
-          seed,
-          freezePolicy,
-        });
-
-        epochLogs.push(yearLog);
-        yearResults[year - 1] = battle.winner;
-        yearBattleIds[year - 1] = battle.id;
-
-        if (battle.aiWon) aiWins++;
-        else playerWins++;
-
-        playerValor += getBattleValorReward(year, !battle.aiWon);
-        aiValor += getBattleValorReward(year, battle.aiWon);
-
-        totalGaBattles += battle.gaBattlesConsumed;
-        totalPsoBattles += battle.psoBattlesConsumed;
-        totalValidationBattles += battle.validationBattlesConsumed;
-        totalPreparationMs += battle.preparationMs;
-        totalCombatMs += battle.combatSimulationMs;
-        totalGaMs += battle.gaExecutionMs;
-        totalPsoMs += battle.psoExecutionMs;
-
-        updatePerf();
-        await yieldToMain();
-
-        if (playerWins >= 3 || aiWins >= 3) break;
-      }
-
-      if (!freezePolicy) {
-        if (CONTROLLER_META[state.controllerId].gaEnabled && epochLogs.length > 0) {
-          const update: IntelligenceUpdate = evaluateEpochIntelligence({
-            tacticalProfile: state.sharedTactics.incumbent,
-            history: state.trainingHistory,
-            epochLogs,
-            sourceEpoch: epoch,
-            incumbent: state.intelligence,
-            difficulty: config.difficulty,
-            now: Date.now(),
-            budgetMs: 250,
-            maxBattles: Math.max(12, config.budget.validationReserve),
-            deterministicSearch: config.gaParams.deterministicSearch,
-          });
-          if (update.decision.status === 'accepted') {
-            state.intelligence = update.policy;
-          }
-          stats.validationSimulations += update.decision.simulations;
-          stats.totalSimulatedBattles += update.decision.simulations;
-        }
-        state.trainingHistory = uniqueBattleRecords([...state.trainingHistory, ...epochLogs]).slice(-80);
-      }
-
-      const matchWinner: Team = aiWins >= playerWins ? 'ai' : 'player';
-      const match: MatchRecord = {
-        id: `${config.id}_m_r${runIndex}_e${epoch}_${state.controllerId}_${state.branchId}`,
-        experimentId: config.id,
-        runIndex,
-        epoch,
-        controllerId: state.controllerId,
-        branchId: state.branchId,
-        opponentStrategyId: strategyId,
-        complete: !this.stopped,
-        aiWins,
-        playerWins,
-        winner: matchWinner,
-        aiWonMatch: matchWinner === 'ai',
-        scoreCode: resolveMatchScoreCode(aiWins, playerWins),
-        yearsPlayed: yearResults.filter(Boolean).length,
-        yearResults,
-        yearBattleIds,
-        totalGaBattles,
-        totalPsoBattles,
-        totalValidationBattles,
-        totalPreparationMs,
-        totalCombatMs,
-        totalGaMs,
-        totalPsoMs,
-        createdAt: Date.now(),
-      };
-      matches.push(match);
-      stats.completedMatches += 1;
-      callbacks.onMatch?.(match);
-      return match;
-    };
-
-    const startRun = resumeCheckpoint ? resumeCheckpoint.runIndex : 1;
-    const startEpoch = resumeCheckpoint ? resumeCheckpoint.epochIndex : 1;
-
-    for (let runIndex = startRun; runIndex <= config.independentRuns; runIndex++) {
-      if (this.stopped) break;
-      stats.currentRun = runIndex;
-
-      if (runIndex > startRun) {
-        for (const cid of config.controllers) {
-          controllerStates[cid] = createInitialControllerState(cid, 'adaptive', config);
-          delete branchStates[`${runIndex}_${cid}`];
-        }
-      }
-
-      let prevBlockIndex = -1;
-      const initialEpochForRun = runIndex === startRun ? startEpoch : 1;
-
-      for (let epoch = initialEpochForRun; epoch <= config.epochsPerRun; epoch++) {
-        if (!(await this.waitIfPaused(updatePerf))) break;
-        stats.currentEpoch = epoch;
-
-        const scheduled =
-          config.experimentType === 'B_adaptive' || config.experimentType === 'pilot'
-            ? resolveScheduledStrategy(epoch, config.opponentStrategy, config.switchingSchedule)
-            : { strategyId: config.opponentStrategy, blockIndex: 0 };
-
-        const isSwitchPoint =
-          (config.experimentType === 'B_adaptive' || config.experimentType === 'pilot') &&
-          epoch > 1 &&
-          prevBlockIndex !== -1 &&
-          scheduled.blockIndex !== prevBlockIndex;
-        const isImmediatePostSwitch =
-          (config.experimentType === 'B_adaptive' || config.experimentType === 'pilot') &&
-          epoch > 1 &&
-          scheduled.blockIndex > 0 &&
-          epoch === config.switchingSchedule[scheduled.blockIndex]?.startEpoch;
-
-        for (const cid of config.controllers) {
-          if (!(await this.waitIfPaused(updatePerf))) break;
-          stats.currentController = cid;
-          const adaptiveState = controllerStates[cid];
-
-          if (config.experimentType === 'C_year_specific') {
-            for (const year of config.yearConditions) {
-              if (!(await this.waitIfPaused(updatePerf))) break;
-              stats.currentYear = year;
-              const spaceCap = getSpaceCapForYear(year);
-              const valorCap = (year - 1) * 2;
-              const obsSeed = config.baseSeed + runIndex * 100_000 + epoch * 1000 + year * 31;
-              const { yearLog } = executeSingleYearBattle({
-                runIndex,
-                epoch,
-                year,
-                evalIndex: 0,
-                state: adaptiveState,
-                epochLogs: [],
-                strategyId: scheduled.strategyId,
-                battleKind: 'observation',
-                spaceCap,
-                playerValorBudget: valorCap,
-                aiValorBudget: valorCap,
-                allowUpgrades: true,
-                seed: obsSeed,
-              });
-              adaptiveState.trainingHistory = [...adaptiveState.trainingHistory, yearLog].slice(-80);
-              for (let ev = 1; ev <= config.evaluationMatchesPerEpoch; ev++) {
-                if (!(await this.waitIfPaused(updatePerf))) break;
-                executeSingleYearBattle({
-                  runIndex,
-                  epoch,
-                  year,
-                  evalIndex: ev,
-                  state: adaptiveState,
-                  epochLogs: [],
-                  strategyId: scheduled.strategyId,
-                  battleKind: 'heldout_eval',
-                  spaceCap,
-                  playerValorBudget: valorCap,
-                  aiValorBudget: valorCap,
-                  allowUpgrades: true,
-                  seed: obsSeed + ev * 193,
-                });
-                updatePerf();
-                await yieldToMain();
-              }
-            }
-          } else if (config.experimentType === 'D_scalability') {
-            for (const armySize of config.scalabilityArmySizes) {
-              if (!(await this.waitIfPaused(updatePerf))) break;
-              stats.currentYear = 5;
-              const seed = config.baseSeed + runIndex * 100_000 + epoch * 1000 + armySize * 53;
-              executeSingleYearBattle({
-                runIndex,
-                epoch,
-                year: 5,
-                evalIndex: armySize,
-                state: adaptiveState,
-                epochLogs: [],
-                strategyId: scheduled.strategyId,
-                battleKind: 'scalability',
-                spaceCap: armySize,
-                playerValorBudget: 0,
-                aiValorBudget: 0,
-                allowUpgrades: false,
-                seed,
-                armySizeCondition: armySize,
-              });
-              updatePerf();
-              await yieldToMain();
-            }
-          } else {
-            // Best-of-5 campaign match (A_competitive, B_adaptive, pilot, custom)
-            if ((config.experimentType === 'B_adaptive' || config.experimentType === 'pilot') && isSwitchPoint) {
-              const key = `${runIndex}_${cid}`;
-              const frozenState = cloneControllerState(adaptiveState, 'frozen');
-              frozenState.frozenPolicyByYear = {};
-              for (let y = 1; y <= 5; y++) {
-                const form = adaptiveState.previousFormationsByYear[y];
-                if (form) {
-                  frozenState.frozenPolicyByYear[y] = {
-                    formation: cloneFormation(form),
-                    weights: clonePSOProfile(adaptiveState.sharedTactics.incumbent),
-                    intelligence: structuredClone(adaptiveState.intelligence),
-                    sharedTactics: recoverSharedTacticalMemory(adaptiveState.sharedTactics),
-                  };
-                }
-              }
-              branchStates[key] = {
-                frozen: frozenState,
-                previous_history: cloneControllerState(adaptiveState, 'previous_history'),
-              };
-            }
-
-            const adaptiveMatch = await runBo5Match(runIndex, epoch, adaptiveState, scheduled.strategyId, false);
-
-            if (config.experimentType === 'B_adaptive' || config.experimentType === 'pilot') {
-              const key = `${runIndex}_${cid}`;
-              const bSet = branchStates[key];
-              let frozenWinRate = adaptiveMatch.aiWonMatch ? 1 : 0;
-              let prevHistoryWinRate = adaptiveMatch.aiWonMatch ? 1 : 0;
-              let frozenBattles = adaptiveMatch.yearsPlayed;
-              let prevBattles = adaptiveMatch.yearsPlayed;
-
-              if (bSet?.frozen) {
-                const fMatch = await runBo5Match(runIndex, epoch, bSet.frozen, scheduled.strategyId, true);
-                frozenWinRate = fMatch.aiWonMatch ? 1 : 0;
-                frozenBattles = fMatch.yearsPlayed;
-              }
-              if (bSet?.previous_history) {
-                const savedHistory = bSet.previous_history.trainingHistory;
-                const pMatch = await runBo5Match(runIndex, epoch, bSet.previous_history, scheduled.strategyId, false);
-                // Keep previous_history locked to pre-switch observations
-                bSet.previous_history.trainingHistory = savedHistory;
-                prevHistoryWinRate = pMatch.aiWonMatch ? 1 : 0;
-                prevBattles = pMatch.yearsPlayed;
-              }
-
-              const snap: AdaptationEpochSnapshot = {
-                id: `${config.id}_ad_r${runIndex}_e${epoch}_${cid}`,
-                experimentId: config.id,
-                runIndex,
-                epoch,
-                controllerId: cid,
-                opponentStrategyId: scheduled.strategyId,
-                switchBlockIndex: scheduled.blockIndex,
-                isSwitchPoint,
-                isImmediatePostSwitch,
-                adaptiveWinRate: adaptiveMatch.aiWonMatch ? 1 : 0,
-                frozenWinRate,
-                previousHistoryWinRate: prevHistoryWinRate,
-                adaptiveBattles: adaptiveMatch.yearsPlayed,
-                frozenBattles,
-                previousHistoryBattles: prevBattles,
-                previousAiFormation: adaptiveState.previousFormationsByYear[1] ?? [],
-                updatedAiFormation: adaptiveState.previousFormationsByYear[adaptiveMatch.yearsPlayed] ?? [],
-                observedOpponentFormation: [],
-                previousTacticalWeights: getDefaultPSOProfile(),
-                updatedTacticalWeights: clonePSOProfile(adaptiveState.sharedTactics.incumbent),
-                matchId: adaptiveMatch.id,
-              };
-              adaptationSnapshots.push(snap);
-              callbacks.onAdaptationSnapshot?.(snap);
-            }
-          }
-        }
-
-        prevBlockIndex = scheduled.blockIndex;
-        stats.completedEpochs += 1;
-        updatePerf();
-      }
-
-      if (!this.stopped) {
-        stats.completedRuns += 1;
-        if (runIndex % Math.max(1, config.checkpointFrequencyRuns) === 0) {
-          callbacks.onCheckpoint?.({
-            experimentId: config.id,
-            updatedAt: Date.now(),
-            runIndex: runIndex + 1,
-            epochIndex: 1,
-            controllerStates,
-            branchStates,
-            liveStats: { ...stats },
-          });
-        }
-      }
-    }
-
-    stats.status = this.stopped ? 'stopped' : 'completed';
-    stats.currentController = null;
-    updatePerf();
-
     const record: ExperimentRecord = {
-      id: config.id,
-      config,
-      status: this.stopped ? 'stopped' : 'completed',
-      createdAt: config.createdAt,
-      startedAt: Date.now() - stats.elapsedMs,
-      completedAt: Date.now(),
+      id: c.id,
+      manifest: m,
+      config: c,
+      status: 'running',
+      createdAt: c.createdAt,
+      startedAt: c.createdAt,
       engineVersion: COMBAT_RULES_VERSION,
       battlefieldVersion: BATTLEFIELD_CONFIG.version,
       tacticalPolicyVersion: TACTICAL_POLICY_VERSION,
       systemInfo: {
-        userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'node',
-        hardwareConcurrency: typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4,
-        executionMode: config.executionMode,
-        backend: `${BENCHMARK_VERSION} · ${FITNESS_VERSION} · search-v${SEARCH_VERSION}`,
+        userAgent: navigator.userAgent,
+        hardwareConcurrency: navigator.hardwareConcurrency,
+        executionMode: c.executionMode,
+        backend: protocol.backend,
       },
-      stats: { ...stats },
+      stats: cp.liveStats,
     };
+    const empty = (): Rows => ({
+      matches: [],
+      battles: [],
+      gaGenerations: [],
+      psoIterations: [],
+      searches: [],
+      trials: [],
+    });
+    const collected = empty();
+    this.running = true;
+    this.paused = this.stopped = false;
+    try {
+      if (c.experimentType === 'D_scalability') {
+        for (const size of c.scalabilityArmySizes)
+          runBattleSimulation({
+            aiFormation: fixedArmy(size, 0),
+            playerFormation: generateOpponentFormation({
+              strategyId: 'balanced',
+              spaceCap: size,
+              year: 5,
+              valorCap: 0,
+              team: 'player',
+              variantSeed: 0,
+            }),
+            seed: seedFor(c.baseSeed, 'warmup', size),
+            isOverclock: true,
+            recordSnapshots: false,
+            recordLogs: false,
+          });
+      }
+      while (cp.cursor < total && !this.stopped) {
+        const runIndex = Math.floor(cp.cursor / c.epochsPerRun) + 1,
+          epoch = (cp.cursor % c.epochsPerRun) + 1;
+        const { seed: runSeed, blocks } = m.assignments[runIndex - 1];
+        const block = blocks.findIndex((b) => epoch <= b.endEpoch);
+        const { strategyId, startEpoch } = blocks[block];
+        const controls = block > 0 && ['pilot', 'B_adaptive', 'custom'].includes(c.experimentType);
+        const scale = c.experimentType === 'D_scalability',
+          isolated = c.experimentType === 'C_year_specific';
+        const states = epoch === 1 ? {} : structuredClone(cp.controllerStates);
+        const branches = epoch === 1 ? {} : structuredClone(cp.branchStates);
+        const rows = empty(),
+          stats = {
+            ...cp.liveStats,
+            currentRun: runIndex,
+            currentEpoch: epoch,
+            status: 'running' as LiveRunnerStats['status'],
+          };
+        const progress = cb.onProgress
+          ? checkpointProgress(c, controls, stats, elapsed, cb.onProgress)
+          : undefined;
+        const rotation = (runIndex + epoch - 2) % c.controllers.length;
+        for (const condition of scale ? c.scalabilityArmySizes : isolated ? c.yearConditions : [0]) {
+          const root = [c.experimentType, c.budget.design, runSeed, epoch, condition] as const;
+          for (const controllerId of [...c.controllers.slice(rotation), ...c.controllers.slice(0, rotation)]) {
+            const key = controllerId + '/' + condition;
+            const base = freeze(states[key] ?? fresh());
+            const updating = structuredClone(base);
+            if (controls && epoch === startEpoch) branches[key] = structuredClone(base);
+            const locked = controls ? freeze(branches[key]) : base;
+            const copies = [
+              { role: 'observation' as const, branchId: 'adaptive' as const, evalIndex: 0 },
+              ...Array.from({ length: c.evaluationMatchesPerEpoch }, (_, i) => i + 1).flatMap((evalIndex) => [
+                ...(['adaptive', ...(controls ? ['frozen', 'previous_history'] : [])] as const).map(
+                  (branchId) => ({
+                    role: 'test' as const,
+                    evalIndex,
+                    branchId: branchId as MatchRecord['branchId'],
+                  }),
+                ),
+                ...(c.diagnostic && controllerId === 'rule_based'
+                  ? [{ role: 'diagnostic' as const, evalIndex, branchId: 'adaptive' as const }]
+                  : []),
+              ]),
+            ];
+            for (const { role, evalIndex, branchId } of copies) {
+              const source = branchId === 'adaptive' ? base : locked;
+              const caseKey = [...root, role === 'observation' ? 'observation' : 'test', evalIndex].join('/');
+              const id = [c.id, runIndex, epoch, condition, controllerId, branchId, role, evalIndex].join('/');
+              const common = {
+                experimentId: c.id,
+                runIndex,
+                epoch,
+                controllerId,
+                branchId,
+                role,
+                evalIndex,
+                block,
+              };
+              const played: YearBattleRecord[] = [];
+              for (const year of scale ? [5] : isolated ? [condition] : [1, 2, 3, 4, 5]) {
+                stats.currentYear = year;
+                stats.currentController = controllerId;
+                const wins = played.filter((b) => b.aiWon).length;
+                progress?.start(common, year, condition, wins, played.length - wins);
+                cb.onStats?.({ ...stats });
+                await yieldTurn();
+                const pauseStart = this.paused ? performance.now() : null;
+                while (this.paused && !this.stopped) {
+                  cb.onStats?.({ ...stats, status: 'paused' });
+                  await new Promise((r) => setTimeout(r, 100));
+                }
+                if (pauseStart !== null) pausedMs += performance.now() - pauseStart;
+                if (this.stopped) break;
+                const size = scale ? condition : year + 2,
+                  valor = scale ? 0 : c.valor[year - 1];
+                const yearId = id + '/' + year;
+                const controllers = {
+                  player: c.opponentController,
+                  ai:
+                    CONTROLLER_META[controllerId].psoEnabled || role === 'diagnostic'
+                      ? ('advanced' as const)
+                      : ('basic' as const),
+                };
+                const before = source.deployed[year] ?? {
+                  formation: fixedArmy(size, valor),
+                  weights: getDefaultPSOProfile(),
+                };
+                const prep = performance.now();
+                const selected = prepare(
+                  {
+                    controllerId,
+                    year,
+                    size,
+                    valor,
+                    epoch,
+                    runIndex,
+                    controllers,
+                    branchId,
+                    yearId,
+                    seed: seedFor(...root, 'optimizer', controllerId, role, evalIndex, year),
+                    state: structuredClone(source),
+                    settings: { budget: c.budget, ga: c.gaParams, pso: c.psoParams, difficulty: c.difficulty },
+                  },
+                  rows,
+                  progress?.trial,
+                );
+                const preparationMs = performance.now() - prep;
+                const { formation: aiFormation, weights: aiWeights } = selected.policy;
+                // Case material is generated only after policy selection. No test state crosses this boundary.
+                const variantSeed = seedFor(caseKey, year, 'deployment'),
+                  seed = seedFor(caseKey, year, 'combat');
+                const playerFormation = generateOpponentFormation({
+                  strategyId,
+                  spaceCap: size,
+                  year,
+                  valorCap: valor,
+                  variantSeed,
+                  team: 'player',
+                  customStrategies: m.custom,
+                  allowUpgrades: !scale,
+                });
+                assertArmy(playerFormation, 'player', size, valor);
+                assertArmy(aiFormation, 'ai', size, valor);
+                const full = c.loggingLevel === 'FULL_TRACE',
+                  playerWeights = getDefaultPSOProfile();
+                const decisionMs: number[] = [];
+                const options = {
+                  onMachineDecisionMs: (ms: number) => decisionMs.push(ms),
+                  playerFormation,
+                  aiFormation,
+                  controllers,
+                  seed,
+                  playerWeights,
+                  aiWeights,
+                  isOverclock: year === 5,
+                  recordSnapshots: full,
+                  recordLogs: full,
+                  recordTelemetry: true,
+                  recordResearch: true,
+                  recordTacticalDecisions: full || c.loggingLevel === 'DETAILED',
+                };
+                progress?.battle();
+                const t = performance.now();
+                const result = runBattleSimulation(options);
+                const aiValorSpent = getInvestedValor(aiFormation),
+                  playerValorSpent = getInvestedValor(playerFormation);
+                const b: YearBattleRecord = {
+                  ...common,
+                  id: yearId,
+                  matchId: condition ? undefined : id,
+                  caseKey: caseKey + '/' + year,
+                  variantSeed,
+                  year,
+                  opponentStrategyId: strategyId,
+                  battleKind: scale ? 'scalability' : role === 'observation' ? 'observation' : 'heldout_eval',
+                  armySizeCondition: size,
+                  seed,
+                  controllers,
+                  playerFormation,
+                  aiFormation,
+                  playerWeights,
+                  aiWeights,
+                  before,
+                  decisionMs,
+                  activeSynergies: {
+                    player: computeTeamSynergyRanks(playerFormation),
+                    ai: computeTeamSynergyRanks(aiFormation),
+                  },
+                  winner: result.winner,
+                  aiWon: result.winner === 'ai',
+                  ticks: result.ticks,
+                  durationMs: result.durationMs,
+                  enteredSuddenDeath: result.telemetry?.enteredSuddenDeath ?? result.durationMs > 30000,
+                  playerRemainingHpPct: result.playerRemainingHpPct,
+                  aiRemainingHpPct: result.aiRemainingHpPct,
+                  playerSurvivors: result.playerSurvivors,
+                  aiSurvivors: result.aiSurvivors,
+                  playerTotalDamage: result.playerTotalDamage,
+                  aiTotalDamage: result.aiTotalDamage,
 
-    const checkpoint: ExperimentCheckpoint | undefined = this.stopped
-      ? {
-          experimentId: config.id,
-          updatedAt: Date.now(),
-          runIndex: stats.currentRun,
-          epochIndex: stats.currentEpoch,
-          controllerStates,
-          branchStates,
-          liveStats: { ...stats },
+                  playerValorBudget: valor,
+                  aiValorBudget: valor,
+                  aiValorSpent,
+                  playerValorSpent,
+                  playerUnspent: valor - playerValorSpent,
+                  aiUnspent: valor - aiValorSpent,
+                  ...selected.metrics,
+                  preparationMs,
+                  combatSimulationMs: performance.now() - t,
+                  tacticalDecisions: result.tacticalDecisions,
+                  telemetry: c.loggingLevel === 'SUMMARY' ? undefined : result.telemetry,
+                  fullTraceResult: full ? result : undefined,
+                };
+                played.push(b);
+                rows.battles.push(b);
+                if (role === 'observation') {
+                  updating.history.push(toYearLog(b, result));
+                  updating.deployed[year] = selected.policy;
+                  if (selected.memory) updating.memory[year] = selected.memory;
+                }
+                const terminal = score(played.map((b) => b.winner));
+                progress?.finish(b.aiWon, !!terminal);
+                if (terminal) break;
+              }
+              if (this.stopped) break;
+              if (condition) continue;
+              const winners = played.map((b) => b.winner),
+                scoreCode = score(winners);
+              if (!scoreCode) throw Error('Incomplete match');
+              const aiWins = winners.filter((w) => w === 'ai').length;
+              const sum = (k: keyof YearBattleRecord) => played.reduce((n, b) => n + Number(b[k]), 0);
+              rows.matches.push({
+                ...common,
+                id,
+                caseKey,
+                opponentStrategyId: strategyId,
+                complete: true,
+                scoreCode,
+                aiWins,
+                playerWins: played.length - aiWins,
+                aiWonMatch: aiWins === 3,
+                winner: aiWins === 3 ? 'ai' : 'player',
+                yearsPlayed: played.length,
+                yearResults: winners,
+                yearBattleIds: played.map((b) => b.id),
+                totalGaBattles: sum('gaBattlesConsumed'),
+                totalPsoBattles: sum('psoBattlesConsumed'),
+                totalValidationBattles: sum('validationBattlesConsumed'),
+                totalPreparationMs: sum('preparationMs'),
+                totalCombatMs: sum('combatSimulationMs'),
+                totalGaMs: sum('gaExecutionMs'),
+                totalPsoMs: sum('psoExecutionMs'),
+                createdAt: Date.now(),
+              });
+            }
+            if (this.stopped) break;
+            states[key] = updating;
+          }
+          if (this.stopped) break;
         }
-      : undefined;
-
-    return {
-      record,
-      matches,
-      battles,
-      gaGenerations,
-      psoIterations,
-      adaptationSnapshots,
-      checkpoint,
-    };
+        if (this.stopped) break;
+        stats.completedEpochs++;
+        stats.completedRuns = Math.floor(stats.completedEpochs / c.epochsPerRun);
+        stats.completedMatches += rows.matches.length;
+        stats.completedYearBattles += rows.battles.length;
+        for (const b of rows.battles) {
+          stats.gaTrainingSimulations += b.gaBattlesConsumed;
+          stats.psoTrainingSimulations += b.psoBattlesConsumed;
+          stats.validationSimulations += b.validationBattlesConsumed;
+          if (b.role === 'observation') stats.observationSimulations++;
+          else stats.evaluationSimulations++;
+        }
+        stats.totalSimulatedBattles =
+          stats.completedYearBattles +
+          stats.gaTrainingSimulations +
+          stats.psoTrainingSimulations +
+          stats.validationSimulations;
+        stats.elapsedMs = elapsed();
+        stats.simulationsPerSecond = (1000 * stats.totalSimulatedBattles) / stats.elapsedMs;
+        const cursor = cp.cursor + 1;
+        if (cursor === total) stats.status = 'completed';
+        const next = {
+          ...cp,
+          cursor,
+          updatedAt: Date.now(),
+          runIndex,
+          epochIndex: epoch,
+          controllerStates: states,
+          branchStates: branches,
+          liveStats: stats,
+        };
+        const saved: ExperimentRecord = {
+          ...record,
+          executionSource: current.source,
+          stats,
+          status: cursor === total ? 'completed' : 'running',
+          completedAt: cursor === total ? Date.now() : undefined,
+        };
+        if (cb.commit) await cb.commit({ record: saved, checkpoint: next, ...rows });
+        else
+          for (const k of Object.keys(rows) as (keyof Rows)[])
+            for (const row of rows[k]) (collected[k] as unknown[]).push(row);
+        cp = next;
+        Object.assign(record, saved);
+        cb.onCheckpoint?.(structuredClone(cp));
+        cb.onStats?.({ ...stats });
+      }
+      if (cp.cursor < total) {
+        record.status = 'stopped';
+        record.stats = { ...cp.liveStats, status: 'stopped' };
+        cb.onStats?.(record.stats);
+      }
+      return { ...collected, record, checkpoint: cp, adaptationSnapshots: [] };
+    } catch (error) {
+      cb.onStats?.({ ...cp.liveStats, status: 'error', lastError: String(error) });
+      throw error;
+    } finally {
+      this.running = false;
+    }
   }
 }

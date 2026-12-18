@@ -1,0 +1,5 @@
+﻿
+> react-example@0.0.0 research:pilot
+> node scripts/research-pilot.mjs pilot build/research-fix-a6b7-01/final 0
+
+{ restored: 1, simulations: 12108, status: 'stopped' }

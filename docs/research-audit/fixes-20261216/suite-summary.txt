@@ -1,0 +1,18 @@
+﻿✔ paired validation survives a pending review, slot reload and later Epoch searches (76609.2563ms)
+✖ all 10 unit portrait icons match the crisp 32x32 head icons and are used in the Codex sidebar (28.9572ms)
+✔ final endpoint retains incumbent for the former sudden-death promotion fixture (2491.8691ms)
+✔ a mirrored match leaves a complete paired persistent panel at 96 battles (5788.148ms)
+✖ Versioned WebAssembly browser ABI runs combat and returns its native fitness (3.802ms)
+✖ Incremental combat packs retrievable events and finishes with headless parity (192.4326ms)
+ℹ tests 317
+ℹ pass 314
+ℹ fail 3
+ℹ skipped 0
+ℹ duration_ms 112460.6068
+✖ failing tests:
+✖ all 10 unit portrait icons match the crisp 32x32 head icons and are used in the Codex sidebar (28.9572ms)
+  Error: ENOENT: no such file or directory, open 'C:\Users\kglorz\Documents\Programming\magic-n-machines\tools\asset-forge\workspace\head-icons\icon_knight_32.png'
+✖ Versioned WebAssembly browser ABI runs combat and returns its native fitness (3.802ms)
+    expected: 'cpp-wasm',
+✖ Incremental combat packs retrievable events and finishes with headless parity (192.4326ms)
+  TypeError: undefined is not iterable (cannot read property Symbol(Symbol.iterator))

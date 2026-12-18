@@ -42,6 +42,7 @@ export interface BalanceOverrides {
 }
 
 export interface SimulationOptions {
+  onMachineDecisionMs?: (elapsed:number)=>void;
   controllers?: CombatControllers;
   recordTacticalDecisions?: boolean;
   playerFormation: readonly PlacedUnit[];
