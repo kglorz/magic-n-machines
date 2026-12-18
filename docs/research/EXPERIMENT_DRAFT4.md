@@ -1,19 +1,30 @@
 # Draft 4 matched controller study
 
-**Official collection is blocked.** The opt-in protocol `mnm-experiment-v4-draft4` runs only an excluded development pilot. Open Settings → Research Hub → Draft 4 study. The Hub opens in v3. Back to v3 returns to its designer and archives.
+**Official collection is blocked.** The opt-in protocol `mnm-experiment-v4-draft4` runs only an excluded development pilot. From the title screen, open Research Lab → Draft 4 study. The Hub opens in v3. Back to v3 returns to its designer and archives.
 
-The Weighted Tactical Controller (WTC) scores combat decisions with class-specific weights. PSO can tune the weights before deployment. WTC also works with default weights. The weights stay fixed throughout combat while tactical decisions respond to the board. Humanity uses basic combat in every external match.
+## Primary groups
 
-| Arm | Display name | Combat | Weight source | Deployment and history |
-|---|---|---|---|---|
-| R | Rule-based | Basic | N/A | Fixed army |
-| D | WTC (default) | WTC | Default | R's fixed army, four ordinary tests only |
-| P | PSO only | WTC | PSO-tuned | Fixed army, retained tactical updates |
-| G | GA only | Basic | N/A | GA with its own observations |
-| F | GA + WTC (default) | WTC | Default | Independent GA with default WTC throughout, equal component only |
-| H | GA–PSO | WTC | PSO-tuned | GA followed by PSO, retained updates |
+GA chooses a formation. The PSO module uses class-specific weights to score tactical decisions. PSO searches for weights before combat and may retain the incumbent. The weights stay fixed as units react to the board. Humanity uses basic combat in all external matches.
 
-The engine value `advanced` means WTC. The condition determines weight source, including after a search retains the incumbent. Raw controller IDs, seeds, v3 manifest strings and replay settings keep their existing meanings. New v3 checkpoint ZIPs include a separate `conditions.json` legend.
+| ID | Group | Formation | Combat |
+|---|---|---|---|
+| R | Rule-based | Fixed | Basic |
+| G | GA only | GA | Basic |
+| P | PSO only | Fixed | PSO tactics |
+| H | GA–PSO | GA | PSO tactics |
+
+## Supplementary tests
+
+Expand **Supplementary tests** to see the ablations. Both keep weighted scoring active with default weights and no PSO search. Neither enters the four primary rates.
+
+| ID | Test | Availability | Comparison |
+|---|---|---|---|
+| D | Fixed army + default weights | Both budgets | D minus R measures scoring. P minus D measures tuning on the same army. |
+| F | GA + default weights | Equal component only | H minus F compares tuning with the same GA cap. Each arm has its own formation search and history. |
+
+The v3 designer offers D as an optional test with Rule-based. The v4 browser summary and inspector use the new names. Raw manifests, v3 ZIPs and the Node report retain the original identifiers and legacy WTC labels for reproducibility. The engine value `advanced` indicates weighted scoring. Only P and H enable PSO. A PSO assignment does not guarantee a change of weights.
+
+For the checked browser source pair in `ui/browserLabels.json`, the display update preserves the original journal checksum root on the same checkout. Other source revisions, hardware and protocol changes still require compatibility checks. Incompatible journals remain read-only and exportable.
 
 ## Local commands
 

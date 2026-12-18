@@ -1,5 +1,5 @@
 import React from 'react';
-import { condition } from '../v4/design';
+import { condition } from './conditions';
 import type { RunnerProgress } from '../runner/progress';
 
 export function duration(ms: number) {
@@ -13,7 +13,7 @@ export function LiveCheckpoint({ live, tests }: { live: RunnerProgress; tests: n
   const label =
     role === 'observation'
       ? 'Observation'
-      : (role === 'test' ? 'Held-out evaluation' : 'Diagnostic') + ' ' + evalIndex + '/' + tests;
+      : (role === 'test' ? 'Held-out evaluation' : 'Supplementary test') + ' ' + evalIndex + '/' + tests;
   const branch = { adaptive: 'Adaptive', frozen: 'Frozen', previous_history: 'Previous history' }[branchId];
   const search = stage === 'ga' || stage === 'pso';
   const activity = search
@@ -47,7 +47,7 @@ export function LiveCheckpoint({ live, tests }: { live: RunnerProgress; tests: n
       <div className="flex flex-wrap justify-between gap-2">
         <div className="space-y-1">
           <div className="text-slate-100 font-semibold">
-            {condition(live.controllerId,role).name} · {label} · {branch}
+            {condition(live.controllerId, role).name} · {label} · {branch}
           </div>
           <div className="text-slate-400">
             {stage === 'saving'

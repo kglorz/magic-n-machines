@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { accounting, arms, budgets, caps, terms, type Arm } from '../v4/design';
+import { accounting, budgets, caps, type Arm, type Budget } from '../v4/design';
+import { ablations, displayArm, mainArms, terms } from './conditions';
 import { triggerFileDownload } from '../core/storage';
 import { duration } from './LiveCheckpoint';
 import type { Status } from './v4.worker';
@@ -8,6 +9,54 @@ const size = (bytes: number | null) =>
   bytes === null ? 'Pending sample' : (bytes / 1048576).toFixed(2) + ' MiB';
 const rate = (x: number | null) => (x === null ? '—' : (x * 100).toFixed(1) + '%');
 const button = 'px-4 py-2 rounded border border-slate-600 hover:border-teal-300 disabled:opacity-40 text-sm';
+type Estimate = Status['summary']['estimates'][number];
+
+function GroupTable({ title, ids, budget, results }: {
+  title: string;
+  ids: readonly Arm[];
+  budget: Budget;
+  results?: Estimate['main'];
+}) {
+  const fields = ['Formation', 'Combat', 'GA cap', 'PSO cap', 'Pilot wins', 'Rate'];
+  return (
+    <div className="overflow-x-auto">
+      <table aria-label={title} className="w-full text-left text-sm tabular-nums max-md:block">
+        <thead className="text-slate-400 text-xs max-md:sr-only">
+          <tr>
+            {['Group', ...fields].map((h) => (
+              <th key={h} scope="col" className="p-3">{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="max-md:block">
+          {ids.map((id) => {
+            const group = displayArm(id);
+            const limit = caps(id, budget);
+            const out = results?.find((r) => r.arm === id);
+            const values = [
+              group.formation, group.combat, limit.ga, limit.pso,
+              out?.n ? out.wins + '/' + out.n : '—', rate(out?.rate ?? null),
+            ];
+            return (
+              <tr key={id} className="border-t border-slate-800 max-md:grid max-md:grid-cols-2 max-md:py-3 max-md:gap-x-4 max-md:gap-y-2">
+                <th scope="row" className="font-medium max-md:col-span-2 md:p-3">
+                  <span className="inline-block w-6 font-mono text-teal-300">{id}</span> {group.name}
+                </th>
+                {fields.map((field, i) => (
+                  <td key={field} className="md:p-3">
+                    <span aria-hidden="true" className="block text-xs text-slate-400 md:hidden">{field}</span>
+                    {values[i]}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function V4View({ back }: { back: () => void }) {
   const current = useRef<Worker | null>(null);
   const [snapshot, setSnapshot] = useState<Status>();
@@ -21,6 +70,7 @@ export function V4View({ back }: { back: () => void }) {
   const selected = budgets[budget];
   const counts = accounting(selected);
   const summary = snapshot?.summary.estimates[budget];
+  const extra = ablations(selected);
   const focus = arm === 'F' && budget === 0 ? 'R' : arm;
   const outcome = [...(summary?.main ?? []), ...(summary?.diagnostic ?? [])].find((m) => m.arm === focus);
   function request(action: 'inspect' | 'pilot' | 'export') {
@@ -60,7 +110,7 @@ export function V4View({ back }: { back: () => void }) {
       <div className="flex flex-wrap gap-4 justify-between items-center">
         <div>
           <p className="text-teal-300 text-xs tracking-widest uppercase">Research Hub · Draft 4</p>
-          <h1 className="text-2xl font-semibold mt-1">Matched controller study</h1>
+          <h1 className="text-2xl font-semibold mt-1">GA and PSO study</h1>
         </div>
         <button className={button} onClick={back}>
           Back to v3
@@ -165,72 +215,56 @@ export function V4View({ back }: { back: () => void }) {
           {counts.total.toLocaleString()} planned matches · up to 32 validation calls within each stage
         </span>
       </div>
-      <section className="overflow-auto">
-        <table className="w-full text-left text-sm whitespace-nowrap">
-          <thead className="text-slate-400">
-            <tr>
-              {['Arm', 'Condition', 'Combat', 'Weight source', 'GA cap', 'PSO cap', 'Pilot wins', 'Rate'].map(
-                (h) => (
-                  <th key={h} className="p-3">
-                    {h}
-                  </th>
-                ),
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {(Object.keys(arms) as Arm[])
-              .filter((a) => a !== 'F' || budget === 1)
-              .map((a) => {
-                const x = arms[a],
-                  limit = caps(a, selected),
-                  out = [...(summary?.main ?? []), ...(summary?.diagnostic ?? [])].find((r) => r.arm === a);
-                return (
-                  <tr key={a} className="border-t border-slate-800">
-                    {[
-                      a,
-                      x.name,
-                      x.combat,
-                      x.weightSource,
-                      limit.ga,
-                      limit.pso,
-                      out?.n ? out.wins + '/' + out.n : '—',
-                      rate(out?.rate ?? null),
-                    ].map((v, i) => (
-                      <td key={i} className="p-3">
-                        {v}
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
-          </tbody>
-        </table>
-        <p className="mt-2 text-xs text-slate-400">
-          Ordinary updating matches only. D and F are diagnostic arms. No official estimates are computed from
-          the pilot.
+      <section className="space-y-2">
+        <h2 className="font-semibold">Primary groups</h2>
+        <p className="text-sm text-slate-300">
+          {budget === 0
+            ? 'Each search group has the same total cap per reached Year. GA–PSO splits it between stages.'
+            : 'Each active stage has the same cap per reached Year. GA–PSO can use both stages.'}
+        </p>
+        <GroupTable title="Primary groups" ids={mainArms} budget={selected} results={summary?.main} />
+        <p className="text-xs text-slate-400">
+          A match win requires three Year wins. Only ordinary updating tests count here.
+          PSO can keep the default weights when a candidate fails validation.
         </p>
       </section>
+      <details className="rounded border border-slate-700 bg-slate-900/50 p-4 space-y-3">
+        <summary className="cursor-pointer font-medium text-teal-300">
+          Supplementary tests · {extra.length} {extra.length === 1 ? 'ablation' : 'ablations'}
+        </summary>
+        <p className="text-sm text-slate-300">
+          These tests use the same tactical scoring with PSO switched off. Compare D with PSO only
+          to measure tuning on a fixed army. Compare D with Rule-based to measure scoring alone.
+        </p>
+        <p className="text-sm text-slate-300">
+          {budget === 0
+            ? 'Select Equal component for the GA comparison.'
+            : 'Compare F with GA–PSO at the same GA cap. Each group runs its own formation search.'}
+        </p>
+        <GroupTable title="Supplementary tests" ids={extra} budget={selected} results={summary?.diagnostic} />
+        <p className="text-xs text-slate-400">These results are excluded from primary win rates.</p>
+      </details>
       {summary && outcome && !!status?.completed && (
         <>
           <section className="rounded border border-slate-700 p-4 space-y-4 text-sm">
             <div className="flex flex-wrap gap-3 justify-between items-center">
-              <h2 className="font-semibold">Ordinary pilot tests</h2>
+              <h2 className="font-semibold">{extra.includes(focus) ? 'Supplementary test details' : 'Primary test details'}</h2>
               <select
                 aria-label="Inspect condition"
-                className="bg-slate-900 border border-slate-600 rounded px-3 py-2"
+                className="max-w-full bg-slate-900 border border-slate-600 rounded px-3 py-2"
                 value={focus}
                 onChange={(e) => setArm(e.target.value as Arm)}
               >
-                {[...summary.main, ...summary.diagnostic].map((x) => (
-                  <option key={x.arm} value={x.arm}>
-                    {x.name}
-                  </option>
-                ))}
+                <optgroup label="Primary groups">
+                  {mainArms.map((id) => <option key={id} value={id}>{displayArm(id).name}</option>)}
+                </optgroup>
+                <optgroup label="Supplementary tests">
+                  {extra.map((id) => <option key={id} value={id}>{displayArm(id).name}</option>)}
+                </optgroup>
               </select>
             </div>
             <div className="flex flex-wrap gap-x-5 gap-y-2 text-slate-300">
-              <span>Weight source · {outcome.weightSource}</span>
+              <span>{outcome.formation} formation · {outcome.combat}</span>
               <span>{outcome.n} matches</span>
               <span>{outcome.meanYears?.toFixed(2) ?? '—'} mean Years</span>
               <span>{outcome.sweeps} sweeps</span>
@@ -276,7 +310,7 @@ export function V4View({ back }: { back: () => void }) {
                 <li className="rounded border border-slate-700 p-3" key={x.arm}>
                   {x.name}
                   <br />
-                  <span className="text-xs text-slate-400">Weight source · {x.weightSource}</span>
+                  <span className="text-xs text-slate-400">{x.formation} formation · {x.combat}</span>
                   <p className="text-lg tabular-nums">
                     {x.wins} / {x.n}
                   </p>

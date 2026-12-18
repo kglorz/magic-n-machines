@@ -5,7 +5,7 @@ import type { BattleResult, UnitClassId } from '../../game/engine/types';
 import { getDefaultSettings } from '../../game/engine/persistence';
 import { HexBoardCanvas } from '../../game/components/HexBoardCanvas';
 import { rates, adaptation, deployments, inference } from '../core/stats';
-import { condition } from '../v4/design';
+import { condition } from './conditions';
 import { getOpponentStrategyName } from '../opponents/strategies';
 import type { ActiveDataset } from './DesignerAndRunnerViews';
 import { HexFormationSvg } from './ResearchCharts';
@@ -61,7 +61,7 @@ export const MatchAnalyticsView: View = ({ dataset: d }) => (
       }),
     )}
     {preview(
-      'WTC (default) diagnostic',
+      'Supplementary test · Fixed army with default weights',
       d.matches
         .filter((m) => m.role === 'diagnostic')
         .map((m) => ({

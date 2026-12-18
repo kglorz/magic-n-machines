@@ -1,5 +1,5 @@
 import { V4View } from './V4View';
-import { terms } from '../v4/design';
+import { terms } from './conditions';
 import { blockCollector } from '../core/stats';
 import React, { useEffect, useRef, useState } from 'react';
 import type { BattleResult } from '../../game/engine/types';
@@ -443,8 +443,8 @@ export const ResearchWorkbench: React.FC<{ onExit: () => void }> = ({ onExit }) 
                 <h2>Research Hub · protocol v3</h2>
                 <p>{terms}</p>
                 <p>
-                  The pilot uses one observation and four held-out matches per checkpoint. Enable WTC
-                  (default) to isolate tuning on fixed formations.
+                  The pilot uses one observation and four held-out matches per checkpoint. Use the optional
+                  default-weight test to measure how much PSO adds on the same fixed army.
                 </p>
                 <button disabled={busy} className="block text-teal-300" onClick={() => setDraft4(true)}>
                   Open the draft 4 study

@@ -3,7 +3,9 @@ import cases from '../v4/kit/cases.csv?raw';
 import lineups from '../v4/kit/lineups.json?raw';
 import rules from '../v4/kit/rules.json?raw';
 import audit from '../v4/kit/audit.json?raw';
-import { compatible, type Manifest } from '../v4/design';
+import type { Manifest } from '../v4/design';
+import { checkBrowserJournal } from './browserJournal';
+import { displayReport } from './conditions';
 import { auditKit } from '../v4/kit';
 import { advance, checkpoint, type Part } from '../v4/runner';
 import { independentCheck, projection, report } from '../v4/report';
@@ -21,7 +23,7 @@ export type Status = {
   audit: Awaited<typeof kit>['summary'];
   status: ReturnType<typeof progress>;
   forecast: ReturnType<typeof projection>;
-  summary: ReturnType<typeof report>;
+  summary: ReturnType<typeof displayReport>;
   incompatible?: string;
 };
 function database() {
@@ -55,7 +57,7 @@ async function work(action: 'inspect' | 'pilot' | 'export') {
     const m = stored ? await open(stored) : study.m;
     let incompatible: string | undefined;
     try {
-      compatible(m, study.m);
+      checkBrowserJournal(m, study.m);
     } catch (e) {
       incompatible = String(e);
     }
@@ -77,16 +79,18 @@ async function work(action: 'inspect' | 'pilot' | 'export') {
         parent = entry.digest;
       }
     }
+    // Keep the original manifest as the root of an existing checksum chain.
+    const journalStudy = { ...study, m };
     const restored = incompatible
       ? undefined
-      : await restore(study, 1, (k) => access<Envelope<Part>>(k), add);
+      : await restore(journalStudy, 1, (k) => access<Envelope<Part>>(k), add);
     function publish() {
       const summary = report(parts, m);
       independentCheck(summary, parts);
       const status: Status = {
         audit: data.summary,
         status: progress(m, parts.length, summary.elapsedMs, bytes),
-        summary,
+        summary: displayReport(summary),
         forecast: projection(parts, m, bytes),
         incompatible,
       };
@@ -96,7 +100,7 @@ async function work(action: 'inspect' | 'pilot' | 'export') {
     if (action === 'pilot' && restored) {
       let { state, parent } = restored;
       for (const cp of m.checkpoints.slice(restored.completed)) {
-        const part = checkpoint(study, 1, cp, state, (completed, total) =>
+        const part = checkpoint(journalStudy, 1, cp, state, (completed, total) =>
           self.postMessage({ live: { cp, completed, total } }),
         );
         const entry = await seal(part, parent);
@@ -110,7 +114,7 @@ async function work(action: 'inspect' | 'pilot' | 'export') {
     if (action === 'export') {
       const records = await Promise.all(parts.map((p) => access(slot(p.run, p.checkpoint))));
       self.postMessage({
-        download: new Blob([JSON.stringify({ manifest: stored, records, summary: report(parts, m) })], {
+        download: new Blob([JSON.stringify({ manifest: stored, records, summary: displayReport(report(parts, m)) })], {
           type: 'application/json',
         }),
       });

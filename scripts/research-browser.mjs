@@ -112,12 +112,27 @@ try {
     await delay(120);
   };
   await command('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: output });
+  await click('Designer');
+  await see('02. Primary groups');
+  assert.equal(await evaluate(`document.querySelectorAll('[role="group"][aria-label="Primary groups"] button[aria-pressed]').length`), 4);
   await click('Draft 4 study');
   await see('720 legal Years');
   await see('155,648 planned matches');
+  const groupRows = (name) => evaluate(
+    `[...document.querySelectorAll('table[aria-label="${name}"] tbody th')].map(th => th.textContent.trim()[0]).join('')`,
+  );
+  assert.equal(await groupRows('Primary groups'), 'RGPH');
+  assert.equal(await groupRows('Supplementary tests'), 'D');
+  assert(await evaluate("!document.body.innerText.includes('WTC') && document.body.innerText.includes('PSO tactics')"));
+  await evaluate("document.querySelector('details > summary').click()");
+  await see('Fixed army + default weights');
   await click('Equal component');
   await see('171,648 planned matches');
-  await see('GA + WTC (default)');
+  await see('GA + default weights');
+  assert.equal(await groupRows('Primary groups'), 'RGPH');
+  assert.equal(await groupRows('Supplementary tests'), 'DF');
+  await click('Equal total');
+  assert.equal(await groupRows('Supplementary tests'), 'D');
   await see('Official collection blocked');
   await click('Start excluded pilot');
   await see('awaiting commit');

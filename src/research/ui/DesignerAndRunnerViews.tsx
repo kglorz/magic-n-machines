@@ -1,6 +1,6 @@
 import React from 'react';
 import type { RunnerProgress } from '../runner/progress';
-import { condition, terms } from '../v4/design';
+import { condition, terms } from './conditions';
 import { duration, LiveCheckpoint } from './LiveCheckpoint';
 import type { BattleResult, Difficulty } from '../../game/engine/types';
 import { getDefaultSettings } from '../../game/engine/persistence';
@@ -75,7 +75,7 @@ export const DesignerView: React.FC<{
           <p>{terms}</p>
           <p>Pilot and official sequences rotate by run. Editing protocol fields creates a custom design.</p>
           <p className="text-sm text-slate-400 mt-1">
-            Configure experimental protocol, controller ablations, evaluation budgets, and opponent schedules.
+            Choose the primary groups, search budgets and opponent schedule.
           </p>
         </div>
         <button
@@ -91,7 +91,7 @@ export const DesignerView: React.FC<{
       {errors.length > 0 && (
         <div className="border border-rose-700 bg-rose-950/40 p-3 text-xs text-rose-200 space-y-1">
           {errors.map((err, i) => (
-            <div key={i}>✖ {err}</div>
+            <div key={i}>✖ {err.replace('WTC (default) diagnostic', 'default-weight test')}</div>
           ))}
         </div>
       )}
@@ -192,15 +192,17 @@ export const DesignerView: React.FC<{
           </div>
 
           <div className="border border-slate-800 bg-[#111827] p-4 space-y-4">
-            <div className="text-sm font-medium text-slate-200">02. Controller Ablations</div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="text-sm font-medium text-slate-200">02. Primary groups</div>
+            <div role="group" aria-label="Primary groups" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {CONTROLLER_IDS.map((cid) => {
                 const meta = CONTROLLER_META[cid];
+                const group = condition(cid);
                 const active = config.controllers.includes(cid);
                 return (
                   <button
                     key={cid}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => toggleController(cid)}
                     className={`text-left p-3 border transition-colors ${
                       active ? 'border-slate-500 bg-slate-900' : 'border-slate-800 bg-[#0B0F17] opacity-60'
@@ -212,8 +214,9 @@ export const DesignerView: React.FC<{
                       </span>
                       <span className="font-mono text-xs text-slate-400">{active ? 'Included' : 'Excluded'}</span>
                     </div>
-                    <p className="text-xs text-slate-400 mt-1">{meta.description}</p>
-                    <p className="text-xs text-slate-400">{condition(cid).combat} · Weight source {condition(cid).weightSource}</p>
+                    <p className="text-xs text-slate-300 mt-1">
+                      {group.formation === 'GA' ? 'GA formation' : 'Fixed formation'} · {group.combat}
+                    </p>
                   </button>
                 );
               })}
@@ -369,7 +372,7 @@ export const DesignerView: React.FC<{
                   checked={config.diagnostic}
                   onChange={(e) => onChange({ ...config, diagnostic: e.target.checked })}
                 />{' '}
-                WTC (default) diagnostic with Rule-based · Weight source Default
+                Supplementary test · Use the Rule-based army with default tactical weights and no PSO.
               </label>
             </div>
           </div>
