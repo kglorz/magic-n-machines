@@ -17,6 +17,7 @@ const server = dist
   : await createServer({
       server: { host: '127.0.0.1', port: 0, hmr: false, watch: null, allowedHosts: ['127.0.0.1'] },
       cacheDir: join(profile, 'vite'),
+      optimizeDeps: { entries: ['index.html'] },
       logLevel: 'error',
     });
 if (!dist) await server.listen();
@@ -111,6 +112,26 @@ try {
     await delay(120);
   };
   await command('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: output });
+  await click('Draft 4 study');
+  await see('720 legal Years');
+  await see('155,648 planned matches');
+  await click('Equal component');
+  await see('171,648 planned matches');
+  await see('GA + WTC (default)');
+  await see('Official collection blocked');
+  await click('Start excluded pilot');
+  await see('awaiting commit');
+  await click('Stop and reload saved work');
+  await see('0 / 2 checkpoints committed');
+  await command('Page.reload', {});
+  await delay(700);
+  await see('Experiment Designer');
+  await click('Draft 4 study');
+  await see('720 legal Years');
+  await see('0 / 2 checkpoints committed');
+  assert(await evaluate("[...document.querySelectorAll('button')].some(b=>b.disabled&&b.innerText.includes('Export committed data'))"));
+  console.log('Draft 4 preflight, worker stop and reload passed');
+  await click('Back to v3');
   await click('Designer');
   if (process.env.MNM_LIVE_PILOT === '1') {
     await verifyLivePilot();
@@ -159,8 +180,8 @@ try {
   async function verifyStorage() {
     await set(0, 1);
     await set(1, 3);
-    await click('GA-Only');
-    await click('PSO-Only');
+    await click('GA only');
+    await click('PSO only');
     await click('GA–PSO');
     await click('Launch Experiment');
     await click('Pause');
@@ -192,9 +213,9 @@ try {
     assert(await evaluate("document.querySelectorAll('main tbody tr').length>0"));
     await click('Designer');
     // After reload the designer holds a fresh pilot, independent of the restored archive.
-    await click('Rule-Based');
-    await click('GA-Only');
-    await click('PSO-Only');
+    await click('Rule-based');
+    await click('GA only');
+    await click('PSO only');
     await click('GA–PSO');
     await see('Select at least one AI controller');
     await click('Runner Console');

@@ -196,6 +196,10 @@ export function deployments(rows: YearBattleRecord[]) {
         g.map((b) => b.preparationMs),
         0.5,
       ),
+      p95PrepMs: percentile(g.map((b) => b.preparationMs), 0.95),
+      medianCombatMs: percentile(g.map((b) => b.combatSimulationMs), 0.5),
+      p95CombatMs: percentile(g.map((b) => b.combatSimulationMs), 0.95),
+      medianDecisionMs: percentile(times, 0.5),
       p95DecisionMs: percentile(times, 0.95),
       decisions: times.length,
     };

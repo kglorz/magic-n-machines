@@ -1,3 +1,5 @@
+import { V4View } from './V4View';
+import { terms } from '../v4/design';
 import { blockCollector } from '../core/stats';
 import React, { useEffect, useRef, useState } from 'react';
 import type { BattleResult } from '../../game/engine/types';
@@ -76,6 +78,7 @@ const NAV_GROUPS: Array<{
 ];
 
 export const ResearchWorkbench: React.FC<{ onExit: () => void }> = ({ onExit }) => {
+  const [draft4, setDraft4] = useState(false);
   const [page, setPage] = useState<ResearchPageId>('overview');
   const [config, setConfig] = useState<ExperimentConfig>(() => createExperimentPreset('pilot'));
   const [stats, setStats] = useState<LiveRunnerStats>(() => emptyStats(config));
@@ -140,7 +143,9 @@ export const ResearchWorkbench: React.FC<{ onExit: () => void }> = ({ onExit }) 
     setActive(p.record.config);
     setPart(p.checkpoint.cursor);
     setStats(
-      !running && p.record.stats.status === 'running' ? { ...p.record.stats, status: 'stopped' } : p.record.stats,
+      !running && p.record.stats.status === 'running'
+        ? { ...p.record.stats, status: 'stopped' }
+        : p.record.stats,
     );
     setMatches(p.matches);
     setBattles(p.battles);
@@ -197,7 +202,11 @@ export const ResearchWorkbench: React.FC<{ onExit: () => void }> = ({ onExit }) 
     setFailure('');
     setPage('runner');
     let db: Awaited<ReturnType<typeof journal>> | undefined;
-    const attempt = h?.record.config ?? { ...config, id: 'exp_' + crypto.randomUUID(), createdAt: Date.now() };
+    const attempt = h?.record.config ?? {
+      ...config,
+      id: 'exp_' + crypto.randomUUID(),
+      createdAt: Date.now(),
+    };
     let committed = h?.cursor ?? 0;
     let progress: LiveRunnerStats | undefined;
     try {
@@ -315,14 +324,25 @@ export const ResearchWorkbench: React.FC<{ onExit: () => void }> = ({ onExit }) 
     adaptationSnapshots,
   };
 
-  const activeNavTitle = NAV_GROUPS.flatMap((g) => g.items).find((item) => item.id === page)?.label ?? 'Overview';
+  if (draft4)
+    return (
+      <div className="h-dvh overflow-auto bg-[#0B0F17] text-slate-200">
+        <V4View back={() => setDraft4(false)} />
+      </div>
+    );
+
+  const activeNavTitle =
+    NAV_GROUPS.flatMap((g) => g.items).find((item) => item.id === page)?.label ?? 'Overview';
 
   return (
     <div className="h-dvh flex flex-col bg-[#0B0F17] text-slate-200 overflow-hidden font-sans">
-      <header className="h-14 shrink-0 border-b border-slate-800 bg-[#111827] px-6 flex items-center justify-between gap-8">
+      <header className="min-h-14 shrink-0 border-b border-slate-800 bg-[#111827] px-3 md:px-6 py-2 flex flex-wrap items-center justify-between gap-3">
         <span className="text-sm font-semibold tracking-tight text-slate-100 whitespace-nowrap shrink-0">
-          Magic &amp; Machines Research Lab
+          Research Hub · v3
         </span>
+        <button className="text-teal-300 text-sm" disabled={busy} onClick={() => setDraft4(true)}>
+          Draft 4 study
+        </button>
         <div className="hidden md:flex items-center gap-6 text-xs text-slate-400">
           <button
             type="button"
@@ -420,13 +440,18 @@ export const ResearchWorkbench: React.FC<{ onExit: () => void }> = ({ onExit }) 
             )}
             {page === 'overview' && (
               <section className="space-y-4">
-                <h2>Research Hub · protocol v2</h2>
+                <h2>Research Hub · protocol v3</h2>
+                <p>{terms}</p>
                 <p>
-                  One observation and four held-out first-to-three matches per checkpoint in the pilot. The PSO
-                  effect includes advanced tactics. Enable the separate fixed advanced diagnostic to isolate tuning
-                  on fixed formations.
+                  The pilot uses one observation and four held-out matches per checkpoint. Enable WTC
+                  (default) to isolate tuning on fixed formations.
                 </p>
-                <p>Valor is provisional. Official collection is blocked. Existing experiments are exploratory.</p>
+                <button disabled={busy} className="block text-teal-300" onClick={() => setDraft4(true)}>
+                  Open the draft 4 study
+                </button>
+                <p>
+                  Valor is provisional. Official collection is blocked. Existing experiments are exploratory.
+                </p>
                 <button onClick={() => setPage('designer')} className="text-teal-300">
                   Open Experiment Designer
                 </button>
@@ -445,8 +470,8 @@ export const ResearchWorkbench: React.FC<{ onExit: () => void }> = ({ onExit }) 
             )}
             {whole && (
               <p>
-                Match cohort through checkpoint {whole.cursor} · {whole.config.id} · {whole.config.classification}.
-                Load a partition to inspect individual policies.
+                Match cohort through checkpoint {whole.cursor} · {whole.config.id} ·{' '}
+                {whole.config.classification}. Load a partition to inspect individual policies.
               </p>
             )}
             {!whole && active && !['overview', 'designer', 'history', 'export', 'runner'].includes(page) && (
@@ -485,14 +510,19 @@ export const ResearchWorkbench: React.FC<{ onExit: () => void }> = ({ onExit }) 
                 <p>One verified ZIP per committed checkpoint. Uncommitted work is replayed on restore.</p>
                 <label>
                   Partition{' '}
-                  <input type="number" min={1} value={part} onChange={(e) => setPart(Number(e.target.value))} />
+                  <input
+                    type="number"
+                    min={1}
+                    value={part}
+                    onChange={(e) => setPart(Number(e.target.value))}
+                  />
                 </label>
                 {heads.map((h) => (
                   <div key={h.id} className="space-x-3">
                     <p>
                       {h.id} · {h.record.config.classification} ·{' '}
-                      {h.record.status === 'completed' ? 'completed' : 'resumable'} · {h.cursor} partitions · last
-                      ZIP {h.bytes} bytes
+                      {h.record.status === 'completed' ? 'completed' : 'resumable'} · {h.cursor} partitions ·
+                      last ZIP {h.bytes} bytes
                     </p>
                     <button
                       disabled={busy || part > h.cursor}
@@ -506,7 +536,10 @@ export const ResearchWorkbench: React.FC<{ onExit: () => void }> = ({ onExit }) 
                     >
                       Download ZIP
                     </button>
-                    <button disabled={busy} onClick={() => void analyze(h).catch((e) => setFailure(String(e)))}>
+                    <button
+                      disabled={busy}
+                      onClick={() => void analyze(h).catch((e) => setFailure(String(e)))}
+                    >
                       Analyze saved matches
                     </button>
                     {h.record.status !== 'completed' && (

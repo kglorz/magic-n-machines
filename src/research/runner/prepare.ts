@@ -71,6 +71,8 @@ export interface Request extends Pick<MatchRecord, 'controllerId' | 'runIndex' |
   yearId: string;
   controllers: CombatControllers;
   state: ControllerRunState;
+  // Optional study boundary. Archived v3 requests leave the original panel intact.
+  panelGuard?: (army: Input['playerFormation'], source: 'pool' | 'dispatch', phase: string) => boolean;
   settings: {
     budget: ExperimentConfig['budget'];
     ga: ExperimentConfig['gaParams'];
@@ -150,6 +152,8 @@ export function prepare(
         throw Error('Search cap exceeded before dispatch');
       assertArmy([...input.playerFormation], 'player', size, valor);
       assertArmy([...input.aiFormation], 'ai', size, valor);
+      if (r.panelGuard && !r.panelGuard(input.playerFormation, 'dispatch', stage + '/' + phase))
+        throw Error('Reserve overlap at dispatch. Unseen-roster inference withheld.');
       if (input.isOverclock !== isOverclock) throw Error('Year mismatch');
       search.used++;
       if (validation) search.validation++;
@@ -192,7 +196,7 @@ export function prepare(
       new SeededRNG(seedFor(seed, 'archive')),
       6,
     )
-      .filter((o) => o.formation.length === size)
+      .filter((o) => o.formation.length === size && (!r.panelGuard || r.panelGuard(o.formation, 'pool', o.source ?? 'unknown')))
       .map((o) => ({ ...o, isOverclock }));
     if (!legal.length) throw Error('No legal training panel');
     const opponents = equalCategoryWeights(legal);

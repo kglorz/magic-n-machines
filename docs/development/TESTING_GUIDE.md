@@ -17,6 +17,8 @@ The [PSO implementation report](../research/ABILITY_AWARE_PSO.md) includes Power
 
 ## Research Hub runner
 
+For the opt-in [Draft 4 study](../research/EXPERIMENT_DRAFT4.md), run `npm run research:v4 -- dry-run` to audit the proposed kit and both match counts. The only executable collection is an excluded two-checkpoint development pilot with mock reserves. Official collection is blocked. Use `npm run research:v4:timing` separately on an idle host for the Year 5 timing check.
+
 Run `npm run test:research` for checkpoint, simulator count and replay tests. Run `npm run test:research-browser` for the isolated browser checks. To exercise the actual Pilot Pipeline Verification preset through its first save in a disposable Edge profile, run this PowerShell block from the repository root. The test writes its own output under `build/`.
 
 ```powershell

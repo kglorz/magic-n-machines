@@ -1,5 +1,5 @@
 import React from 'react';
-import { CONTROLLER_META } from '../core/types';
+import { condition } from '../v4/design';
 import type { RunnerProgress } from '../runner/progress';
 
 export function duration(ms: number) {
@@ -47,7 +47,7 @@ export function LiveCheckpoint({ live, tests }: { live: RunnerProgress; tests: n
       <div className="flex flex-wrap justify-between gap-2">
         <div className="space-y-1">
           <div className="text-slate-100 font-semibold">
-            {CONTROLLER_META[live.controllerId].label} · {label} · {branch}
+            {condition(live.controllerId,role).name} · {label} · {branch}
           </div>
           <div className="text-slate-400">
             {stage === 'saving'

@@ -5,7 +5,7 @@ import type { BattleResult, UnitClassId } from '../../game/engine/types';
 import { getDefaultSettings } from '../../game/engine/persistence';
 import { HexBoardCanvas } from '../../game/components/HexBoardCanvas';
 import { rates, adaptation, deployments, inference } from '../core/stats';
-import { CONTROLLER_META } from '../core/types';
+import { condition } from '../v4/design';
 import { getOpponentStrategyName } from '../opponents/strategies';
 import type { ActiveDataset } from './DesignerAndRunnerViews';
 import { HexFormationSvg } from './ResearchCharts';
@@ -53,16 +53,21 @@ export const MatchAnalyticsView: View = ({ dataset: d }) => (
       'Primary held-out rates by reached Year',
       d.config.controllers.flatMap((controller) => {
         const r = rates(d.matches.filter((m) => m.controllerId === controller));
-        return [r.mwr, ...r.ywr].map((v, i) => ({ controller, measure: i ? 'YWR ' + i : 'MWR', ...v }));
+        return [r.mwr, ...r.ywr].map((v, i) => ({
+          ...condition(controller),
+          measure: i ? 'YWR ' + i : 'MWR',
+          ...v,
+        }));
       }),
     )}
     {preview(
-      'Separate fixed advanced diagnostic',
+      'WTC (default) diagnostic',
       d.matches
         .filter((m) => m.role === 'diagnostic')
         .map((m) => ({
           case: m.caseKey,
-          advancedWin: m.aiWonMatch,
+          weightSource: 'Default',
+          defaultWin: m.aiWonMatch,
           basicWin: d.matches.find(
             (x) =>
               x.caseKey === m.caseKey &&
@@ -79,7 +84,12 @@ export const MatchAnalyticsView: View = ({ dataset: d }) => (
       'Isolated tests only',
       d.battles
         .filter((b) => !b.matchId && b.role === 'test')
-        .map((b) => ({ controller: b.controllerId, year: b.year, size: b.armySizeCondition, winner: b.winner })),
+        .map((b) => ({
+          ...condition(b.controllerId, b.role),
+          year: b.year,
+          size: b.armySizeCondition,
+          winner: b.winner,
+        })),
     )}
   </>
 );
@@ -87,16 +97,22 @@ export const AdaptationView: View = ({ dataset: d }) => {
   const a = adaptation(d.matches, d.config);
   return (
     <>
-      {preview('Switch recovery proportion among eligible switches', [a.recovered])}
-      {preview('Matched differences in percentage points', a.differences)}
-      {preview('Recovery requires five prior checkpoints and a complete block', a.switches)}
+      {preview('Legacy v3 recovery among eligible switches', [a.recovered])}
+      {preview(
+        'Matched differences in percentage points',
+        a.differences.map((d) => ({ ...condition(d.controller), ...d })),
+      )}
+      {preview(
+        'Recovery requires five prior checkpoints and a complete block',
+        a.switches.map((s) => ({ ...condition(s.controller), ...s })),
+      )}
       {preview(
         'Same-Year pre-checkpoint and deployed policies',
         d.battles
           .filter((b) => b.role === 'observation')
           .map((b) => ({
             year: b.year,
-            arm: b.controllerId,
+            ...condition(b.controllerId, b.role),
             before: b.before,
             formation: b.aiFormation,
             weights: b.aiWeights,
@@ -109,6 +125,7 @@ export const GAAnalyticsView: View = ({ dataset: d }) =>
   preview(
     'GA finalist panel within each search',
     d.gaGenerations.map((g) => ({
+      ...condition(g.controllerId),
       search: g.searchId,
       generation: g.generation,
       simulations: g.cumulative,
@@ -122,6 +139,7 @@ export const PSOAnalyticsView: View = ({ dataset: d }) =>
   preview(
     'PSO fixed training panel within each search',
     d.psoIterations.map((p) => ({
+      ...condition(p.controllerId),
       search: p.searchId,
       iteration: p.iteration,
       phase: p.phase,
@@ -130,22 +148,35 @@ export const PSOAnalyticsView: View = ({ dataset: d }) =>
       persistent: p.validationStatus,
     })),
   );
+function labelledBlocks(rows: ReturnType<typeof deployments>) {
+  return rows.map(({ key, ...row }) => {
+    const [run, controller, block, size] = key.split('/');
+    return { run, ...condition(controller as Parameters<typeof condition>[0]), block, size, ...row };
+  });
+}
 export const FormationsView: View = ({ dataset: d }) =>
-  preview('Deployment diversity by run / arm / block / size', d.blocks ?? deployments(d.battles));
+  preview(
+    'Deployment diversity by run / arm / block / size',
+    labelledBlocks(d.blocks ?? deployments(d.battles)),
+  );
 export const PerformanceView: View = ({ dataset: d }) =>
   preview(
     'Scalability by run / arm / block / size',
     d.config.experimentType === 'D_scalability'
-      ? (d.blocks ?? deployments(d.battles.filter((b) => b.battleKind === 'scalability')))
+      ? labelledBlocks(d.blocks ?? deployments(d.battles.filter((b) => b.battleKind === 'scalability')))
       : [],
   );
 export const StatisticsView: View = ({ dataset: d }) => (
   <>
-    <p>Whole-run paired contrasts in percentage points · 10,000 stratified resamples · 95% percentile intervals</p>
-    <pre>{JSON.stringify(inference(d.matches, d.config) ?? 'Incomplete cohort or missing pairs', null, 2)}</pre>
     <p>
-      Open Run History and choose Analyze saved matches. Null intervals indicate insufficient replication within
-      sequences.
+      Whole-run paired contrasts in percentage points · 10,000 stratified resamples · 95% percentile intervals
+    </p>
+    <pre>
+      {JSON.stringify(inference(d.matches, d.config) ?? 'Incomplete cohort or missing pairs', null, 2)}
+    </pre>
+    <p>
+      Open Run History and choose Analyze saved matches. Null intervals indicate insufficient replication
+      within sequences.
     </p>
   </>
 );
@@ -169,7 +200,12 @@ export const InspectorView: React.FC<{ dataset: ActiveDataset }> = ({ dataset })
       playerWeights: selected.playerWeights,
       aiWeights: selected.aiWeights,
       controllers: selected.controllers,
-      tacticalStage: selected.tacticalRevision === 3 ? 'mana' : selected.tacticalRevision === 2 ? 'coordinated' : 'original',
+      tacticalStage:
+        selected.tacticalRevision === 3
+          ? 'mana'
+          : selected.tacticalRevision === 2
+            ? 'coordinated'
+            : 'original',
       seed: selected.seed,
       isOverclock: selected.year === 5,
       recordSnapshots: true,
@@ -186,10 +222,12 @@ export const InspectorView: React.FC<{ dataset: ActiveDataset }> = ({ dataset })
   return (
     <div className="space-y-6">
       <div className="border-b border-slate-800 pb-4">
-        <h2 className="text-xl font-semibold text-slate-100">Battle Trace Inspector &amp; Deterministic Replay</h2>
+        <h2 className="text-xl font-semibold text-slate-100">
+          Battle Trace Inspector &amp; Deterministic Replay
+        </h2>
         <p className="text-sm text-slate-400 mt-1">
-          Last 100 battles and first 80 logs per preview. Inspect per-battle seeds, formations, tactical weights,
-          combat logs, and step through hex-board snapshots.
+          Last 100 battles and first 80 logs per preview. Inspect per-battle seeds, formations, tactical
+          weights, combat logs, and step through hex-board snapshots.
         </p>
       </div>
 
@@ -215,8 +253,9 @@ export const InspectorView: React.FC<{ dataset: ActiveDataset }> = ({ dataset })
                     .reverse()
                     .map((b) => (
                       <option key={b.id} value={b.id}>
-                        {CONTROLLER_META[b.controllerId].shortLabel} · R{b.runIndex} E{b.epoch} Y{b.year} ·{' '}
-                        {b.winner.toUpperCase()} ({(b.durationMs / 1000).toFixed(1)}s)
+                        {condition(b.controllerId, b.role).name} ·{' '}
+                        {condition(b.controllerId, b.role).weightSource} · R{b.runIndex} E{b.epoch} Y{b.year}{' '}
+                        · {b.winner.toUpperCase()} ({(b.durationMs / 1000).toFixed(1)}s)
                       </option>
                     ))}
                 </select>

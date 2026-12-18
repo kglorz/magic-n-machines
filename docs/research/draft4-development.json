@@ -1,0 +1,229 @@
+{
+  "terms": "Weighted Tactical Controller (WTC) scores decisions with class-specific weights. PSO tunes them before battle. During combat the weights stay fixed while decisions respond to the board.",
+  "classification": "Excluded development pilot",
+  "inferenceEnabled": false,
+  "paired": true,
+  "unseenRosterClaim": false,
+  "screeningExclusions": 167,
+  "matches": 202,
+  "years": 778,
+  "calls": 90797,
+  "elapsedMs": 2524536.5922,
+  "simulationsPerWorkerSecond": 35.96580864802409,
+  "matchesPerWorkerSecond": 0.08001468492241887,
+  "validation": 13152,
+  "mirrored": 12460,
+  "abandoned": 0,
+  "cacheHits": 101363,
+  "costs": [
+    {
+      "stage": "ga",
+      "searches": 301,
+      "allowed": 93952,
+      "consumed": 65099,
+      "validation": 9632,
+      "trialMs": 1588130.6342999756
+    },
+    {
+      "stage": "pso",
+      "searches": 268,
+      "allowed": 86528,
+      "consumed": 24920,
+      "validation": 3520,
+      "trialMs": 899990.3056999985
+    }
+  ],
+  "protocol": "mnm-experiment-v4-draft4",
+  "namespace": "mnm-draft4-mock-v1",
+  "excluded": true,
+  "runtime": {
+    "revision": "8cf9a88191113028fbe4c3f9c910e54b858d792d",
+    "digest": "6598a36ffb1475bed32b4b563c8f2ce2fd6bfb5a761b785de160e9b2d3bd4eb9",
+    "node": "v24.16.0",
+    "hardware": "win32/x64/11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz/8/8362713088",
+    "concurrency": 1
+  },
+  "manifestSHA256": "ea731d50eba8cff8a73136b2e17f4eb0cbfba74da656f2f8e86de5f0efef1be6",
+  "checksums": {
+    "manifest.json": "2e327a0acf722d8e90101d48ba76d85754ef10a20024fbe1f718df4d6f96e9b5",
+    "report.json": "4bf987f748999fe8d2b0061c55f1e98c2b617ba2f8824aa93867f980a2354401",
+    "run-1-checkpoint-25.json.gz": "54ea8c5811d9c2f168068fa1aa5a219dd6e6f1215feeee4932d0ff6d2172a202",
+    "run-1-checkpoint-26.json.gz": "0f9b5865d558d56bf9579d24df7f42b12ca83f552b8d2b115c3b860d762abcc0"
+  },
+  "partitions": [
+    {
+      "checkpoint": 25,
+      "rows": 85,
+      "ms": 1268066.1966,
+      "compressed": 57747,
+      "uncompressed": 1072318,
+      "screened": 75
+    },
+    {
+      "checkpoint": 26,
+      "rows": 117,
+      "ms": 1256470.3956,
+      "compressed": 70123,
+      "uncompressed": 1671315,
+      "screened": 92
+    }
+  ],
+  "totalBytes": 400544,
+  "budgets": [
+    {
+      "budget": "equal_total",
+      "records": 96,
+      "observations": 8,
+      "extraControls": 32,
+      "screeningExclusions": 75
+    },
+    {
+      "budget": "equal_component",
+      "records": 106,
+      "observations": 10,
+      "extraControls": 32,
+      "screeningExclusions": 92
+    }
+  ],
+  "projection": {
+    "matches": 327296,
+    "workerHours": 1136.2358752484752,
+    "days": 47.34316146868647,
+    "partitionMiB": 197.58686934367265,
+    "uncompressedMiB": 4239.507743004525
+  },
+  "isolatedTiming": {
+    "terms": "Weighted Tactical Controller (WTC) scores decisions with class-specific weights. PSO tunes them before battle. During combat the weights stay fixed while decisions respond to the board.",
+    "excluded": true,
+    "namespace": "mnm-v4-isolated-timing-development",
+    "year": 5,
+    "tier": 1,
+    "valor": 0,
+    "source": {
+      "revision": "8cf9a88191113028fbe4c3f9c910e54b858d792d",
+      "digest": "5f3afc1b898847162d6412e1bc7d3ec71f04bd2968d21cfe42f291f19b2052b8",
+      "runtime": "8c2905f810a4fa248a8ee8bade9109df8cbdc9f5af8027965b7d2f5745a4b997"
+    },
+    "warmup": 6,
+    "repeats": 24,
+    "concurrency": 1,
+    "hardware": [
+      "win32",
+      "x64",
+      "11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz",
+      8,
+      8362713088
+    ],
+    "node": "v24.16.0",
+    "summary": [
+      {
+        "size": 3,
+        "arm": "R",
+        "name": "Rule-based",
+        "combat": "Basic",
+        "weightSource": "N/A",
+        "controllerId": "rule_based",
+        "combatMs": {
+          "n": 24,
+          "median": 8.920599999999922,
+          "p95": 13.597445000000038
+        },
+        "decisionMs": {
+          "n": 21445,
+          "median": 0.002200000000129876,
+          "p95": 0.006300000000010186
+        }
+      },
+      {
+        "size": 3,
+        "arm": "D",
+        "name": "WTC (default)",
+        "combat": "WTC",
+        "weightSource": "Default",
+        "controllerId": "rule_based",
+        "combatMs": {
+          "n": 24,
+          "median": 11.526699999999892,
+          "p95": 15.95006500000004
+        },
+        "decisionMs": {
+          "n": 21617,
+          "median": 0.004000000000132786,
+          "p95": 0.011099999999714782
+        }
+      },
+      {
+        "size": 5,
+        "arm": "R",
+        "name": "Rule-based",
+        "combat": "Basic",
+        "weightSource": "N/A",
+        "controllerId": "rule_based",
+        "combatMs": {
+          "n": 24,
+          "median": 10.715100000000007,
+          "p95": 16.86609000000013
+        },
+        "decisionMs": {
+          "n": 28145,
+          "median": 0.0025000000000545697,
+          "p95": 0.007700000000113505
+        }
+      },
+      {
+        "size": 5,
+        "arm": "D",
+        "name": "WTC (default)",
+        "combat": "WTC",
+        "weightSource": "Default",
+        "controllerId": "rule_based",
+        "combatMs": {
+          "n": 24,
+          "median": 17.775849999999764,
+          "p95": 27.141739999999736
+        },
+        "decisionMs": {
+          "n": 27942,
+          "median": 0.007299999999759166,
+          "p95": 0.021999999999934516
+        }
+      },
+      {
+        "size": 7,
+        "arm": "R",
+        "name": "Rule-based",
+        "combat": "Basic",
+        "weightSource": "N/A",
+        "controllerId": "rule_based",
+        "combatMs": {
+          "n": 24,
+          "median": 15.226900000000342,
+          "p95": 23.121344999999916
+        },
+        "decisionMs": {
+          "n": 33991,
+          "median": 0.002800000000206637,
+          "p95": 0.009000000000014552
+        }
+      },
+      {
+        "size": 7,
+        "arm": "D",
+        "name": "WTC (default)",
+        "combat": "WTC",
+        "weightSource": "Default",
+        "controllerId": "rule_based",
+        "combatMs": {
+          "n": 24,
+          "median": 26.006999999999948,
+          "p95": 32.530620000000006
+        },
+        "decisionMs": {
+          "n": 33477,
+          "median": 0.007599999999911233,
+          "p95": 0.02529999999978827
+        }
+      }
+    ]
+  }
+}

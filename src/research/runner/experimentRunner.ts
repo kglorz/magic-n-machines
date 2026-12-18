@@ -156,9 +156,11 @@ export class ExperimentRunnerController {
       c.classification === 'pilot' &&
       m.source.runtime === pilotTransition.from &&
       current.source.runtime === pilotTransition.to;
+    const compatibleV3 = pilotTransition.v3.some(({ from, to }) =>
+      from === m.source.runtime && to === current.source.runtime);
     if (
       resume &&
-      ((current.source.runtime !== m.source.runtime && !compatiblePilot) ||
+      ((current.source.runtime !== m.source.runtime && !compatiblePilot && !compatibleV3) ||
         JSON.stringify({ ...current, source: m.source }) !== JSON.stringify(m))
     )
       throw Error('Runtime source or protocol mismatch');

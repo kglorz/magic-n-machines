@@ -19,6 +19,7 @@ export function researchSource() {
     if (
       !file.includes('.test.') &&
       !file.includes('/ui/') &&
+      !file.includes('/research/v4/') &&
       !file.endsWith('/stats.ts') &&
       !file.endsWith('/validationSuite.ts')
     )

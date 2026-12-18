@@ -1,5 +1,6 @@
 import React from 'react';
 import type { RunnerProgress } from '../runner/progress';
+import { condition, terms } from '../v4/design';
 import { duration, LiveCheckpoint } from './LiveCheckpoint';
 import type { BattleResult, Difficulty } from '../../game/engine/types';
 import { getDefaultSettings } from '../../game/engine/persistence';
@@ -71,6 +72,7 @@ export const DesignerView: React.FC<{
             {config.classification} · headless · {config.gaParams.populationSizeOverride} candidates ·{' '}
             {config.psoParams.swarmSizeOverride} particles · 32 validation calls inside each active cap
           </p>
+          <p>{terms}</p>
           <p>Pilot and official sequences rotate by run. Editing protocol fields creates a custom design.</p>
           <p className="text-sm text-slate-400 mt-1">
             Configure experimental protocol, controller ablations, evaluation budgets, and opponent schedules.
@@ -211,6 +213,7 @@ export const DesignerView: React.FC<{
                       <span className="font-mono text-xs text-slate-400">{active ? 'Included' : 'Excluded'}</span>
                     </div>
                     <p className="text-xs text-slate-400 mt-1">{meta.description}</p>
+                    <p className="text-xs text-slate-400">{condition(cid).combat} · Weight source {condition(cid).weightSource}</p>
                   </button>
                 );
               })}
@@ -366,7 +369,7 @@ export const DesignerView: React.FC<{
                   checked={config.diagnostic}
                   onChange={(e) => onChange({ ...config, diagnostic: e.target.checked })}
                 />{' '}
-                Fixed advanced diagnostic with Rule
+                WTC (default) diagnostic with Rule-based · Weight source Default
               </label>
             </div>
           </div>

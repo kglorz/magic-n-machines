@@ -134,7 +134,7 @@ export function createExperimentPreset(type: ExperimentType, customSeed = 42001)
         ...base,
         name: 'Experiment A — Competitive Effectiveness',
         description:
-          'Best-of-5 Years campaign matches across 32 independent runs × 100 checkpoints evaluating Rule-Based, GA-Only, PSO-Only, and GA–PSO.',
+          'Best-of-5 Years campaign matches across 32 independent runs × 100 checkpoints evaluating Rule-based, GA only, PSO only, and GA–PSO.',
         researchObjective:
           'Measure independent and combined effects of GA formation optimization and PSO tactical optimization on match win rate and Year progression.',
         budget: buildBudgetAllocation('equal_total'),
@@ -269,7 +269,7 @@ export function validateExperimentConfig(
   )
     return ['Incomplete or legacy configuration.'];
   if (config.diagnostic && !config.controllers.includes('rule_based'))
-    errors.push('Include Rule for the matched fixed advanced diagnostic.');
+    errors.push('Include Rule-based for the matched WTC (default) diagnostic.');
   if (!config.name.trim()) errors.push('Experiment name is required.');
   if (config.controllers.length === 0) errors.push('Select at least one AI controller configuration.');
   if (config.independentRuns < 1 || config.independentRuns > 256) {

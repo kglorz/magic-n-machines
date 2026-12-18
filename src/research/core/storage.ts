@@ -1,5 +1,6 @@
 import JSZip from 'jszip';
 import type { Part } from '../runner/experimentRunner';
+import { condition, terms } from '../v4/design';
 import { CONTROLLER_META } from './types';
 import type {
   AdaptationEpochSnapshot,
@@ -241,6 +242,10 @@ export async function encode(p: Part) {
   };
   const bytes = await new JSZip()
     .file('schema.json', JSON.stringify(schema))
+    .file('conditions.json', JSON.stringify({ terms, conditions: [
+      ...p.record.config.controllers.map(id => condition(id)),
+      ...(p.record.config.diagnostic ? [condition('rule_based', 'diagnostic')] : []),
+    ] }, null, 2))
     .file('checkpoint.json', json)
     .generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 1 } });
   return { bytes, digest };

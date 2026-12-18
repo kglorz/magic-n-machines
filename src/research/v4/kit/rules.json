@@ -1,0 +1,244 @@
+{
+  "namespace": "mnm-v4-main-918711",
+  "classes": {
+    "K": "knight",
+    "B": "barbarian",
+    "S": "assassin",
+    "R": "archer",
+    "M": "mage"
+  },
+  "rosters": {
+    "A1": [
+      "Tank-heavy",
+      "KKRKMKB"
+    ],
+    "A2": [
+      "Melee rush",
+      "BBKRBMS"
+    ],
+    "B1": [
+      "Protected backline",
+      "KRMKRKB"
+    ],
+    "B2": [
+      "Archer screen",
+      "KRRMKRB"
+    ],
+    "C1": [
+      "Split flank",
+      "SBRMSKR"
+    ],
+    "C2": [
+      "Assassin pressure",
+      "KSSRBSM"
+    ],
+    "D1": [
+      "Dispersed mixed",
+      "KMSRBRK"
+    ],
+    "D2": [
+      "Dispersed mages",
+      "KMMRBMK"
+    ],
+    "AX": [
+      "Reserve frontline",
+      "KKBRKBS"
+    ],
+    "BX": [
+      "Reserve ranged",
+      "BRMRKMR"
+    ],
+    "CX": [
+      "Reserve flank",
+      "SSMBSRR"
+    ],
+    "DX": [
+      "Reserve dispersed",
+      "RRMMBRS"
+    ]
+  },
+  "patterns": {
+    "A": [
+      [
+        3,
+        2,
+        4,
+        1,
+        5,
+        0,
+        6
+      ],
+      [
+        1,
+        2,
+        3,
+        0,
+        5,
+        4,
+        6
+      ]
+    ],
+    "B": [
+      [
+        3,
+        2,
+        4,
+        1,
+        5,
+        0,
+        6
+      ],
+      [
+        2,
+        1,
+        3,
+        4,
+        0,
+        6,
+        5
+      ]
+    ],
+    "C": [
+      [
+        0,
+        6,
+        1,
+        5,
+        2,
+        4,
+        3
+      ],
+      [
+        1,
+        5,
+        2,
+        6,
+        0,
+        4,
+        3
+      ]
+    ],
+    "D": [
+      [
+        0,
+        3,
+        6,
+        1,
+        5,
+        2,
+        4
+      ],
+      [
+        1,
+        4,
+        6,
+        0,
+        3,
+        5,
+        2
+      ]
+    ]
+  },
+  "priority": {
+    "attack": "RMSBK",
+    "guard": "KBSMR",
+    "mixed": "roster-specific"
+  },
+  "mixedZeroBasedSlots": {
+    "A1": [
+      3,
+      1,
+      2,
+      6
+    ],
+    "A2": [
+      1,
+      2,
+      3,
+      6
+    ],
+    "B1": [
+      2,
+      3,
+      4,
+      6
+    ],
+    "B2": [
+      2,
+      4,
+      3,
+      6
+    ],
+    "C1": [
+      3,
+      4,
+      2,
+      5
+    ],
+    "C2": [
+      2,
+      0,
+      3,
+      4
+    ],
+    "D1": [
+      1,
+      2,
+      5,
+      6
+    ],
+    "D2": [
+      2,
+      0,
+      3,
+      4
+    ],
+    "AX": [
+      1,
+      2,
+      3,
+      6
+    ],
+    "BX": [
+      3,
+      4,
+      5,
+      0
+    ],
+    "CX": [
+      1,
+      4,
+      5,
+      3
+    ],
+    "DX": [
+      1,
+      4,
+      3,
+      6
+    ]
+  },
+  "valor": [
+    0,
+    2,
+    4,
+    6,
+    8
+  ],
+  "orders": [
+    "ABDC",
+    "ACDB",
+    "BCAD",
+    "CBAD",
+    "CDBA",
+    "BDCA",
+    "DACB",
+    "DABC"
+  ],
+  "variants": [
+    "1111",
+    "1212",
+    "2121",
+    "2222"
+  ]
+}
